@@ -70,6 +70,16 @@ export function yoriMonth(s: GameState, canRise: () => boolean): string[] {
   if (r && r.rank < me.rank && H.rivalAhead !== `${r.id}:${r.rank}`) { H.rivalAhead = `${r.id}:${r.rank}`; pushKumi(s, { k: 'ahead', id: r.id }); out.push(`同輩の${r.name}が、先に${RANK_OF(r.rank)}に取り立てられた。`); }
   return out;
 }
+// 寄親が城下にいない（別の城・出陣中）: 文を送って親しくなる（月に一度・1旬）
+export const yoriAway = (s: GameState, g: General) => g.status === 'army' || g.loc !== (s.hero as unknown as { town: number }).town;
+export function yoriLetter(s: GameState): { ok: boolean; text: string } {
+  const H = s.hero as unknown as YX & { jun: number; fumi?: number }, y = yoriOf(s);
+  if (!y) return { ok: false, text: '寄親がいない' };
+  if (H.fumi === s.turn) return { ok: false, text: '文は今月もう送った' };
+  const gain = 3 + Math.round(meOf(s).cha / 25 + rand(s) * 3);
+  H.rel[y.id] = Math.min(100, (H.rel[y.id] ?? 0) + gain); H.fumi = s.turn; H.jun++;
+  return { ok: true, text: `寄親の${y.name}に、近況と働きを記した文を送った。親しさ+${gain}（${H.rel[y.id]}）。` };
+}
 // 寄親の鞍替えを願い出る（懇意の侍大将以上に）
 export function switchBlock(s: GameState, g: General): string | null {
   if (!needsYori(s)) return '足軽組頭・足軽大将のあいだだけ';

@@ -449,13 +449,14 @@ function peopleHtml(st: GameState, only = false) {
   const me = H.heroOf(st)!;
   if (st.hero!.field && !H.inArmy(st)) return '<p class="hr-none">野にいて、訪ねられる屋敷はない。</p>';
   const ps = (H.inArmy(st) ? H.comrades(st) : H.townsfolk(st, st.hero!.town)).sort((a, b) => (st.hero!.rel[b.id] ?? 0) - (st.hero!.rel[a.id] ?? 0) || Number(b.clan === me.clan) - Number(a.clan === me.clan) || a.rank - b.rank);
+  { const y = YO.needsYori(st) ? YO.yoriOf(st) : null; if (y && !ps.includes(y)) ps.unshift(y); } // 寄親は、よそにいても先頭に（文を送れる）
   if (!ps.length) return '<p class="hr-none">この町に訪ねられる武将はいない。</p>';
   const fol = RP.followersOf(st), rs = KS.retainersOf(st), dk = st.hero!.daikan ?? {};
   const house = only ? '' : (houseHtml(st) || skillNote(st)) + azukeHtml(st);
   const role = (g: General) => { const c = Object.entries(dk).find(([, v]) => v === g.id); return c ? `${st.castles[+c[0]].name}の城代` : st.hero!.quest?.proxy === g.id ? '遣わし中' : '近侍'; };
   return `${house}${!only && fol.length ? `<p class="hr-note"><b>配下</b> ${fol.map((g) => esc(g.name)).join('・')}</p>` : ''}${!only && (rs.length || KS.capOf(st)) ? `<p class="hr-note"><b>家臣 ${rs.length}／${KS.capOf(st)}人</b> ${rs.map((g) => `${esc(g.name)}（${role(g)}・統${g.lea}）`).join('・') || 'まだいない。城下の浪人を召し抱えられる'}。扶持は一人月${KS.KASHIN.FUCHI}貫。</p>` : ''}<p class="hr-note">訪ねる・進物を贈ると親しくなる（1旬）。親しさ${H.HERO.FRIEND}で「友」の縁を結ぶ。${RP.isRonin(st) ? `浪人の武将は、親しさ${RP.RONIN.FOLLOW_REL}で配下に誘える。` : ''}</p>${ps.map((g) => {
     const v = st.hero!.rel[g.id] ?? 0, mk = SK.masterSkill(g);
-    return `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${g.clan ? `${esc(clanName(st, g.clan))}・${rankName(st, g)}` : '浪人'}${g.status === 'governor' ? '・城主' : ''}${mk ? `・${SK.SKILL_NAME[mk]}の名人` : ''}</span><span class="hr-rel">${H.RELNAME(v)} ${v}</span></div><i class="hr-go">会う ▸</i></button>`;
+    return `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${g.clan ? `${esc(clanName(st, g.clan))}・${rankName(st, g)}` : '浪人'}${g.status === 'governor' ? '・城主' : ''}${mk ? `・${SK.SKILL_NAME[mk]}の名人` : ''}${g.id === st.hero!.yorioya ? `・寄親${YO.yoriAway(st, g) ? `（いま${g.status === 'army' ? '出陣中' : esc(st.castles[g.loc].name)}）` : ''}` : ''}</span><span class="hr-rel">${H.RELNAME(v)} ${v}</span></div><i class="hr-go">会う ▸</i></button>`;
   }).join('')}`;
 }
 // 窓を開いたら見える所まで送る（スマホでは一覧の下の方から押すと、窓が画面の外に出る）
@@ -501,6 +502,7 @@ function dlgHtml0(st: GameState) {
 }
 // 会った相手にできること（画面の窓に出す）
 function personActs(st: GameState, g: General) {
+  if (g.id === st.hero!.yorioya && YO.yoriAway(st, g)) return `<span class="hr-rel">寄親（${g.status === 'army' ? '出陣中' : `${esc(st.castles[g.loc].name)}にいる`}）</span><button class="hr-btn sm" data-h="fumi" ${(st.hero as { fumi?: number }).fumi === st.turn ? 'disabled title="文は月に一度"' : ''}>文を送る（月に一度・親しさが少し上がる）</button>`;
   const me = H.heroOf(st)!, v = st.hero!.rel[g.id] ?? 0;
   return `${KS.canRecruit(st, g) ? `<button class="hr-btn sm" data-h="kakae" data-id="${g.id}" ${v < KS.needRel(st) || KS.retainersOf(st).length >= KS.capOf(st) ? `disabled title="親しさ${KS.needRel(st)}から${me.clan ? '（主家の威信が高いほど低い）' : ''}"` : ''}>家臣に召し抱える</button>` : ''}${KS.canPoach(st, g) ? `<button class="hr-btn sm" data-h="hikinuki" data-id="${g.id}" title="他家の足軽大将以下で、主家への恩が薄い者。支度金200貫・親しさ${KS.needRel(st) + 10}から">家臣に引き抜く（見込み${Math.round(KS.poachChance(st, g) * 100)}%）</button>` : ''}${RP.isRonin(st) && g.status === 'ronin' && !RP.isFollower(st, g) ? `<button class="hr-btn sm" data-h="invite" data-id="${g.id}" ${v < RP.RONIN.FOLLOW_REL ? 'disabled' : ''}>配下に誘う</button>` : ''}${(() => { if (!CR.freeHero(st) || g.clan !== me.clan || v < PL.EN.PACT_REL || (st.hero!.retainers ?? []).includes(g.id) || g.id === H.lordOf(st)?.id) return ''; const why = PL.pactBlock(st, g); return why === '約束を取りつけてある' ? '<span class="hr-rel">謀反の味方</span>' : `<button class="hr-btn sm" data-h="pact" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>内々に誘う</button>`; })()}${(() => { if (!CR.freeHero(st) || st.hero!.wife || !st.hero!.ie || g.clan !== me.clan || g.rank > FA.FAM.WED_RANK || (st.year - (g.born ?? st.year - 30)) < FA.FAM.WED_AGE || v < 30) return ''; const why = FA.wedBlock(st, g); return `<button class="hr-btn sm" data-h="wed" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>縁組を申し込む</button>`; })()}${(() => { const k = CR.freeHero(st) ? SK.masterSkill(g) : null; if (!k || g.status === 'young') return ''; const why = SK.skillBlock(st, k, g); return `<button class="hr-btn sm" data-h="mstudy" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(SK.SKILL_DESC[k])}"`}>師事を願う（${SK.SKILL_NAME[k]}・${SK.masterCap(g)}段まで）</button>`; })()}${(() => { if (!YO.yorikoOf(st).includes(g)) return ''; const why = YO.yorikoSuisenBlock(st, g); return `<button class="hr-btn sm" data-h="yk-sui" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>寄子を推挙する</button>`; })()}${(() => { if (!YO.needsYori(st) || g.clan !== me.clan || g.rank > 1 || g.id === H.lordOf(st)?.id) return ''; if (g.id === st.hero!.yorioya) return '<span class="hr-rel">寄親</span>'; const why = YO.switchBlock(st, g); return `<button class="hr-btn sm" data-h="yori-sw" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>寄親に願う</button>`; })()}<button class="hr-btn sm" data-h="visit" data-id="${g.id}">訪ねる</button><button class="hr-btn sm" data-h="gift" data-id="${g.id}" ${st.hero!.goods < 1 && st.hero!.gold < H.HERO.GIFT_COST ? 'disabled' : ''}>進物</button>`;
 }
@@ -1039,6 +1041,7 @@ function onClick(e: Event) {
   }
   if (h === 'work') { const k = s.hero!.quest!.kind; void act(() => H.work(s!), k); return; }
   if (h === 'yori-sw') { void act(() => { const r = YO.switchYori(s!, id); if (r.ok) s!.hero!.jun++; return r; }, 'yashiki'); return; }
+  if (h === 'fumi') { void act(() => YO.yoriLetter(s!), 'yashiki'); return; }
   if (h === 'visit') { void act(() => H.visit(s!, id), 'yashiki'); return; }
   if (h === 'gift') { void act(() => H.giveGift(s!, id), 'yashiki'); return; }
   if (h === 'goto') { onHex(+id); return; }
