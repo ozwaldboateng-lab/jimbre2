@@ -4,10 +4,10 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const res = await build({ entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none' });
-// 埋め込みの絵（2KBを超えるもの）は、ページの隣の img/ に書き出して道で指す（アーティファクトの大きさの上限16MBのため）。名は中身のハッシュ
+// 埋め込みの絵（10KBを超えるもの。アーティファクトの一つの版のファイルは511までなので、小さい顔などはページに残す）は、ページの隣の img/ に書き出して道で指す（アーティファクトの大きさの上限16MBのため）。名は中身のハッシュ
 rmSync('dist/img', { recursive: true, force: true }); mkdirSync('dist/img', { recursive: true });
 let nImg = 0, bImg = 0;
-const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/data:image\/(webp|png|jpeg|gif);base64,([A-Za-z0-9+/=]{2700,})/g, (_, ext, b64) => {
+const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/data:image\/(webp|png|jpeg|gif);base64,([A-Za-z0-9+/=]{13300,})/g, (_, ext, b64) => {
   const buf = Buffer.from(b64, 'base64'), name = `img/${createHash('sha1').update(buf).digest('hex').slice(0, 20)}.${ext === 'jpeg' ? 'jpg' : ext}`;
   writeFileSync('dist/' + name, buf); nImg++; bImg += buf.length; return name;
 });
