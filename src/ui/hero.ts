@@ -231,13 +231,13 @@ function meInfo(st: GameState) {
   const Hh = st.hero!, me = H.heroOf(st)!, L = H.lordOf(st), ronin = RP.isRonin(st);
   const age = me.born ? `${st.year - me.born}歳` : '';
   const next = me.clan && me.rank > 0 ? R.MERIT_AT[me.rank - 1] : null;
-  const yo = Hh.yorioya ? st.generals[Hh.yorioya] : null, yk = YO.yorikoOf(st), rs = KS.retainersOf(st), cap = KS.capOf(st);
+  const yo = YO.needsYori(st) ? YO.yoriOf(st) : null, yoLost = YO.needsYori(st) && !yo && Hh.yorioya ? st.generals[Hh.yorioya] : null, yk = YO.yorikoOf(st), rs = KS.retainersOf(st), cap = KS.capOf(st);
   const sks = (Object.keys(SK.SKILL_NAME) as SK.SkillKey[]).filter((k) => SK.expOf(st, k) > 0).map((k) => `${SK.SKILL_NAME[k]}${SK.lv(st, k)}`).join('・');
   const fd = ronin ? MS.fudaOf(st) : [];
   const hp = SK.hpOf(st), hpm = SK.hpMax(st);
   const rows: [string, string][] = [
     ...(L && L.id !== me.id ? [['主君', esc(L.name)] as [string, string]] : []),
-    ...(yo ? [['寄親', `${esc(yo.name)}（親しさ${Hh.rel[yo.id] ?? 0}）`] as [string, string]] : []),
+    ...(yo ? [['寄親', `${esc(yo.name)}（親しさ${Hh.rel[yo.id] ?? 0}）`] as [string, string]] : yoLost ? [['寄親', `${esc(yoLost.name)}を失った（月が変わると新しい寄親が付く）`] as [string, string]] : []),
     ...(yk.length ? [['寄子', yk.map((g) => esc(g.name)).join('・')] as [string, string]] : []),
     ...(cap || rs.length ? [['家臣', `${rs.length}／${cap}人`] as [string, string]] : []),
     ...(next !== null ? [['功績', `${Math.round(me.merit)}／${next}（${R.RANK_NAME[me.rank - 1]}まで）${bar(me.merit, next)}`] as [string, string]] : me.clan ? [['功績', `${Math.round(me.merit)}`] as [string, string]] : []),
@@ -513,7 +513,7 @@ function yorikoLine(st: GameState) {
 }
 function yoriLine(st: GameState) {
   const y = YO.yoriOf(st), r = YO.rivalOf(st), need = YO.suisenNeed(st), v = y ? st.hero!.rel[y.id] ?? 0 : 0;
-  return `<div class="hr-quest"><b>寄親</b> ${y ? `${esc(y.name)}（${rankName(st, y)}・親しさ${v}）<span>${v >= need ? '<em>推挙を得られる</em>' : `取り立ての推挙は親しさ${need}から`}</span>` : 'まだ付いていない（月が変わると主君が付ける）'}${r ? `　<b>同輩</b> ${esc(r.name)}（${rankName(st, r)}）` : ''}</div>`;
+  return `<div class="hr-quest"><b>寄親</b> ${y ? `${esc(y.name)}（${rankName(st, y)}・親しさ${v}）<span>${v >= need ? '<em>推挙を得られる</em>' : `取り立ての推挙は親しさ${need}から`}</span>` : (st.hero!.yorioya && st.generals[st.hero!.yorioya] ? `${esc(st.generals[st.hero!.yorioya].name)}を失った（月が変わると主君が新しい寄親を付ける）` : 'まだ付いていない（月が変わると主君が付ける）')}${r ? `　<b>同輩</b> ${esc(r.name)}（${rankName(st, r)}）` : ''}</div>`;
 }
 // 預けている者（家臣の枠を超えて主家に預けた配下）: 枠が空けば呼び戻せる
 function azukeHtml(st: GameState) {

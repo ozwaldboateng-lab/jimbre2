@@ -44,7 +44,7 @@ export function suisenBlock(s: GameState): string | null {
 // 毎月: 寄親・同輩を付ける、失ったら付け直す、寄親の出世で引き上げる、同輩に先を越された知らせ
 export function yoriMonth(s: GameState, canRise: () => boolean): string[] {
   const out: string[] = [];
-  if (!needsYori(s)) return out;
+  if (!needsYori(s)) { const H = X(s); if (H?.yorioya && H.story !== 'toshiie') { H.yorioya = undefined; H.yoriRank = undefined; } return out; }
   const H = X(s), me = meOf(s);
   let y = yoriOf(s);
   if (!y) {

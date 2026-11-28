@@ -629,8 +629,8 @@ export function heroMonth(s: GameState): string[] {
   if (freeHero(s)) syncGovernor(s);
   out.push(...myHyojoMonth(s)); // 自分の評定で申し付けた役目の首尾
   if (freeHero(s) && s.month === 1) out.push(...familyYear(s));
-  out.push(...hpMonth(s, () => rand(s)));
-  if (heroOf(s)?.clan) out.push(...fameVisitMonth(s, capOf(s), retainersOf(s).length)); // 名声を聞いて浪人が訪ねてくる（仕えている時） // 体力が戻る・尽きかけていれば病に // 正月: 子の誕生と元服
+  out.push(...hpMonth(s, () => rand(s))); // 体力が戻る・尽きかけていれば病に
+  if (heroOf(s)?.clan) out.push(...fameVisitMonth(s, capOf(s), retainersOf(s).length)); // 名声を聞いて浪人が訪ねてくる（仕えている時）
   out.push(...roninMonth(s));
   out.push(...meiseiMonth(s));
   out.push(...sasoiMonth(s));
