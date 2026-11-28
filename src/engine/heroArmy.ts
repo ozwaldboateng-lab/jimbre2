@@ -59,6 +59,7 @@ function musterHex(s: GameState, c: Castle): number | null {
 export function commandHex(s: GameState, hex: number): Act {
   const a = leading(s), H = s.hero!;
   if (!a) return { ok: false, text: '軍勢を率いていない' };
+  if (a.routed && NEIGHBORS[a.hex].includes(hex) && ((castleAt(s, hex) && hostile(s, a.clan, castleAt(s, hex)!.owner)) || Object.values(s.armies).some((x) => x.hex === hex && hostile(s, a.clan, x.clan)))) return { ok: false, text: ROUTED }; // 崩れた軍勢は攻めかかれない
   const tg = attackTargets(s, a).find((t) => t.hex === hex);
   if (tg) { orderAttack(s, a, hex, true); H.order = hex; H.jun++; const c = castleAt(s, hex); return { ok: true, text: `${c ? c.name : '敵の軍勢'}へ出陣を命じた。月の終わりに合戦となる。` }; }
   const r = reachable(s, a);
@@ -74,13 +75,26 @@ export function commandHex(s: GameState, hex: number): Act {
 export function advance(s: GameState, ci: number): Act {
   const a = leading(s);
   if (!a) return { ok: false, text: '軍勢を率いていない' };
+  if (a.routed) return { ok: false, text: ROUTED };
   const c = s.castles[ci];
   if (attackTargets(s, a).some((t) => t.hex === c.hex)) return commandHex(s, c.hex);
   const r = reachable(s, a);
   let best = a.hex, bd = hexDist(a.hex, c.hex);
   for (const h of r.cost.keys()) { const d = hexDist(h, c.hex); if (d < bd) { bd = d; best = h; } }
-  if (best === a.hex) return { ok: false, text: a.mp <= 0 ? '今月はもう動けない（来月また動ける）' : 'これ以上近づけない' };
+  const tg = attackTargets(s, a).sort((x, y) => hexDist(x.hex, c.hex) - hexDist(y.hex, c.hex))[0]; // 行く手をふさぐ敵の軍勢には攻めかかる
+  if (best === a.hex) return tg ? commandHex(s, tg.hex) : { ok: false, text: a.mp <= 0 ? '今月はもう動けない（来月また動ける）' : 'これ以上近づけない' };
   return commandHex(s, best);
+}
+// 負けて崩れた軍勢: 士気が0.5に戻るまで攻めかかれない。士気は自家の城でよく戻り（月+0.15）、兵糧の届く所で少し戻り、敵地では下がる
+export const ROUTED = '軍勢は合戦に敗れて崩れている。このままでは攻めかかれない。自家の城へ退いて立て直す（士気0.5で立ち直る）か、軍勢を解く。';
+export const homeCastle = (s: GameState) => { const a = leading(s); return a ? s.castles.filter((c) => c.owner === a.clan).sort((x, y) => hexDist(x.hex, a.hex) - hexDist(y.hex, a.hex))[0] ?? null : null; };
+export function retreat(s: GameState): Act { // 崩れた軍勢は、いちばん近い自家の城へ一度に引き上げる（城のマスがふさがっていれば兵を城に入れて解く）
+  const a = leading(s), c = homeCastle(s), H = s.hero!;
+  if (!a || !c) return { ok: false, text: '退く城がない' };
+  if (occupancy(s).has(c.hex)) return disband(s);
+  s.orders = (s.orders ?? []).filter((o) => o.army !== a.id); a.hex = c.hex; a.mp = 0; a.acted = true;
+  H.hex = c.hex; H.town = c.i; H.field = false; H.order = undefined; H.jun++;
+  return { ok: true, text: `${c.name}へ引き上げた。城で兵を休ませれば、月に士気0.15ずつ立ち直る。` };
 }
 // 軍勢を城へ戻して解く（兵は近くの自家の城へ、手勢は家へ）
 export function disband(s: GameState): Act {

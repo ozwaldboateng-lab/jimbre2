@@ -266,7 +266,7 @@ function kuniInfo(st: GameState) {
 // 札は身分と立場で使えるようになる。使えない札は暗くし、押すと理由を出す
 type Cat = 'naisei' | 'gunji' | 'jinji' | 'gaiko' | 'akinai' | 'kiroku';
 const CAT_NAME: Record<Cat, string> = { naisei: '内政', gunji: '軍事', jinji: '人事', gaiko: '外交', akinai: '商い', kiroku: '記録' };
-const GUNJI_H = ['lead', 'gungi-open', 'ronko', 'selfcmd', 'join', 'advance', 'disband'];
+const GUNJI_H = ['lead', 'gungi-open', 'ronko', 'selfcmd', 'join', 'advance', 'retreat', 'disband'];
 function catWhy(st: GameState, k: Cat): string | null {
   const me = H.heroOf(st)!, Hh = st.hero!, ronin = RP.isRonin(st) || !me.clan;
   if (Hh.over) return k === 'kiroku' ? null : 'この一生は終わった。';
@@ -371,7 +371,7 @@ function spotsHtml(st: GameState) {
   const ld = HA.leading(st);
   const cmdBtn = H.heroOf(st)!.rank > 2 && !HA.leading(st) ? '<p class="hr-note">足軽組頭は一兵として戦う（自分の部隊を率いる立場ではないので、合戦は任せる）。</p>' : `<button class="hr-spot" data-h="selfcmd"><b>合戦の采配: ${st.hero!.selfCommand ? '自ら' : '任せる'}</b><span>${st.hero!.selfCommand ? '合戦の画面で自分の隊（総大将なら軍勢の全部隊）を動かす。押すと任せる' : '合戦はAIに任せる。押すと自ら采配する'}</span></button>`;
   if (ld) return `<p class="hr-note">総大将として軍勢（兵${ld.troops.toLocaleString('ja-JP')}・士気${ld.morale.toFixed(2)}・残りの足${ld.mp}）を率いている。地図で行き先を押せば進み、敵の城か軍勢を押せば出陣を命じる（月の終わりに合戦）。${st.hero!.order !== undefined ? `出陣先: ${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}` : ''}</p>
-    ${st.hero!.order !== undefined ? `<p class="hr-note"><b>出陣を命じてある</b>（${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}）。陣中で過ごせば、月の終わりに合戦となる。</p>` : st.hero!.quest?.kind === 'kouryaku' ? (() => { const qc = st.castles[st.hero!.quest!.castle], adj = attackTargets(st, ld).some((x) => x.hex === qc.hex); return `<button class="hr-spot main" data-h="advance" data-id="${qc.i}"><b>${adj ? `${esc(qc.name)}を攻める` : `${esc(qc.name)}へ進む`}</b><span>${adj ? '隣まで来た。出陣を命じる（月の終わりに合戦）' : '攻略の城へ、今月の足の分だけ近づく'}</span></button>`; })() : ''}
+    ${st.hero!.order !== undefined ? `<p class="hr-note"><b>出陣を命じてある</b>（${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}）。陣中で過ごせば、月の終わりに合戦となる。</p>` : ld.routed ? (() => { const hc = HA.homeCastle(st); return `<p class="hr-note"><b>軍勢が崩れている</b>（士気${ld.morale.toFixed(2)}）。合戦に敗れ、士気が0.5に戻るまで攻めかかれない。自家の城では月に0.15ずつ戻るが、敵地では下がる。</p>${hc && hc.hex !== ld.hex ? `<button class="hr-spot main" data-h="retreat"><b>${esc(hc.name)}へ引き上げる</b><span>いちばん近い自家の城へ退いて立て直す（1旬）</span></button>` : ''}`; })() : st.hero!.quest?.kind === 'kouryaku' ? (() => { const qc = st.castles[st.hero!.quest!.castle], adj = attackTargets(st, ld).some((x) => x.hex === qc.hex); return `<button class="hr-spot main" data-h="advance" data-id="${qc.i}"><b>${adj ? `${esc(qc.name)}を攻める` : `${esc(qc.name)}へ進む`}</b><span>${adj ? '隣まで来た。出陣を命じる（月の終わりに合戦）' : '攻略の城へ、今月の足の分だけ近づく'}</span></button>`; })() : ''}
     ${GG.targetCastle(st) ? (() => { const w = GG.gungiBlock(st); return `<button class="hr-spot main" data-h="gungi-open" ${w ? 'disabled' : ''}><b>軍議を開く</b><span>${w ? esc(w) : `${esc(GG.targetCastle(st)!.name)}の攻め方を決める（力攻め・兵糧攻め・調略・夜討ち。1旬・月に一度）${st.hero!.hyoro ? '。いま兵糧攻めで囲んでいる' : ''}`}</span></button>`; })() : ''}
     <button class="hr-spot" data-h="pane" data-id="tabi"><b>地図で軍勢を動かす</b><span>行き先・出陣先を選ぶ</span></button>${cmdBtn}
     <button class="hr-spot" data-h="rest"><b>陣中で過ごす</b><span>1旬。月の終わりに軍勢が動き、合戦が起きる</span></button>
@@ -948,6 +948,7 @@ function onClick(e: Event) {
   if (h === 'advice') { advice(); return; }
   if (h === 'askshiro') { askShiro(); return; }
   if (h === 'lead') { recenter = true; const st = s; void act(() => HA.lead(st), 'town').then(() => { const bs = kakeOn() && theater && HA.leading(st) ? KK.shutsujinBeats(st) : []; if (bs.length) theater!(bs, () => { save(); if (!ronAfter(st)) render(); }, chooser(st), opt(st)); }); return; } // 出陣: 総大将として号令を選ぶ
+  if (h === 'retreat') { recenter = true; void act(() => HA.retreat(s!), 'town'); return; }
   if (h === 'advance') { recenter = true; void act(() => HA.advance(s!, +id), 'town'); return; }
   if (h === 'disband') { void act(() => HA.disband(s!), 'town', true); return; }
   if (h === 'selfcmd') { s.hero!.selfCommand = !s.hero!.selfCommand; save(); render(); return; }
