@@ -48,7 +48,7 @@ export function goalText(s: GameState): string {
   if (!me.clan) return `浪人の身。名を上げ、大名の城下で仕官を願うか、配下と手勢を集めて国衆の城で旗揚げする（名声${fameOf(s)}・配下${followersOf(s).length}・手勢${H.ie?.shu ?? 0}。これまでの到達: ${topOf(s)}）`;
   if (!hasStep(s, 'ie')) return `侍大将に取り立てられ、自分の家を立てる（いま${R.RANK_NAME[me.rank]}・功績${Math.round(me.merit)}／${R.MERIT_AT[1]}）`;
   if (!hasStep(s, 'shiro')) return `城を預かる（功績${Math.round(me.merit)}／${CAREER.SHIRO_MERIT}・主君の覚え${H.favor}／${CAREER.SHIRO_FAVOR}。登城して願い出るか、主君から声がかかる）`;
-  if (!hasStep(s, 'kuni')) { const c = domain(s)[0], held = H.career!.since !== undefined ? s.turn - H.career!.since : 0; return `国持ちになる（宿老に上がり${me.rank === 0 ? '済み' : 'まだ'}・${c ? `${c.name}を${Math.min(held, CAREER.KUNI_MONTHS)}／${CAREER.KUNI_MONTHS}か月持ち、治安${Math.round(c.chian)}／${CAREER.KUNI_CHIAN}` : '城を取り戻す'}・覚え${H.favor}／${CAREER.KUNI_FAVOR}）`; }
+  if (!hasStep(s, 'kuni')) { const c = domain(s)[0], held = H.career!.since !== undefined ? s.turn - H.career!.since : 0; return `宿老に取り立てられ、一国を任される（功績${Math.round(me.merit)}／${R.MERIT_AT[0]}・${c ? `${c.name}を${Math.min(held, CAREER.KUNI_MONTHS)}／${CAREER.KUNI_MONTHS}か月持ち、治安${Math.round(c.chian)}／${CAREER.KUNI_CHIAN}` : '城を取り戻す'}・覚え${H.favor}／${CAREER.KUNI_FAVOR}）`; }
   if (!hasStep(s, 'homen') && !hasStep(s, 'hitto')) return `方面軍団長に任じられる（主君の覚え${H.favor}／${CAREER.HOMEN_FAVOR}・家臣${(H.retainers ?? []).length}／${CAREER.HOMEN_KASHIN}人）`;
   if (!hasStep(s, 'hitto')) return `家中第一の臣となる（国持ちになって${Math.min(CAREER.HITTO_MONTHS, s.turn - (H.career!.kuniAt ?? s.turn))}／${CAREER.HITTO_MONTHS}か月・主君の覚え${H.favor}／${CAREER.HITTO_FAVOR}・功績${Math.round(me.merit)}／${CAREER.HITTO_MERIT}）`;
   return '登り詰めた。家と国を持たせ、いずれ隠居して家を譲る';

@@ -1,6 +1,7 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
 import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
+import { shukuroBlock, tierOf, TIER_HEI } from './ladder';
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
 // 武将は status 'hero' にして、AIの編成・城主・奉行に使われないようにする（主命・合戦はこちらで扱う）。
 import { pushKumi } from './kumiev';
@@ -86,6 +87,7 @@ export const QUEST_NAME: Record<QuestKind, string> = { fushin: '普請', teisats
 export const HEI = { CAP: [5000, 2500, 1000, 300], SHIRO: 1000, KUNI: 2000, HOMEN: 3000 };
 export function heiCap(s: GameState): number {
   const me = heroOf(s); if (!me) return 0;
+  if (freeHero(s) && me.clan) return TIER_HEI[tierOf(s)]; // 物語の外: 段の表から（DESIGN_ladder.md）
   const st = s.hero!.career?.steps ?? [];
   return (HEI.CAP[me.rank] ?? 300) + (st.includes('homen') ? HEI.HOMEN : st.includes('kuni') ? HEI.KUNI : st.includes('shiro') ? HEI.SHIRO : 0);
 }
@@ -687,7 +689,8 @@ export function heroMonth(s: GameState): string[] {
   out.push(...yorikoMonth(s)); // 侍大将からは寄子が付く
   // 取り立て（功績が満ちて、主君の覚えがよく、寄親の推挙があれば）
   { const sb = me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 ? suisenBlock(s) : null; if (sb) { out.push(`功績は満ちたが、取り立てられない: ${sb}。`); const KX = H as unknown as { kkSuisen?: number }; if (KX.kkSuisen !== me.rank) { KX.kkSuisen = me.rank; pushKumi(s, { k: 'suisen' }); } } } // 寄親の言い分は身分ごとに一度
-  while (me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 && !suisenBlock(s)) {
+  { const kb = me.rank === 1 && me.merit >= R.MERIT_AT[0] && H.favor >= 60 ? shukuroBlock(s) : null; const KX = H as unknown as { kkShuku?: number }; if (kb && KX.kkShuku !== s.year) { KX.kkShuku = s.year; out.push(`功績は宿老に届いたが、取り立てられない: ${kb}。`); } } // 宿老には城主であることが要る（年に一度知らせる）
+  while (me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 && !suisenBlock(s) && !(me.rank === 1 && shukuroBlock(s))) {
     me.rank--; H.favor = clamp(H.favor - 10); pushKumi(s, { k: 'promote', rank: me.rank }); // 宿老に上がる時も取り立ての場面
     { const Y = (H as unknown as { yk?: { kumi?: boolean } }).yk; if (me.rank === 1 && !Y?.kumi) pushKumi(s, { k: 'yokichi' }); } // 侍大将に上がる時、まだなら権六が「組を与吉に」と願い出る（出世が早くても物語が途切れないよう） // 取り立ての場面（侍大将まで。寄親・同輩のいる身分から）
     out.push(`${R.RANK_NAME[me.rank]}に取り立てられた！`); note(s, `${R.RANK_NAME[me.rank]}に取り立てられた。`);
