@@ -31,6 +31,8 @@ export const canRule = (s: GameState, c: Castle) => { const f = ryoshuOf(s); ret
 // その武将を遊び手が使えるか（領主なら主人公と、主人公の家臣・陪臣だけ）
 export const canUse = (s: GameState, g: General) => { const H = X(s); return !H?.mode ? g.clan === s.player : g.id === H.id || g.liege === H.id || (g.yoriki === H.id && g.clan === s.player); }; // 主人公・家臣・与力
 
+// 方面軍団長（段6以上で方面を預かる）: 任された方面に限って大名と同じことができる（DESIGN_homen.md）
+export const isHomenLord = (s: GameState) => !!X(s)?.mode && (s.hero!.career?.steps ?? []).includes('homen');
 // 城を預かった時: 領（方面軍団）を作り、領主の画面へ。方面軍団長の方面があればそれを使う
 export function toRyoshu(s: GameState): Front | null {
   const H = X(s)!, me = s.generals[H.id], clan = me.clan;
@@ -126,13 +128,13 @@ export function attackBlock(s: GameState, targetClan: string | null, hex: number
   if (!f || !targetClan) return null;
   const C = s.clans[s.player], gy = gunyakuOf(s);
   if (targetClan === C.target || (gy && gy.clan === targetClan)) return null;
-  const homen = (s.hero!.career?.steps ?? []).includes('homen'); // 方面軍団長: 方面の近く（hx(6)以内）の主家の敵なら、自分で攻め先を選べる
-  if (homen && hostile(s, s.player, targetClan) && f.castles.some((i) => hexDist(s.castles[i].hex, hex) <= R.hx(6))) return null;
+  const homen = isHomenLord(s); // 方面軍団長: 攻め先の縛りはない（主家と結んだ家だけは攻められない。外交は主君のもの）
+  if (homen) return hostile(s, s.player, targetClan) ? null : `主家は${clanName(s, targetClan)}家と結んでいる。攻めるには主君が手を切るのを待つほかない`;
   const nearFief = f.castles.some((i) => { const c = s.castles[i]; return c.hex === hex || NEIGHBORS[c.hex].includes(hex) || hexDist(c.hex, hex) <= 1; });
   const isArmy = Object.values(s.armies).some((a) => a.hex === hex && a.clan === targetClan);
   if (isArmy && nearFief) return null;
   const tgt = C.target ? `${clanName(s, C.target)}家` : null;
-  return homen ? '方面から遠すぎる（方面の城から6マスほどまでの、主家の敵の城・軍勢なら攻められる）' : `主君の許しがない（攻めてよいのは${[tgt, gy ? `軍役の${clanName(s, gy.clan)}家` : null].filter(Boolean).join('と') || 'いまはない'}。領に寄せてきた敵の軍勢は討てる）`;
+  return `主君の許しがない（攻めてよいのは${[tgt, gy ? `軍役の${clanName(s, gy.clan)}家` : null].filter(Boolean).join('と') || 'いまはない'}。領に寄せてきた敵の軍勢は討てる）`;
 }
 // 上納: 領の商い（毎月）と収穫（十月）のうち、主家へ納める分
 export function tributeOf(s: GameState): { gold: number } {

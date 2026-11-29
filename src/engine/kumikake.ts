@@ -225,7 +225,7 @@ const yk = (s: GameState): YK => { const H = s.hero as unknown as { yk?: YK }; r
 export const YOKICHI = { KUBI_AFTER: 2, KUBI_KILLS: 3, HURT_P: 0.3, ASK_AFTER: 4, ASK_AGAIN: 6 };
 // 利家の物語の中: 権六・与吉（汎用の主人公の組の者）は出さない。寄親・同輩・寄子・取り立て・城主の出来事は、物語の場面が語る
 const inStory = (s: GameState) => (s.hero as { story?: string } | undefined)?.story === 'toshiie';
-const NOT_IN_STORY = new Set(['yori', 'rival', 'ahead', 'rivalDead', 'suisen', 'promote', 'yokichi', 'yoriko', 'yorikoSour', 'quarrel', 'inkyo', 'letter', 'kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'homenGoal', 'homenRemind', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo']); // 城主・方面の出来事（ryokake.ts の RYO_KINDS）も物語が語る
+const NOT_IN_STORY = new Set(['yori', 'rival', 'ahead', 'rivalDead', 'suisen', 'promote', 'yokichi', 'yoriko', 'yorikoSour', 'quarrel', 'inkyo', 'letter', 'kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'homenGoal', 'homenRemind', 'homenReview', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo']); // 城主・方面の出来事（ryokake.ts の RYO_KINDS）も物語が語る
 function storyCut<T extends { who?: string }>(s: GameState, xs: T[]): T[] { return inStory(s) ? xs.filter((x) => x.who !== 'g_gonroku' && x.who !== 'g_yokichi') : xs; }
 // 溜まった出来事の場面（取り立てがあれば、同じ月の「推挙されない」は出さない）
 export function pendingBeats(s: GameState, on: boolean): Beat[] {

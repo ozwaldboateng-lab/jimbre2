@@ -317,7 +317,7 @@ function openRyoHyojo(st: GameState, next: () => void) {
     body = `${who(`${st.generals[st.hero!.id].name}、そなたの考えを聞きたい。${q}`)}<p class="hint">献策が通れば、6か月のあいだ主家の方針がそのようになる（覚え+3）。家中第一の臣ほど通りやすい。</p><div class="actions" style="flex-wrap:wrap">${opts.join('')}<button class="act" data-act="rh-ken" data-id="pass">意見を控える</button></div>`;
   } else body = `${who(ev.line)}<div class="actions"><button class="act primary" data-act="rh-close">退出する</button></div>`;
   const tb = (st.hero as unknown as { ryoTaba?: string } | null)?.ryoTaba; // 命の束（小役の報告と受け取り）
-  openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${tb ? `<p class="hint">${esc(tb)}（割り振りは武将の画面の「小役」の行から）</p>` : ''}${body}`, false);
+  openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${HS.goalText(st) ? `<p class="hint"><b>大役（方面の目標）</b> ${esc(HS.goalText(st)!)}</p>` : ''}${tb ? `<p class="hint">${esc(tb)}（割り振りは武将の画面の「小役」の行から）</p>` : ''}${body}`, false);
 }
 function hyojoResult(st: GameState, r: { text: string; line: string }) {
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null;
@@ -1907,7 +1907,7 @@ const TABS: Record<string, (st: GameState) => string> = {
       return `${Math.round(cur * 100)}<span class="hint" style="margin:0">/${Math.round(cap * 100)}%</span> ${b(role === 'agri' ? 'inv-agri' : 'inv-com', c, `+${R.INVEST_STEP * 100}%（${fmt(investCost(c, role))}貫）`, RY.withFiefGold(st, () => investBlock(st, st.player, c, role)))}`;
     };
     const table = (xs: Castle[]) => `<div class="tbl-wrap"><table class="naisei-tbl"><thead><tr><th>城</th><th>城主</th><th class="n">石高</th><th class="n">治安</th><th class="n">治水</th><th>開発</th><th>商業</th><th>新田開発</th><th>普請</th><th>楽市楽座</th><th>重点</th></tr></thead><tbody>
-      ${xs.map((c) => `<tr><td><button class="mini" data-act="goto-castle" data-id="${c.i}" title="地図でこの城へ">${esc(c.name)}</button>${besieged(st, c) ? ' <span class="pill bad">包囲</span>' : ''}${RY.isRyoshu(st) && RYZ.hasKura(st) ? `<div class="hint" style="margin:0">手数 ${RYZ.teLeft(st, c)}／${RYZ.teOf(st, c)}</div>` : ''}</td>
+      ${xs.map((c) => `<tr><td><button class="mini" data-act="goto-castle" data-id="${c.i}" title="地図でこの城へ">${esc(c.name)}</button>${besieged(st, c) ? ' <span class="pill bad">包囲</span>' : ''}${RY.isRyoshu(st) && RYZ.hasKura(st) ? `<div class="hint" style="margin:0">手数 ${RYZ.teFree(st) ? '—' : `${RYZ.teLeft(st, c)}／${RYZ.teOf(st, c)}`}</div>` : ''}</td>
         <td>${c.governor ? nameLink(st.generals[c.governor]) : '<span class="warn">不在</span>'}</td>
         <td class="n">${man(castleKoku(c))}</td><td class="n">${Math.round(c.chian)}${RY.isRyoshu(st) ? `<div class="osame">${(Object.keys(RY.OSAME) as RY.Osame[]).map((k) => b('osame', c, RY.OSAME[k].name, RYZ.hasKura(st) ? (k === 'hodokosu' ? (RYZ.teLeft(st, c) <= 0 ? 'この城の今月の手数は尽きた' : RY.osameBlock(st, c, k)) : (RYZ.sashiView(st, c).find((x) => x.k === k)?.block ?? null)) : RY.osameBlock(st, c, k), RY.OSAME[k].note).replace('data-act="osame"', `data-act="osame" data-k="${k}"`)).join('')}</div>` : ''}</td><td class="n">${Math.round(c.chisui)}</td>
         <td>${cell(c, 'agri')}</td>

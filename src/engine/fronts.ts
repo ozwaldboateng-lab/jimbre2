@@ -15,6 +15,7 @@ import { addLog, castleAt, castleDef, seenGarrison, castleKoku, clanArmies, clan
 import type { Army, Castle, Front, FrontPolicy, GameState, General } from './types';
 
 // ───────── 参照 ─────────
+export const HOMEN_CAP_FAVOR = 3; // 方面軍団長が目標勢力以外の城を主家に渡した時の覚え
 export const frontsOf = (s: GameState) => (s.fronts ??= []);
 export const frontById = (s: GameState, id: number | undefined) => (id === undefined ? undefined : frontsOf(s).find((f) => f.id === id));
 export const frontOfArmy = (s: GameState, a: Army) => (a.clan === s.player ? frontById(s, a.front) : undefined);
@@ -255,6 +256,12 @@ export function cleanFronts(s: GameState) {
     const a = Object.values(s.armies).find((x) => x.hex === c.hex && x.clan === s.player && frontById(s, x.front) && !frontById(s, x.front)!.vacant);
     if (!a || c.prevTurn === undefined || s.turn - c.prevTurn > 1) continue;
     const f = frontById(s, a.front)!, g = s.generals[f.leader];
+    const H = s.hero as unknown as { id: string; mode?: string; career?: { steps: string[] }; homenGoal?: { clan: string; castles: number[] }; favor: number; capTo?: { name: string; to: 'homen' | 'chokkatsu' }[] } | undefined;
+    if (f.manual && H?.mode && f.leader === H.id && (H.career?.steps ?? []).includes('homen')) { // 方面軍団長: 目標勢力の城は方面に、ほかの家の城は主家の直轄に（DESIGN_homen.md）
+      if (H.homenGoal && (c.prevOwner === H.homenGoal.clan || H.homenGoal.castles.includes(c.i))) { f.castles.push(c.i); addLog(s, `${c.name}は${frontName(s, f)}に加えられた。`, 'info', true); (H.capTo ??= []).push({ name: c.name, to: 'homen' }); }
+      else { H.favor = Math.min(100, H.favor + HOMEN_CAP_FAVOR); addLog(s, `${c.name}は主家の直轄に召し上げられた。`, 'info', true); (H.capTo ??= []).push({ name: c.name, to: 'chokkatsu' }); }
+      continue;
+    }
     if (g && f.castles.length < fiefCap(g)) { f.castles.push(c.i); addLog(s, `${c.name}は${frontName(s, f)}に入った。`, 'info', true); }
   }
 }

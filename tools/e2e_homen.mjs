@@ -1,4 +1,4 @@
-// 融合の第四段: 国持ちの主人公が方面軍団長に任じられ、方面の方針・目標を決め、謀反を起こして大名プレイへ移る
+// 融合の第四段: 国持ちの主人公が方面軍団長に任じられ、方面の目標を見て（方針・攻め先は大名の画面で）、謀反を起こして大名プレイへ移る
 // 使い方: node tools/e2e_homen.mjs <保存JSON> <画像の出力先>
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -29,8 +29,9 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   if (!hb) { await p.close(); continue; }
   await hb.click(); await p.waitForTimeout(150);
   await p.screenshot({ path: `${out}/hm-${vp.tag}-1-pane.png`, fullPage: true });
-  const pol = await p.$('#hero [data-h="hpol"][data-id="attack"]'); await pol.click(); await p.waitForTimeout(100); console.log(vp.tag, 'pol:', await say());
-  const tg = await p.$('#hero [data-h="htgt"]'); if (tg) { await tg.click(); await p.waitForTimeout(100); console.log(vp.tag, 'tgt:', await say()); }
+  const pane = await p.$eval('#hero .hr-pane', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''); console.log(vp.tag, 'pane:', pane.slice(0, 200));
+  if (!pane.includes('方面の目標')) errors.push(vp.tag + ' 方面の目標が出ない');
+  if (await p.$('#hero [data-h="hpol"]')) errors.push(vp.tag + ' 方針の札が残っている');
   for (let k = 0; k < 3; k++) { await p.click('#hero [data-h="rebel"]'); await p.waitForTimeout(150); if (k < 2) console.log(vp.tag, 'rebel', k, await say()); }
   scenes.length = 0; await theater();
   console.log(vp.tag, 'rebel scenes', scenes.join(' / ').slice(0, 200));

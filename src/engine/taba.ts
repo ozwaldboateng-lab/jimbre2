@@ -22,7 +22,7 @@ const X = (s: GameState) => s.hero as unknown as TX;
 
 export const SHO_NAME: Record<ShoKind, string> = { fushin: '普請', teisatsu: '偵察', monomi: '物見', tsukaiban: '使い番', choryaku: '調略', toyo: '登用', chian: '治安の立て直し', chohei: '兵を集める' };
 export const TABA = {
-  SHO: { 3: 2, 4: 3, 5: 4, 6: 4, 7: 4 } as Record<number, number>, // 段ごとの小役の数（振れる顔ぶれの数まで）
+  SHO: { 3: 2, 4: 3, 5: 4, 6: 0, 7: 4 } as Record<number, number>, // 段ごとの小役の数（振れる顔ぶれの数まで）。方面軍団長（段6）は方面を大名の画面で自ら治めるので小役はない（DESIGN_homen.md）
   LONG: { fushin: 2, chian: 2, chohei: 2 } as Partial<Record<ShoKind, number>>, // 長丁場（か月）
   BASE: { fushin: 0.4, teisatsu: 0.4, monomi: 0.45, tsukaiban: 0.55, choryaku: 0.15, toyo: 0.25, chian: 0.45, chohei: 0.45 } as Record<ShoKind, number>,
   MERIT: 6, REL_OK: 2, REL_NG: 1, // 果たした者の功績・親しさ

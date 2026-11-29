@@ -37,7 +37,11 @@ export function homenMonth(s: GameState): string[] {
     }
   } else {
     const g = H.homenGoal, done = goalDone(s);
-    if (done >= g.castles.length) {
+    let gone = !s.castles.some((c) => c.owner === g.clan); // 目標勢力が城をすべて失った（滅んだ）
+    if (gone) { const rest = g.castles.map((i) => s.castles[i]).filter((c) => c.owner && c.owner !== clan); if (rest.length) { g.clan = rest[0].owner!; gone = false; } } // 目標の城がほかの家に残る: その家を目標勢力に
+    if (!gone && !hostile(s, clan, g.clan)) { // 主家と結んだ: 目標を取り下げ、来月に次の目標
+      out.push(`主家が${clanName(s, g.clan)}家と結んだため、方面の目標は取り下げられた。次の目標は追って言い渡される。`); H.homenGoal = undefined;
+    } else if (gone || done >= g.castles.length) {
       H.favor = Math.min(100, H.favor + HOMEN.OK_FAVOR); H.fame = Math.min(100, (H.fame ?? 0) + HOMEN.OK_FAME); me(s).merit += HOMEN.OK_MERIT;
       for (const i of g.castles) if (s.castles[i].owner === clan) { if (!(H.ryo ??= []).includes(i) && i !== H.fuchu) H.ryo.push(i); if (!f.castles.includes(i)) f.castles.push(i); }
       out.push(`方面の目標（${g.castles.map((i) => s.castles[i].name).join('・')}）を果たした！ 主君の覚え+${HOMEN.OK_FAVOR}・名声+${HOMEN.OK_FAME}・功績+${HOMEN.OK_MERIT}。落とした城は領に加えられた。`);
@@ -47,6 +51,10 @@ export function homenMonth(s: GameState): string[] {
     else if (g.until - s.turn === 12) pushKumi(s, { k: 'homenRemind' }); // 残り一年の催促
   }
   if (!isHomen(s)) return out;
+  // 落とした城の行き先（fronts.ts で分けたもの）
+  const cap = (H as { capTo?: { name: string; to: string }[] }).capTo;
+  const rv = revOf(s);
+  if (cap?.length) { for (const x of cap) { rv.took++; if (x.to === 'homen') rv.goalTook++; } for (const x of cap) out.push(x.to === 'homen' ? `${x.name}は目標勢力の城ゆえ、方面に加えられた。` : `${x.name}は主家の直轄に召し上げられた（働きは主君の覚えに）。`); (H as { capTo?: unknown }).capTo = undefined; }
   // 与力の親しさ
   const ys = yorikiOf(s);
   const took = s.castles.some((c) => c.owner === clan && c.prevOwner && c.prevOwner !== clan && c.prevTurn !== undefined && s.turn - c.prevTurn <= 1 && f.castles.some((i) => hexDist(s.castles[i].hex, c.hex) <= R.hx(HOMEN.GOAL_RANGE)));
@@ -54,13 +62,15 @@ export function homenMonth(s: GameState): string[] {
   const prev = H.yorikiArmy ?? {}, now: Record<string, number> = {};
   for (const g of ys) {
     if (g.army !== null && s.armies[g.army]) now[g.id] = g.army;
-    else if (prev[g.id] !== undefined && !s.armies[prev[g.id]]) { H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - HOMEN.LOST_REL); pushKumi(s, { k: 'yorikiLost', id: g.id }); out.push(`与力の${g.name}は率いていた部隊を失い、捨て駒にされたと恨んでいる（親しさ−${HOMEN.LOST_REL}）。`); }
+    else if (prev[g.id] !== undefined && !s.armies[prev[g.id]]) { H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - HOMEN.LOST_REL); rv.lost++; pushKumi(s, { k: 'yorikiLost', id: g.id }); out.push(`与力の${g.name}は率いていた部隊を失い、捨て駒にされたと恨んでいる（親しさ−${HOMEN.LOST_REL}）。`); }
   }
   H.yorikiArmy = now;
   const sour = ys.filter((g) => (H.rel[g.id] ?? 0) < HOMEN.ZAN_REL);
   if (sour.length && rand(s) < HOMEN.ZAN_P) { const g = sour[Math.floor(rand(s) * sour.length)]; pushKumi(s, { k: 'gonjo', id: g.id }); addUtagai(s, HOMEN.ZAN_UTA); H.favor = Math.max(0, H.favor - HOMEN.ZAN_FAVOR); out.push(`与力の${g.name}が、主君に方面の差配への不満を言上した（覚え−${HOMEN.ZAN_FAVOR}・疑い+${HOMEN.ZAN_UTA}）。`); }
   // 先鋒の願い（新しい出来事）: 目標がある間、月に8%で与力の一人が次の城攻めの先鋒を願い出る（ryokake.ts の場面で許すか退けるか）
   if (ys.length && H.homenGoal && rand(s) < HOMEN.SENPO_P) pushKumi(s, { k: 'senpo', id: ys[Math.floor(rand(s) * ys.length)].id });
+  out.push(...homenReview(s));
+  if (!isHomen(s)) return out;
   // 兵の取り合い
   if (!H.shinEv && rand(s) < HOMEN.HEI_P) {
     const total = f.castles.map((i) => s.castles[i]).filter((c) => c.owner === clan).reduce((t, c) => t + c.garrison, 0);
@@ -94,3 +104,54 @@ export function heiObey(s: GameState): string {
 export function heiRefuse(s: GameState): string { const H = X(s); H.shinEv = undefined; H.favor = Math.max(0, H.favor - HOMEN.HEI_NG); addUtagai(s, HOMEN.HEI_NG_UTA); return `兵を回すのを渋った（主君の覚え−${HOMEN.HEI_NG}・疑い+${HOMEN.HEI_NG_UTA}）。`; }
 export const goalText = (s: GameState) => { const g = goalOf(s); if (!g) return null; return `${g.castles.map((i) => `${s.castles[i].name}${s.castles[i].owner === me(s).clan ? '（落とした）' : ''}`).join('・')}を、${Math.max(0, g.until - s.turn)}か月のうちに（${clanName(s, g.clan)}家ほか）`; };
 void castleKoku;
+
+// ───────── C 主君の評（毎年正月）: 方面軍団長どうしを比べる（DESIGN_homen.md 5） ─────────
+export const REVIEW = { BEST_FAVOR: 10, BEST_FAME: 5, MID_FAVOR: 3, SCOLD_FAVOR: 8, SCOLD_CUT: 6, NEGLECT_FAVOR: 5, HITTO_BEST: 2, HITTO_FAVOR: 80, KEIKAI_UTA: 5, KOKU_PT: 5 };
+type Rev = { turn: number; took: number; goalTook: number; lost: number; koku0: number; snap: Record<number, number>; best: number; scold: number; last?: { grade: string; line: string; text: string } };
+const frontKoku = (s: GameState) => { const f = front(s); return f ? f.castles.map((i) => s.castles[i]).filter((c) => c.owner === me(s).clan).reduce((t, c) => t + castleKoku(c), 0) : 0; };
+const othersOf = (s: GameState) => (s.fronts ?? []).filter((f) => !f.vacant && !f.manual && f.leader !== X(s).id && s.generals[f.leader]?.clan === me(s).clan);
+function revOf(s: GameState): Rev {
+  const H = X(s) as HX & { hrev?: Rev };
+  return (H.hrev ??= { turn: s.turn, took: 0, goalTook: 0, lost: 0, koku0: frontKoku(s), snap: Object.fromEntries(othersOf(s).map((f) => [f.id, f.castles.length])), best: 0, scold: 0 });
+}
+export const reviewScore = (s: GameState) => { const v = revOf(s); return v.took + v.goalTook + Math.floor((frontKoku(s) - v.koku0) / REVIEW.KOKU_PT) - v.lost; };
+export function homenReview(s: GameState): string[] {
+  if (!isHomen(s) || s.month !== 1) return [];
+  const H = X(s) as HX & { hrev?: Rev; title?: string }, v = revOf(s), f = front(s);
+  if (v.turn === s.turn || s.turn - v.turn < 6 || !f) return []; // 方面を預かって半年たたないうちは評さない
+  const clan = me(s).clan!, mine = reviewScore(s);
+  const others = othersOf(s).map((o) => ({ name: s.generals[o.leader].name, sc: o.castles.length - (v.snap[o.id] ?? o.castles.length) }));
+  const top = others.every((o) => mine > o.sc) && (mine > 0 || !others.length), bottom = others.length ? others.every((o) => mine < o.sc) : false;
+  const out: string[] = [];
+  const cmp = others.length ? `（ほかの方面: ${others.map((o) => `${o.name}${o.sc >= 0 ? '+' : ''}${o.sc}城`).join('・')}）` : '';
+  let grade: string, line: string, text: string;
+  if (top && v.took > 0) {
+    grade = '一番'; v.best++; v.scold = 0; H.favor = Math.min(100, H.favor + REVIEW.BEST_FAVOR); H.fame = Math.min(100, (H.fame ?? 0) + REVIEW.BEST_FAME);
+    const cand = s.castles.filter((c) => c.owner === clan && !(s.fronts ?? []).some((x) => x.castles.includes(c.i)) && c.i !== s.generals[s.clans[clan].leader ?? '']?.loc && f.castles.some((i) => hexDist(s.castles[i].hex, c.hex) <= R.hx(3)));
+    const add = cand.sort((a, b) => castleKoku(b) - castleKoku(a))[0];
+    if (add) f.castles.push(add.i);
+    line = '此度の働き、家中に並ぶ者なし。よくやった。'; text = `評は一番。主君の覚え+${REVIEW.BEST_FAVOR}・名声+${REVIEW.BEST_FAME}${add ? `。加増として${add.name}を方面に加えられた` : ''}。`;
+  } else if (bottom || v.took === 0) {
+    grade = '叱責'; v.scold++; v.best = 0; H.favor = Math.max(0, H.favor - REVIEW.SCOLD_FAVOR);
+    line = 'この一年、何をしておった。方面を任せたのは遊ばせるためではないぞ。';
+    text = `評は叱責。主君の覚え−${REVIEW.SCOLD_FAVOR}。`;
+    if (v.scold >= 2 && H.homenGoal) { H.homenGoal.until -= REVIEW.SCOLD_CUT; text += `二年続けての叱責ゆえ、目標の期日を${REVIEW.SCOLD_CUT}か月縮められた。`; }
+  } else { grade = '並'; v.best = 0; v.scold = 0; H.favor = Math.min(100, H.favor + REVIEW.MID_FAVOR); line = 'まずまずの働きよ。次はいっそう励め。'; text = `評は並。主君の覚え+${REVIEW.MID_FAVOR}。`; }
+  if (v.took >= 2 && v.took - v.goalTook > v.took / 2) { H.favor = Math.max(0, H.favor - REVIEW.NEGLECT_FAVOR); line += '主家のための働きは認めるが、任せた相手はどうした。'; text += `目標勢力をおろそかにしたと見られた（覚え−${REVIEW.NEGLECT_FAVOR}）。`; }
+  // 家中第一の臣へ: 二年続けて一番で、覚え80以上
+  const steps = H.career?.steps ?? [];
+  if (grade === '一番' && v.best >= REVIEW.HITTO_BEST && H.favor >= REVIEW.HITTO_FAVOR && !steps.includes('hitto') && H.career) {
+    H.career.steps.push('hitto'); H.title = `家中第一の臣（${H.title ?? ''}）`; text += '二年続けての一番により、家中第一の臣に取り立てられた。';
+    addLog(s, `${me(s).name}は${clanName(s, clan)}家の家中第一の臣となった。`, 'info', true);
+  }
+  // 主君の警戒: 方面の城が主家の直轄の城より多い
+  const mineN = f.castles.filter((i) => s.castles[i].owner === clan).length;
+  const direct = s.castles.filter((c) => c.owner === clan && !(s.fronts ?? []).some((x) => x.castles.includes(c.i))).length;
+  if (mineN > direct) { addUtagai(s, REVIEW.KEIKAI_UTA); text += `方面が主家の直轄（${direct}城）より大きくなり、主君は警戒している（疑い+${REVIEW.KEIKAI_UTA}）。`; }
+  v.last = { grade, line, text: text + cmp };
+  out.push(`正月の評: ${text}${cmp}`);
+  pushKumi(s, { k: 'homenReview' });
+  // 次の一年を数え直す
+  Object.assign(v, { turn: s.turn, took: 0, goalTook: 0, lost: 0, koku0: frontKoku(s), snap: Object.fromEntries(othersOf(s).map((o) => [o.id, o.castles.length])) });
+  return out;
+}

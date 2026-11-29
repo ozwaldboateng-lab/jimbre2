@@ -21,7 +21,7 @@ const lordOf = (s: GameState) => { const me = heroOf(s); return me?.clan ? gen(s
 const vars = (s: GameState, extra: Record<string, string> = {}) => ({ me: heroOf(s)!.name, lord: lordOf(s)?.name ?? '主君', ...extra });
 type RX = { yk?: { kumi?: boolean }; zanAt?: number; gon?: { asked?: number; inkyo?: number; letter?: number } };
 const X = (s: GameState) => s.hero as unknown as RX & NonNullable<GameState['hero']>;
-export const RYO_KINDS: KumiEv['k'][] = ['kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'inkyo', 'letter', 'homenGoal', 'homenRemind', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo'];
+export const RYO_KINDS: KumiEv['k'][] = ['kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'inkyo', 'letter', 'homenGoal', 'homenRemind', 'homenReview', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo'];
 
 // ───────── 月の出来事 → 場面 ─────────
 export function evBeats(s: GameState, e: KumiEv): Beat[] {
@@ -81,6 +81,15 @@ export function evBeats(s: GameState, e: KumiEv): Beat[] {
       { bg: 'zashiki_day', text: fill(K.HOMEN_GOAL_NARR, v) },
       ...(L ? [{ who: L.id, text: fill(pick(K.HOMEN_GOAL_LORD[temperOf(L)], k), v) }] : []),
       ...yorikiOf(s).slice(0, 3).map((y, i) => ({ who: y.id, text: fill(pick(K.YORIKI_GREET[temperOf(y)], k + i), { name: y.name }) })),
+      ...yk,
+    ]);
+  }
+  if (e.k === 'homenReview') { // 正月の評（homenshin.ts の homenReview）
+    const rv = (X(s) as unknown as { hrev?: { last?: { grade: string; line: string; text: string } } }).hrev?.last; if (!rv) return [];
+    return headed('正月の評', [
+      { bg: 'zashiki_day', text: `年の始め、主君が方面軍団長たちの一年を評した。` },
+      ...(L ? [{ who: L.id, text: rv.line }] : []),
+      { bg: 'zashiki_day', text: rv.text },
       ...yk,
     ]);
   }

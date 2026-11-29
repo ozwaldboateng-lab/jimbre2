@@ -37,7 +37,7 @@ export function moveKura(s: GameState, toKura: boolean): { ok: boolean; text: st
 export type Sashi = 'inv-agri' | 'inv-com' | 'shinden' | 'fort' | 'rakuichi' | 'mimawari' | 'shimeru' | 'hidane' | 'chohei';
 export const SASHI_NAME: Record<Sashi, string> = { 'inv-agri': '開発に投じる', 'inv-com': '商業に投じる', shinden: '新田を開く', fort: '普請する', rakuichi: '楽市楽座を布く', mimawari: '見回り', shimeru: '締める', hidane: '火元を探る', chohei: '兵を集める' };
 export const TE = { HERE: 3, DAIKAN: 2, NONE: 1, CHOHEI: { cost: 150, add: 300 } };
-type SX = { sashi?: { turn: number; used: Record<number, number> }; town: number; field?: boolean; fuchu?: number; ryo?: number[]; daikan?: Record<number, string>; career?: { steps: string[] } };
+type SX = { sashi?: { turn: number; used: Record<number, number>; once?: Record<number, string[]> }; town: number; field?: boolean; fuchu?: number; ryo?: number[]; daikan?: Record<number, string>; career?: { steps: string[] } };
 const SH = (s: GameState) => s.hero as unknown as SX;
 // 自分の領の城（城主: 居城・国持ち: 国の城・方面軍団長から: 方面の城も）
 export function domainCastles(s: GameState): Castle[] {
@@ -45,7 +45,10 @@ export function domainCastles(s: GameState): Castle[] {
   if (tierOf(s) >= 6) for (const i of homenOf(s)?.castles ?? []) ids.add(i);
   return [...ids].map((i) => s.castles[i]).filter((c) => c && c.owner === me.clan);
 }
-export const teOf = (s: GameState, c: Castle) => { const H = SH(s); return H.town === c.i && !H.field ? TE.HERE : H.daikan?.[c.i] ? TE.DAIKAN : TE.NONE; };
+export const TE_FREE = 99; // 方面軍団長（段6以上で方面を預かる）は手数の縛りがない
+const FREE_ONCE: Sashi[] = ['mimawari', 'shimeru', 'hidane'];
+export const teFree = (s: GameState) => tierOf(s) >= 6 && tierOf(s) < 8 && (SH(s).career?.steps ?? []).includes('homen');
+export const teOf = (s: GameState, c: Castle) => { const H = SH(s); if (teFree(s)) return TE_FREE; return H.town === c.i && !H.field ? TE.HERE : H.daikan?.[c.i] ? TE.DAIKAN : TE.NONE; };
 export const teLeft = (s: GameState, c: Castle) => { const H = SH(s), u = H.sashi?.turn === s.turn ? H.sashi.used[c.i] ?? 0 : 0; return Math.max(0, teOf(s, c) - u); };
 // 蔵の金で本体の政を行う（家の金を借りる形。家の金は増えも減りもしない）
 function withKura(s: GameState, cost: number, f: () => boolean): boolean {
@@ -58,14 +61,15 @@ function withKura(s: GameState, cost: number, f: () => boolean): boolean {
 export interface SashiView { k: Sashi; label: string; sub: string; block: string | null }
 export function sashiView(s: GameState, c: Castle): SashiView[] {
   const clan = s.generals[s.hero!.id].clan!, kura = kuraGold(s), te = teLeft(s, c) > 0 ? null : 'この城の今月の手数は尽きた';
+  const H0 = SH(s), once = (k: Sashi) => (teFree(s) && FREE_ONCE.includes(k) && H0.sashi?.turn === s.turn && (H0.sashi.once?.[c.i] ?? []).includes(k) ? `この城には今月すでに${SASHI_NAME[k]}を指図した` : null); // 方面軍団長: 手数はないが、費えの要らない指図は城ごとに月一度
   const money = (b: string | null, cost: number) => (b && !b.startsWith('金') ? b : kura < cost ? `領の蔵に${cost.toLocaleString('ja-JP')}貫が要る（蔵${kura}）` : null);
   const top = fortOf(c) >= FORT_NAME.length - 1;
   return [
     { k: 'inv-agri', label: `${SASHI_NAME['inv-agri']}（${investCost(c, 'agri').toLocaleString('ja-JP')}貫）`, sub: `開発+${Math.round(RR.INVEST_STEP * 100)}%（治安で決まる上限まで）`, block: te ?? money(investBlock(s, clan, c, 'agri'), investCost(c, 'agri')) },
     { k: 'inv-com', label: `${SASHI_NAME['inv-com']}（${investCost(c, 'com').toLocaleString('ja-JP')}貫）`, sub: `商業+${Math.round(RR.INVEST_STEP * 100)}%`, block: te ?? money(investBlock(s, clan, c, 'com'), investCost(c, 'com')) },
-    { k: 'mimawari', label: SASHI_NAME.mimawari, sub: '治安+3・残り火−2', block: te },
-    { k: 'shimeru', label: SASHI_NAME.shimeru, sub: '治安+8・残り火−5。開発が4%痩せる', block: te },
-    { k: 'hidane', label: SASHI_NAME.hidane, sub: '知略しだいで残り火を減らす', block: te ?? (c.ember && c.ember >= 1 ? null : '残り火はない') },
+    { k: 'mimawari', label: SASHI_NAME.mimawari, sub: '治安+3・残り火−2', block: te ?? once('mimawari') },
+    { k: 'shimeru', label: SASHI_NAME.shimeru, sub: '治安+8・残り火−5。開発が4%痩せる', block: te ?? once('shimeru') },
+    { k: 'hidane', label: SASHI_NAME.hidane, sub: '知略しだいで残り火を減らす', block: te ?? once('hidane') ?? (c.ember && c.ember >= 1 ? null : '残り火はない') },
     { k: 'chohei', label: `${SASHI_NAME.chohei}（${TE.CHOHEI.cost}貫）`, sub: `城兵+${TE.CHOHEI.add}（上限${garrisonMax(c)}）`, block: te ?? (c.garrison >= garrisonMax(c) ? '城兵は満ちている' : kura < TE.CHOHEI.cost ? `領の蔵に${TE.CHOHEI.cost}貫が要る` : null) },
     { k: 'shinden', label: `${SASHI_NAME.shinden}（${shindenCost(c).toLocaleString('ja-JP')}貫）`, sub: `${RR.SHINDEN_MONTHS}か月で石高+${(c.baseKoku * RR.SHINDEN_GAIN).toFixed(1)}万石`, block: te ?? money(shindenBlock(s, clan, c), shindenCost(c)) },
     { k: 'fort', label: top ? '普請（天守まで済み）' : `${FORT_NAME[fortOf(c) + 1]}を${SASHI_NAME.fort}（${fortCost(c).toLocaleString('ja-JP')}貫）`, sub: '守りと城兵の上限が上がる', block: top ? 'これ以上は築けない' : te ?? money(fortBlock(s, clan, c), fortCost(c)) },
@@ -88,8 +92,8 @@ export function doSashi(s: GameState, ci: number, k: Sashi): { ok: boolean; text
   else if (k === 'hidane') { const g = s.generals[SH(s).daikan?.[c.i] ?? s.hero!.id]; c.ember = cl((c.ember ?? 0) - Math.round(3 + g.int / 15 + rand(s) * 3)); }
   else if (k === 'chohei') { addKura(s, -TE.CHOHEI.cost); c.garrison = Math.min(garrisonMax(c), c.garrison + TE.CHOHEI.add); }
   if (!ok) return { ok: false, text: 'できなかった' };
-  const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1;
-  return { ok: true, text: `${c.name}に${SASHI_NAME[k]}を指図した（治安${Math.round(c.chian)}・開発${Math.round(c.dev * 100)}%・城兵${c.garrison}・蔵${kuraGold(s)}貫。この城の手数あと${teLeft(s, c)}）。` };
+  const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1; if (FREE_ONCE.includes(k)) ((H.sashi.once ??= {})[c.i] ??= []).push(k);
+  return { ok: true, text: `${c.name}に${SASHI_NAME[k]}を指図した（治安${Math.round(c.chian)}・開発${Math.round(c.dev * 100)}%・城兵${c.garrison}・蔵${kuraGold(s)}貫${teFree(s) ? '' : `。この城の手数あと${teLeft(s, c)}`}）。` };
 }
 // 手数を一つ使う（大名の画面の内政の表から行った時）
 export function useTe(s: GameState, ci: number) { const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[ci] = (H.sashi.used[ci] ?? 0) + 1; }
