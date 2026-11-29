@@ -17,7 +17,7 @@ import { leadMonth } from './heroArmy';
 import { upkeepMonth } from './meibutsu';
 import { familyYear } from './family';
 import { myHyojoMonth } from './myhyojo';
-import { suisenBlock, yoriMonth, yorikoMonth } from './yorioya';
+import { needsYori, suisenBlock, yoriAway, yoriMonth, yorikoMonth, yoriOf } from './yorioya';
 import { meiseiMonth } from './meisei';
 import { sasoiMonth } from './sasoi';
 import { hyoroMonth } from './gungi';
@@ -62,7 +62,7 @@ export interface Hero {
   ryoOrder?: import('./ryohyojo').RyoOrder; ryoHyojo?: number; ryoEv?: import('./ryohyojo').HyojoEv; // 領主の評定（ryohyojo.ts）
   azuke?: string[]; // 預け: 家臣の枠を超えて主家に預けた配下（kashin.ts）
   mode?: 'ryoshu'; out?: boolean; // out: 領主が城下に出ている（武将の画面で私事・主家との縁） // 城持ちより上: 大名の画面で自分の領を動かす（ryoshu.ts）
-  hyojo?: { turn: number; cands: Quest[] }; // 評定で示された主命の候補（その月だけ）
+  hyojo?: { turn: number; cands: Quest[]; yori?: string }; yoriMeiAt?: number; // 評定で示された主命の候補（その月だけ。yori: 寄親が示した）
   declined?: number; declines?: number; // 主命を断った月・続けて断った数（果たせば0に戻る）
   kaku?: number; meibutsu?: string[]; given?: string[]; chakai?: number; // 家の格・持っている名物・献上した名物・最後の茶会（meibutsu.ts）
   career?: { steps: import('./career').Step[]; since?: number; kuniAt?: number; ronin?: number; lostAt?: number; lostKuni?: boolean; left?: { clan: string; turn: number }; best?: import('./career').Step[]; served?: string[]; tried?: Record<string, number> }; // 出世の階段（物語の外）: 越えた節目と、城を預かった月 // 第二部: 前田家・物語の記録（戦の点・三つの道）・治める城（府中）・持たせる期限（年*12+月）
@@ -356,47 +356,82 @@ export function questBlock(s: GameState): string | null {
 }
 // 登城: 主命を受けるか、果たした主命を報告する
 export function tojo(s: GameState): Act {
-  const H = s.hero!, me = heroOf(s)!, L = lordOf(s)!;
+  const H = s.hero!, L = lordOf(s)!;
   const b = questBlock(s); if (b) return { ok: false, text: b };
   used(s);
   if (rewardDue(s)) { H.jun--; const r = reward(s, L.id); if (H.quest && H.quest.done >= H.quest.need) { const r2 = tojo(s); return { ...r2, text: `${r.text}　${r2.text}` }; } return r; } // 論功行賞（旬は使わない）。主命を果たしていれば、続けて報告まで
   const q = H.quest;
-  if (q && q.done >= q.need) {
-    // 報告
+  if (q && q.done >= q.need && !viaYori(s)) return reportQuest(s, L.id, 1);
+  if (viaYori(s)) { const y = yoriOf(s)!; H.jun--; if (q && q.done >= q.need) return { ok: true, who: L.id, line: `首尾は寄親の${y.name}から聞く。${y.name}に申せ。`, text: `主命の報告は寄親の${y.name}へ（屋敷の一覧の先頭の寄親から「首尾を報告する」。よそにいれば文で）。` }; return q ? { ok: true, who: L.id, line: `${QUEST_NAME[q.kind]}の件は、寄親の${y.name}に任せてある。しかと果たせ。`, text: '主君に目通りした。' } : { ok: true, who: L.id, line: `評定に出るのは侍大将からじゃ。役目は寄親の${y.name}から受けよ。`, text: `主君に目通りした。足軽組頭・足軽大将の主命は、寄親の${y.name}から受ける（屋敷の一覧の先頭の寄親から「命を仰ぐ」）。` }; }
+  if (q) return { ok: true, who: L.id, line: `${QUEST_NAME[q.kind]}の件、${s.castles[q.castle].name}の首尾はいかがした。期日は${monthsLeft(s, q)}か月のうちぞ。`, text: '主君に目通りした。' };
+  return hyojoOpen(s, L.id);
+}
+// 果たした主命の報告（主君へ: fav 1。寄親へ: 主君の覚えは寄親の言上を通すので半分、代わりに寄親との親しさが動く）
+function reportQuest(s: GameState, who: string, fav: number, yori?: General, away = false): Act {
+  const H = s.hero!, me = heroOf(s)!, L = lordOf(s)!, q = H.quest!;
+  {
+    const to = yori ? `寄親の${yori.name}${away ? 'に文で' : 'に'}` : '';
     const ok = q.ok !== false;
     if (ok) {
       // 献金・献上は納めた額に応じて功績と覚えを足す（額の平方根で緩やかに。金で出世を買えないように）
       const extra = q.kind === 'kenkin' ? Math.floor(Math.sqrt(q.need / 100)) : q.kind === 'kenjo' ? Math.floor(Math.sqrt(q.need)) : 0;
-      const merit = HERO.MERIT[q.kind] + extra * 4, favor = HERO.FAVOR_OK[q.kind] + extra * 2;
+      const merit = HERO.MERIT[q.kind] + extra * 4, favor = Math.round((HERO.FAVOR_OK[q.kind] + extra * 2) * fav);
+      if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) + YORI_MEI.REL_OK);
       addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
-      note(s, `主命（${QUEST_NAME[q.kind]}・${s.castles[q.castle].name}）を果たし、${L.name}に報告した。${HERO.PAYOUT[q.kind] ? `褒美に金${HERO.PAYOUT[q.kind]}貫。` : ''}`);
+      note(s, `主命（${QUEST_NAME[q.kind]}・${s.castles[q.castle].name}）を果たし、${to || L.name + 'に'}報告した。${HERO.PAYOUT[q.kind] ? `褒美に金${HERO.PAYOUT[q.kind]}貫。` : ''}`);
       H.quest = null; H.declines = 0;
-      return { ok: true, who: L.id, line: pickLine(s, PRAISE[q.kind]), text: `主命の首尾を申し上げた。功績+${merit}、主君の覚え+${favor}${HERO.PAYOUT[q.kind] ? `、金+${HERO.PAYOUT[q.kind]}貫` : ''}。${q.note ?? ''}` };
+      return { ok: true, who, line: yori ? pickLine(s, YORI_PRAISE) : pickLine(s, PRAISE[q.kind]), text: `${to}主命の首尾を申し上げた。功績+${merit}、主君の覚え+${favor}${yori ? `（寄親の言上で）・寄親との親しさ+${YORI_MEI.REL_OK}` : ''}${HERO.PAYOUT[q.kind] ? `、金+${HERO.PAYOUT[q.kind]}貫` : ''}。${q.note ?? ''}` };
     }
     H.favor = clamp(H.favor - 3); H.failed++; H.quest = null;
-    note(s, `主命（${QUEST_NAME[q.kind]}）は不首尾に終わったと報告した。`);
-    return { ok: true, who: L.id, line: pickLine(s, SCOLD), text: `不首尾を報告した。主君の覚え−3。${q.note ?? ''}` };
+    if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) - YORI_MEI.REL_NG);
+    note(s, `主命（${QUEST_NAME[q.kind]}）は不首尾に終わったと${to}報告した。`);
+    return { ok: true, who, line: yori ? pickLine(s, YORI_SCOLD) : pickLine(s, SCOLD), text: `${to}不首尾を報告した。主君の覚え−3${yori ? `・寄親との親しさ−${YORI_MEI.REL_NG}` : ''}。${q.note ?? ''}` };
   }
-  if (q) return { ok: true, who: L.id, line: `${QUEST_NAME[q.kind]}の件、${s.castles[q.castle].name}の首尾はいかがした。期日は${monthsLeft(s, q)}か月のうちぞ。`, text: '主君に目通りした。' };
-  { // 主命は月の上旬の評定で、候補から選んで受ける（利家の物語でも。第五部の天下の静けさでは、候補が普請・献金・献上だけになる）
-    if (H.declined === s.turn) return { ok: true, who: L.id, line: '今月の評定は済んだ。……次の評定に出よ。', text: '主君に目通りした。' };
-    if (H.hyojo && H.hyojo.turn === s.turn) { H.jun--; return { ok: true, offer: true, who: L.id, line: 'まだ決めておらぬのか。……どれを受ける。', text: `評定の主命の候補が${H.hyojo.cands.length}つ。一つを選んで受けるか、断る。` }; }
-    if (H.jun - 1 !== 0) { H.jun--; return { ok: false, text: `評定は月の上旬に開かれる（いまは${JUN_NAME[H.jun]}）。上旬に登城すれば主命を選べる。` }; }
+}
+// 評定を開く（主君）か、寄親が命を示す（who が寄親）
+function hyojoOpen(s: GameState, who: string, yori?: General, away = false): Act {
+  const H = s.hero!;
+  { // 主命は月の上旬の評定で、候補から選んで受ける（利家の物語でも。第五部の天下の静けさでは、候補が普請・献金・献上だけになる）。寄親からは月に一度、旬は問わない
+    if (H.declined === s.turn) return { ok: true, who, line: yori ? '今月の役目は、もう他の者に回した。来月また来い。' : '今月の評定は済んだ。……次の評定に出よ。', text: yori ? `寄親の${yori.name}${away ? 'から返書が来た' : 'を訪ねた'}。` : '主君に目通りした。' };
+    if (H.hyojo && H.hyojo.turn === s.turn) { H.jun--; return { ok: true, offer: true, who, line: 'まだ決めておらぬのか。……どれを受ける。', text: `主命の候補が${H.hyojo.cands.length}つ。一つを選んで受けるか、断る。` }; }
+    if (!yori && H.jun - 1 !== 0) { H.jun--; return { ok: false, text: `評定は月の上旬に開かれる（いまは${JUN_NAME[H.jun]}）。上旬に登城すれば主命を選べる。` }; }
+    if (yori && H.yoriMeiAt === s.turn) { H.jun--; return { ok: false, text: '寄親から命を仰ぐのは月に一度。今月はもう仰いだ。' }; }
     const cs = questChoices(s);
-    if (!cs.length) return { ok: true, who: L.id, line: '今は申し付けることはない。腕を磨いておけ。', text: '評定に出た。' };
-    H.hyojo = { turn: s.turn, cands: cs };
-    return { ok: true, offer: true, who: L.id, line: '皆、揃ったな。……この月の差配を申し付ける。望む役目を申してみよ。', text: `評定に出た。主命の候補が${cs.length}つ。一つを選んで受けるか、断る。` };
+    if (yori) H.yoriMeiAt = s.turn;
+    if (!cs.length) return { ok: true, who, line: '今は申し付けることはない。腕を磨いておけ。', text: yori ? `寄親の${yori.name}に命を仰いだ。` : '評定に出た。' };
+    H.hyojo = { turn: s.turn, cands: cs, yori: yori?.id };
+    return yori
+      ? { ok: true, offer: true, who, line: away ? pickLine(s, YORI_MEI_LETTER) : pickLine(s, YORI_MEI_LINE), text: `${away ? `寄親の${yori.name}に使いを出して命を仰いだ。返書に` : `寄親の${yori.name}の屋敷で命を仰いだ。`}主命の候補が${cs.length}つ。一つを選んで受けるか、断る。` }
+      : { ok: true, offer: true, who, line: '皆、揃ったな。……この月の差配を申し付ける。望む役目を申してみよ。', text: `評定に出た。主命の候補が${cs.length}つ。一つを選んで受けるか、断る。` };
   }
+}
+// ───────── 寄親から命を受ける（足軽組頭・足軽大将。寄親がいない間は、これまでどおり主君の評定） ─────────
+export const YORI_MEI = { REL_OK: 5, REL_NG: 4, FAVOR: 0.5 };
+const YORI_MEI_LINE = ['よう来た。……殿からお預かりした役目がある。どれをやる。', 'ちょうどよい。この月の差配だ。好きなものを取れ。', '手が足りぬところがある。おぬしに任せたい。'];
+const YORI_MEI_LETTER = ['（返書）陣中ゆえ、文にて申し伝える。次の役目を一つ選び、しかと果たせ。', '（返書）殿よりの役目、おぬしに回す。どれを受けるか、使いに申せ。'];
+const YORI_PRAISE = ['でかした。殿には、わしからよう申し上げておく。', 'よし。おぬしの働き、推挙の折に必ず言い添えよう。', '見込んだとおりよ。次も頼むぞ。'];
+const YORI_SCOLD = ['……しくじったか。殿への言い訳は、わしがする。次はないと思え。', 'わしの顔に泥を塗る気か。……下がれ。'];
+export const viaYori = (s: GameState) => needsYori(s) && !!yoriOf(s);
+export function yoriMei(s: GameState): Act {
+  const H = s.hero!, y = yoriOf(s);
+  if (!y || !needsYori(s)) return { ok: false, text: '寄親がいない' };
+  if (inArmy(s) || H.leads !== undefined) return { ok: false, text: '陣中にいる。陣を払ってから' };
+  const away = yoriAway(s, y);
+  used(s);
+  const q = H.quest;
+  if (q && q.done >= q.need) return reportQuest(s, y.id, YORI_MEI.FAVOR, y, away);
+  if (q) { H.jun--; return { ok: true, who: y.id, line: `${QUEST_NAME[q.kind]}の件、${s.castles[q.castle].name}の首尾はどうじゃ。期日は${monthsLeft(s, q)}か月のうちぞ。`, text: `寄親の${y.name}${away ? 'から文が来た' : 'を訪ねた'}。` }; }
+  return hyojoOpen(s, y.id, y, away);
 }
 // 評定で候補から主命を選んで受ける
 export const HYOJO = { CHOICES: 3 };
 export function chooseQuest(s: GameState, i: number): Act {
   const H = s.hero!, L = lordOf(s), hy = H.hyojo;
   if (!hy || hy.turn !== s.turn || !hy.cands[i] || !L) return { ok: false, text: '評定は済んだ' };
-  const q = hy.cands[i];
+  const q = hy.cands[i], Y = hy.yori ? s.generals[hy.yori] : null;
   H.quest = q; H.lastQuest = q.castle; H.hyojo = undefined;
-  note(s, `評定で主命を受けた: ${questText(s, q)}`);
-  return { ok: true, who: L.id, line: ORDER_LINE[q.kind].replace('{castle}', s.castles[q.castle].name), text: `主命を受けた。${questText(s, q)}` };
+  note(s, `${Y ? `寄親の${Y.name}から` : '評定で'}主命を受けた: ${questText(s, q)}`);
+  return { ok: true, who: Y?.id ?? L.id, line: ORDER_LINE[q.kind].replace('{castle}', s.castles[q.castle].name), text: `主命を受けた。${questText(s, q)}` };
 }
 // 申し付けられたばかりの主命を断る: 覚えが下がる（続けて断るほど重い）。その月はもう申し付けられない
 export const DECLINE = { FAVOR: 3, STEP: 3, MAX: 15 };
@@ -406,12 +441,13 @@ export function declineQuest(s: GameState): Act {
   if (!fromHyojo && (!q || q.done > 0 || q.joined)) return { ok: false, text: '断れる主命はない' };
   if (!L) return { ok: false, text: '主君がいない' };
   const n = (H.declines ?? 0), loss = Math.min(DECLINE.MAX, DECLINE.FAVOR + n * DECLINE.STEP);
-  const what = fromHyojo ? '評定の主命' : `主命（${QUEST_NAME[q!.kind]}・${s.castles[q!.castle].name}）`;
+  const Y = fromHyojo && H.hyojo!.yori ? s.generals[H.hyojo!.yori] : null; if (Y) H.rel[Y.id] = clamp((H.rel[Y.id] ?? 0) - 3); // 寄親の示した役目を断れば、寄親の覚えも少し下がる
+  const what = fromHyojo ? (Y ? `寄親${Y.name}の示した役目` : '評定の主命') : `主命（${QUEST_NAME[q!.kind]}・${s.castles[q!.castle].name}）`;
   if (fromHyojo) H.hyojo = undefined; else H.quest = null; H.declined = s.turn; H.declines = n + 1;
   H.favor = clamp(H.favor - loss);
   note(s, `${what}を断った。主君の覚え−${loss}。`);
   const line = n === 0 ? '……そうか。ならば他の者に申し付ける。' : n === 1 ? 'また断るか。……わしの命は、そんなに軽いか。' : '下がれ。しばらく顔を見せるな。';
-  return { ok: true, who: L.id, line, text: `主命を断った。主君の覚え−${loss}${n ? '（続けて断ったので重い）' : ''}。今月はもう主命は出ない。` };
+  return { ok: true, who: Y?.id ?? L.id, line, text: `主命を断った。主君の覚え−${loss}${n ? '（続けて断ったので重い）' : ''}${Y ? '・寄親との親しさ−3' : ''}。今月はもう主命は出ない。` };
 }
 const monthsLeft = (s: GameState, q: Quest) => Math.max(0, q.until - s.turn);
 export function questText(s: GameState, q: Quest) {
