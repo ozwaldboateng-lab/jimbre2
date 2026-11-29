@@ -1,13 +1,13 @@
 // 命の束（DESIGN_ladder.md 3章）: 侍大将から、主君の評定で大役（今の主命 H.quest）に加えて小役をまとめて受け、寄子・家臣に振る。
 // 小役の首尾は月の終わりに決まり（旬を使わない）、次の評定で報告と次の束の受け取りを一度に済ませる。主君の城下を離れている月は代参
 // 命の種類: 単発（その月の終わりに決着）・長丁場（期日まで務めに縛られ、毎月進み具合を積む）。常の役目（城代）は kashin.ts の daikan
-import { freeHero } from './career';
+import { CAREER, freeHero } from './career';
 import { hexDist } from './map';
 import { retainersOf } from './kashin';
 import { tierOf } from './ladder';
 import * as R from './rules';
 import { addMerit } from './ranks';
-import { clanCastles, clanName, hostile, rand } from './state';
+import { clanCastles, clanName, garrisonMax, hostile, rand } from './state';
 import type { GameState, General } from './types';
 import { yorikoOf } from './yorioya';
 
@@ -60,7 +60,9 @@ function genSho(s: GameState, n: number, seq: number, avoid: Set<string>): Sho[]
   if (ronin) add('toyo', ronin.loc, { target: ronin.id });
   // 城主から: 自分の領の政
   if (t >= 4 && H.fuchu !== undefined && s.castles[H.fuchu]?.owner === clan) { add('chian', H.fuchu); add('chohei', H.fuchu); }
+  const must = t >= 4 && H.fuchu !== undefined && s.castles[H.fuchu]?.owner === clan && s.castles[H.fuchu].chian < CAREER.KUNI_CHIAN && !avoid.has('chian') ? pool.find((x) => x.kind === 'chian') : undefined; // 自分の城の治安が宿老の条件に届かなければ、治安の立て直しを必ず入れる
   const out: Sho[] = [];
+  if (must && n > 0) { pool.splice(pool.indexOf(must), 1); for (let j = pool.length - 1; j >= 0; j--) if (pool[j].kind === 'chian') pool.splice(j, 1); out.push({ ...must, id: seq }); }
   while (pool.length && out.length < n) {
     const i = Math.floor(rand(s) * pool.length), q = pool[i];
     pool.splice(i, 1);
@@ -170,7 +172,7 @@ export function tabaMonth(s: GameState): string[] {
       it.halt = false;
       if (g) {
         const fit = fitOf(it.kind, g), rel = H.rel[g.id] ?? 0;
-        if (it.long) { if (rand(s) < 0.7 + fit / 300) it.done++; }
+        if (it.long) { if (rand(s) < 0.7 + fit / 300) { it.done++; out.push(...longEffect(s, it, g)); } }
         else it.done = rand(s) < TABA.BASE[it.kind] + fit / 250 + rel / 500 ? it.need : -1;
       } else if (!it.long && it.selfAt === undefined) it.done = -1; // 自分で当たる単発: 月のうちに当たらなければ不首尾
       const fin = it.done >= it.need ? true : it.done < 0 || s.turn + 1 >= it.until ? false : undefined;
@@ -195,6 +197,14 @@ export function tabaMonth(s: GameState): string[] {
   return out;
 }
 
+// 長丁場の一か月分の働きが城に効く: 治安の立て直しは治安+（4〜7）、兵を集めるは城兵+（200〜350）、普請は治安+1（城の手直し）
+function longEffect(s: GameState, it: Sho, g: General): string[] {
+  const c = s.castles[it.castle], f = fitOf(it.kind, g);
+  if (it.kind === 'chian') { const d = Math.round(4 + f / 33); c.chian = Math.min(100, c.chian + d); c.ember = Math.max(0, (c.ember ?? 0) - 2); return [`${c.name}の治安+${d}（${Math.round(c.chian)}）。`]; }
+  if (it.kind === 'chohei') { const d = Math.round((200 + f * 1.5) / 10) * 10; c.garrison = Math.min(garrisonMax(c), c.garrison + d); return [`${c.name}の城兵+${d}。`]; }
+  if (it.kind === 'fushin') { c.chian = Math.min(100, c.chian + 1); return []; }
+  return [];
+}
 // ───────── 自分で当たる小役（1旬） ─────────
 export function selfWork(s: GameState, id: number): { ok: boolean; text: string } {
   const H = X(s), it = H.taba?.items.find((x) => x.id === id);
@@ -202,7 +212,7 @@ export function selfWork(s: GameState, id: number): { ok: boolean; text: string 
   if (it.selfAt === s.turn) return { ok: false, text: '今月の分は、もう当たった' };
   const me = s.generals[H.id], fit = fitOf(it.kind, me);
   it.selfAt = s.turn; H.jun++;
-  if (it.long) { if (rand(s) < 0.75 + fit / 300) it.done++; return { ok: true, text: `${shoText(s, it)}に自ら当たった。${it.done >= it.need ? '月の終わりに首尾を申し上げる。' : '来月も続ける。'}` }; }
+  if (it.long) { let eff = ''; if (rand(s) < 0.75 + fit / 300) { it.done++; eff = longEffect(s, it, me).join(''); } return { ok: true, text: `${shoText(s, it)}に自ら当たった。${eff}${it.done >= it.need ? '月の終わりに首尾を申し上げる。' : '来月も続ける。'}` }; }
   const okk = rand(s) < TABA.BASE[it.kind] + 0.1 + fit / 250;
   it.done = okk ? it.need : -1;
   return { ok: true, text: `${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）に自ら当たり、${okk ? '首尾よく果たした' : 'しくじった'}。報告は次の評定で。` };

@@ -15,7 +15,7 @@ export const KASHIN = {
   FUCHI: 30, // 家臣一人の月の扶持（貫）
   SHITAKU: 100, // 召し抱える時の支度金
   REL: 50, // 召し抱えられる親しさ
-  DAIKAN: { chian: 2, ember: 1 }, // 城代の毎月の治め（統率60で1倍）
+  DAIKAN: { chian: 3, ember: 1 }, // 城代の毎月の治め（統率60で1倍）
   PROXY: ['tsukaiban', 'monomi', 'fushin'] as string[], // 家臣に任せられる主命
 };
 // 抱えられる人数: 足軽組頭0・足軽大将1・侍大将3・城持ち5・国持ち8
