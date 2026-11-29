@@ -175,7 +175,7 @@ function begin(id: string) {
 function render() {
   if (!s || !root) return;
   TH.storyKit(s); // 利家の物語の支度（一度だけ）
-  { const v = RAI.visitOf(s); if (v && !say?.offer && !dlg && !report && !heldReport) say = { who: v.gid, line: RAI.visitLine(s, v), text: RAI.visitText(s, v), hold: true, offer: true }; } // 来客は答えるまで待っている（場面のあとも窓を出し直す）
+  { const v = RAI.visitOf(s); if (v && (!say || (!say.hold && !say.offer)) && !dlg && !report && !heldReport) say = { who: v.gid, line: RAI.visitLine(s, v), text: RAI.visitText(s, v), hold: true, offer: true }; } // 来客は答えるまで待っている（場面のあとも窓を出し直す）
   const st = s, Hh = st.hero!, me = H.heroOf(st)!, c = st.castles[Hh.town];
   const townArt = !H.inArmy(st) && bg === 'town' && !Hh.field ? ({ ichijodani: SCENE_ART.story_fuchu, nanao: SCENE_ART.story_nanao, kanazawa: SCENE_ART.story_kanazawa, toyama_c: SCENE_ART.story_moriyama } as Record<string, string | undefined>)[c.id] : undefined; // 物語で治める城（府中・七尾）は、その城の絵
   const spotsOut = pane === 'spots' || machiable(st) ? spotsHtml(st) : '';
