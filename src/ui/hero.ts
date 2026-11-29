@@ -495,7 +495,10 @@ function dlgHtml0(st: GameState) {
       const chip = (gid: string, label: string, sub: string) => { const on = it.who === gid, b = gid === me ? null : busy(gid); return `<button class="hr-btn sm${on ? ' primary' : ''}" data-h="sho-as" data-id="${it.id}:${gid}" ${b ? `disabled title="${esc(TB.SHO_NAME[b.kind])}の務め中"` : ''}>${vols.includes(gid) ? '★' : ''}${esc(label)}<small>${esc(sub)}</small></button>`; };
       return `<div class="hr-sho"><b>${esc(TB.shoText(st, it))}</b><span>${it.long ? '長丁場（期日まで務めに縛られる）' : '単発（月の終わりに決着）'}${it.halt ? '・陣触れで中断' : ''}${vols.length ? `・志願 ${vols.map((v) => esc(st.generals[v].name)).join('・')}` : ''}</span><div class="hr-dacts">${chip(me, '自分', '')}${crew.map((g) => chip(g.id, g.name, `${yk.includes(g) ? '寄子' : '家臣'}・能${Math.round(TB.fitOf(it.kind, g))}・親${st.hero!.rel[g.id] ?? 0}`)).join('')}</div></div>`;
     }).join('');
-    return `<div class="hr-dlg"><h4 class="hr-sub">割り当ての評定 ― 小役${items.length}つ</h4><p class="hr-dsub">★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力（高いほど果たしやすい）。長丁場の途中で替えると、引き継ぎで一か月分遅れる。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${rows || '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}<div class="hr-dacts"><button class="hr-btn primary" data-h="sho-auto">志願のとおりに任せる</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
+    const t = LD.tierOf(st), dom = t >= 4 && KS.retainersOf(st).length ? [...(st.hero!.fuchu !== undefined ? [st.hero!.fuchu] : []), ...(st.hero!.ryo ?? [])] : [];
+    const jo = dom.length ? `<h4 class="hr-sub">常の役目（城代）</h4><p class="hr-dsub">城代は小役を受けないが、その城の治めを受け持つ。押すたびに替わる。</p>${dom.map((ci) => { const gid = st.hero!.daikan?.[ci]; return `<button class="hr-spot" data-h="daikan" data-id="${ci}"><b>${esc(st.castles[ci].name)}の城代: ${gid ? esc(st.generals[gid]?.name ?? '') : 'なし'}</b><span>押すと替える</span></button>`; }).join('')}` : '';
+    const ryo = t >= 4 ? (myHyojoHtml(st) ? `<h4 class="hr-sub">自領の役目</h4>${myHyojoHtml(st).replace(/<h4 class="hr-sub">[^<]*<\/h4>/, '')}` : `<h4 class="hr-sub">自領の役目</h4><p class="hr-dsub">自分の城の城下にいれば、小役に当たっていない家臣に開発・商業・普請・徴兵・調略・鍛錬を申し付けられる（月に一度）。</p>`) : '';
+    return `<div class="hr-dlg"><h4 class="hr-sub">割り当ての評定 ― 小役${items.length}つ</h4><p class="hr-dsub">★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力（高いほど果たしやすい）。長丁場の途中で替えると、引き継ぎで一か月分遅れる。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${rows || '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}${jo}${ryo}<div class="hr-dacts"><button class="hr-btn primary" data-h="sho-auto">志願のとおりに任せる</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'ronko') { // 論功行賞: 手柄を自分・寄子・家臣に配る
     const r = YO.ronkoOf(st); if (!r) return '<div class="hr-dlg"><p class="hr-none">論功行賞は済んだ。</p><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>';
@@ -983,7 +986,7 @@ function onClick(e: Event) {
   if (h === 'cact') { pane = 'shiro'; void act(() => HC.castleAct(s!, id as HC.CastleAct), 'town'); return; }
   if (h === 'kakae') { void act(() => KS.recruit(s!, id), 'yashiki'); return; }
   if (h === 'proxy') { void act(() => KS.proxy(s!), 'town'); return; }
-  if (h === 'daikan') { pane = 'shiro'; const ci = +id, rs = KS.retainersOf(s), cur = s.hero!.daikan?.[ci]; const i = cur ? rs.findIndex((g) => g.id === cur) : -1; const nx = rs[i + 1]; KS.setDaikan(s, ci, nx ? nx.id : null); say = { text: nx ? `${s.castles[ci].name}の城代に${nx.name}を置いた。` : `${s.castles[ci].name}の城代を外した。` }; save(); render(); return; }
+  if (h === 'daikan') { pane = 'shiro'; const ci = +id, rs = KS.retainersOf(s), cur = s.hero!.daikan?.[ci]; const i = cur ? rs.findIndex((g) => g.id === cur) : -1; const nx = rs[i + 1]; KS.setDaikan(s, ci, nx ? nx.id : null); say = { text: nx ? `${s.castles[ci].name}の城代に${nx.name}を置いた。` : `${s.castles[ci].name}の城代を外した。` }; if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
   if (h === 'shikan') { if (RK.meetPlain(s)) void act(() => CR.askService(s!), 'tojo'); else ronScene(RK.meetBeats(s), 'tojo'); return; } // 目通り: 当主との問答（家の欲しい働きを答えれば見込みが上がる）
   if (h === 'jingari') { void act(() => RP.jingari(s!, +id), 'town', false, (r) => RK.jingariKake(s!, r.who, r.line)); return; }
   if (h === 'leavemerc') { void act(() => RP.leaveMerc(s!), 'town', true); return; }
@@ -1034,7 +1037,7 @@ function onClick(e: Event) {
   if (h === 'recall') { void act(() => KS.recall(s!, id), 'yashiki'); return; }
   if (h === 'wed') { void act(() => FA.proposeWed(s!, id), 'yashiki'); return; }
   if (h === 'myhyo') { pane = 'shiro'; void act(() => MH.hold(s!), 'tojo'); return; }
-  if (h === 'yaku') { pane = 'shiro'; say = { text: MH.cycle(s, id) }; save(); render(); return; }
+  if (h === 'yaku') { pane = 'shiro'; say = { text: MH.cycle(s, id) }; if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
   if (h === 'duel-yes') { const me = H.heroOf(s)!, f = YR.duelOf(s); const r = YR.fightDuel(s); H.note(s, r.text); const st = s; const after = () => { say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); };
     if (f && theater) { theater([{ kind: 'door', head: '一騎討ち', text: '一騎討ち', sub: `${me.name} 対 ${f.name}` }, { bg: 'jinmaku', text: `両軍の兵が退き、二人の間に間合いができた。${f.name}の槍が先に動いた。` }, { who: me.id, bg: 'jinmaku', text: r.won ? '……もらった！' : 'くっ……！' }, { bg: 'jinmaku', text: r.won ? `${me.name}の槍が、${f.name}の脇を深く払った。${f.name}は馬から落ち、郎党に担がれて退いた。` : `${f.name}の穂先が${me.name}の肩を裂いた。${me.name}は郎党に助けられ、陣へ引いた。` }], after, undefined, opt(st)); } else after(); return; }
   if (h === 'ryo-back') { save(); maybeRyoshu(s, true); return; }

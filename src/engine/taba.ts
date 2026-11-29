@@ -35,8 +35,8 @@ export const tabaOn = (s: GameState) => { const H = X(s); if (!H || !freeHero(s)
 export const tabaOf = (s: GameState) => X(s)?.taba;
 // 振れる顔ぶれ: 寄子と家臣（城代・病・捕らわれ・亡くなった者を除く）
 export function crewOf(s: GameState): General[] {
-  const H = X(s), dk = new Set(Object.values(H.daikan ?? {}));
-  return [...yorikoOf(s), ...retainersOf(s)].filter((g, i, a) => a.indexOf(g) === i && !dk.has(g.id) && !(g.sick ?? 0) && g.status !== 'dead' && g.status !== 'captive');
+  const H = X(s), dk = new Set(Object.values(H.daikan ?? {})), yaku = (H as unknown as { orders?: Record<string, unknown> }).orders ?? {}; // 城代と、自領の役目を申し付けた家臣は除く
+  return [...yorikoOf(s), ...retainersOf(s)].filter((g, i, a) => a.indexOf(g) === i && !dk.has(g.id) && !yaku[g.id] && !(g.sick ?? 0) && g.status !== 'dead' && g.status !== 'captive');
 }
 export const busyOf = (s: GameState, gid: string) => (tabaOf(s)?.items ?? []).find((x) => x.who === gid && x.long && x.ok === undefined && !x.halt);
 const halted = (g: General | undefined) => !!g && (g.status === 'army' || g.status === 'camp'); // 寄子が陣触れで出陣した

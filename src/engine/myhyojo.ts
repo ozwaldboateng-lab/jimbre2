@@ -36,7 +36,8 @@ export function canHold(s: GameState): string | null {
 // 役目を申し付けられる家臣: 城代・遣わし中・陣中・病の者を除く
 export function orderable(s: GameState): General[] {
   const H = s.hero!, dk = new Set(Object.values(H.daikan ?? {}));
-  return (H.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status === 'kashin' && !dk.has(g.id) && H.quest?.proxy !== g.id && !g.sick);
+  const sho = new Set(((H as unknown as { taba?: { items: { who?: string; ok?: boolean }[] } }).taba?.items ?? []).filter((x) => x.ok === undefined && x.who).map((x) => x.who!)); // 小役に当たっている者は除く（命の束）
+  return (H.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status === 'kashin' && !dk.has(g.id) && !sho.has(g.id) && H.quest?.proxy !== g.id && !g.sick);
 }
 export const ordersOf = (s: GameState) => X(s).orders ?? {};
 // 評定を開く（月に一度・1旬）: 開いた月は家臣の役目を決め直せる
