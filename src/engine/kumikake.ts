@@ -60,6 +60,18 @@ function evBeats(s: GameState, e: KumiEv): Beat[] {
       { who: r.id, text: fill(pick(K.RIVAL_AHEAD[temperOf(r)], k), vars(s, { rank: R.RANK_NAME[r.rank] })) },
     ]);
   }
+  if (e.k === 'sho') { // 小役の首尾: 果たした者・しくじった者の一言と、しくじった者への言葉
+    const bs: Beat[] = [];
+    for (const x of e.ids ?? []) {
+      const [r, gid, kind, long] = x.split(':'), g = gen(s, gid); if (!g) continue;
+      const t = temperOf(g), kk = `${k}|${gid}`;
+      if (r === 'ok') bs.push({ who: g.id, text: long === '1' ? pick(K.SHO_LONG, kk) : pick(K.SHO_OK[t], kk) });
+      else { bs.push({ who: g.id, text: pick(K.SHO_NG[t], kk) }); bs.push({ who: me.id, text: pick(K.SHO_NG_HERO[ht], kk) }); }
+      void kind;
+    }
+    if (!bs.length) return [];
+    return headed('小役の首尾', [{ bg: 'zashiki_night', text: '月の終わり。振った小役の首尾が、次々と届いた。' }, ...bs]);
+  }
   if (e.k === 'mourn') { // 訃報: 寄親・寄子・家臣が討たれた・病で亡くなった・捕らわれた
     const g = gen(s, e.id); if (!g) return [];
     const role = e.kind ?? 'kashin', how = e.how ?? '', cap = how === 'captive', battle = cap || how.startsWith('討死');

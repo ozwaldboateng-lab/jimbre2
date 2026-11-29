@@ -10,6 +10,7 @@ import { addMerit } from './ranks';
 import { clanCastles, clanName, garrisonMax, hostile, rand } from './state';
 import type { GameState, General } from './types';
 import { yorikoOf } from './yorioya';
+import { pushKumi } from './kumiev';
 import { temperOf } from './lines';
 
 export type ShoKind = 'fushin' | 'teisatsu' | 'monomi' | 'tsukaiban' | 'choryaku' | 'toyo' | 'chian' | 'chohei';
@@ -167,7 +168,7 @@ export function tabaHyojo(s: GameState): string {
 // ───────── 月の終わり: 首尾を決める・代参 ─────────
 export function tabaMonth(s: GameState): string[] {
   if (!tabaOn(s)) return [];
-  const H = X(s), out: string[] = [], T = H.taba, me = s.generals[H.id];
+  const H = X(s), out: string[] = [], T = H.taba, me = s.generals[H.id]; const fresh: Sho[] = []; // 今月決まった首尾（場面にする）
   if (T) {
     for (const it of T.items) {
       if (it.ok !== undefined) continue;
@@ -186,8 +187,9 @@ export function tabaMonth(s: GameState): string[] {
       const eff = fin && it.selfAt === undefined ? shoEffect(s, it) : '';
       if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + TABA.REL_OK); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
       out.push(`${it.who === H.id ? '自分で当たった' : `${yorikoOf(s).includes(g!) ? '寄子' : '家臣'}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);
-      T.rep.push(it);
+      T.rep.push(it); fresh.push(it);
     }
+    { const ids = fresh.filter((x) => x.ok !== undefined && x.who && x.who !== H.id && !x.halt).slice(-3).map((x) => `${x.ok ? 'ok' : 'ng'}:${x.who}:${x.kind}:${x.long ? 1 : 0}`); if (ids.length) pushKumi(s, { k: 'sho', ids }); } // 首尾を場面に（三件まで）
     T.items = T.items.filter((x) => x.ok === undefined && !(x.halt && !x.long));
     for (const it of T.items) it.selfAt = undefined;
     if (T.at !== s.turn && T.daisan !== s.turn && T.turn !== s.turn) { H.favor = Math.max(0, H.favor - TABA.MISS); out.push(`今月は主君の評定に出なかった（覚え−${TABA.MISS}）。`); }
