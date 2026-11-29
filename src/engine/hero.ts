@@ -4,6 +4,7 @@ import { mournMonth } from './mourn';
 import { shukuroBlock, tierOf, TIER_HEI } from './ladder';
 import { tabaHyojo, tabaMonth, tabaOn } from './taba';
 import { addKura, hasKura, kuraGold } from './ryo';
+import { autoMarch } from './heroArmy';
 export const KURA_CHIGYO = 2.5; // 領の蔵に入る知行の倍率（年貢・商いの取り分として）
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
 // 武将は status 'hero' にして、AIの編成・城主・奉行に使われないようにする（主命・合戦はこちらで扱う）。
@@ -699,6 +700,7 @@ export function heroMonth(s: GameState): string[] {
   if (q && q.kind === 'shutsujin' && q.done < q.need && H.army !== q.army && q.army !== undefined && !s.armies[q.army]) { H.quest = null; out.push('加わるはずの軍勢が陣を払い、出陣の主命は取りやめになった。'); }
   else if (q && q.done < q.need && s.turn >= q.until) { H.favor = clamp(H.favor - HERO.FAVOR_NG); H.failed++; H.quest = null; out.push(`主命（${QUEST_NAME[q.kind]}）の期日が過ぎた。主君の覚え−${HERO.FAVOR_NG}。`); note(s, `主命（${QUEST_NAME[q.kind]}）の期日を過ぎてしまった。`); }
   // 寄親と同輩（足軽組頭・足軽大将）。寄親の出世で引き上げられることもある
+  out.push(...autoMarch(s)); // 自動の進軍（月の終わり、大名たちの月の処理の前）
   out.push(...tabaMonth(s)); // 命の束: 小役の首尾・長丁場の進み・代参
   out.push(...mournMonth(s)); // 寄親・寄子・家臣の訃報（前の月の顔ぶれと見比べる。寄親の付け直しより先に）
   out.push(...yoriMonth(s, () => H.favor >= 30 + (3 - me.rank) * 10));

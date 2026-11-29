@@ -17,7 +17,7 @@ for (const [vp, saku] of [[{ width: 1360, height: 820, tag: 'pc' }, 'choryaku'],
   await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(300);
   const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
   const ok = async () => { for (let k = 0; k < 40 && await p.$('#story:not([hidden]) .st-scene'); k++) { const sk = await p.$('#story [data-s="skip"]'); await (sk ?? await p.$('#story .st-scene')).click().catch(() => {}); await p.waitForTimeout(120); } for (const sel of ['#hero [data-h="q-pick"]', '#hero [data-h="q-accept"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]']) { const x = await p.$(sel); if (x) { await x.click(); await p.waitForTimeout(60); } } };
-  await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(200);
+  await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(200);
   console.log(vp.tag, '出陣:', (await say()).slice(0, 60));
   for (let i = 0; i < 8; i++) {
     await ok();

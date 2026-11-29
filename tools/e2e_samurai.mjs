@@ -24,7 +24,7 @@ for (const vp of [{ width: 390, height: 844, tag: 'sp' }, { width: 1360, height:
   await drain();
   // 1. 出陣の号令
   const m0 = await p.evaluate(() => window.__hero.hero.leads);
-  await p.click('#hero [data-h="lead"]').catch(() => {}); await p.waitForTimeout(400); await idle(); await p.waitForTimeout(300);
+  await p.click('#hero [data-h="lead"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(400); await idle(); await p.waitForTimeout(300);
   let ask = null; for (let n = 0; n < 20 && await scene() && !(ask = await p.$('#story [data-s="ask"]')); n++) { await p.click('#story .hr-say[data-s="next"]').catch(() => {}); await p.waitForTimeout(60); }
   if (ask && vp.tag === 'sp') await shot('1-gorei');
   const mor0 = await p.evaluate(() => { const s = window.__hero; return s.armies[s.hero.leads]?.morale; });

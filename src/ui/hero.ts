@@ -44,7 +44,7 @@ import * as TB from '../engine/taba';
 import * as RYK from '../engine/ryo';
 import { newGame } from '../engine/setup';
 import { SCENARIOS } from '../data/scenarios';
-import { castleAt, castleKoku, clanCastles, clanName } from '../engine/state';
+import { castleAt, castleKoku, clanCastles, clanName, garrisonMax } from '../engine/state';
 import type { GameState, General } from '../engine/types';
 import * as MC from './machi';
 import * as TH from '../engine/tehodoki';
@@ -67,7 +67,8 @@ let say: { who?: string; line?: string; text: string; hold?: boolean; offer?: bo
 let ryoMsg = ''; // 領の窓に出す、さっきの指図の首尾
 let tabaMsg = ''; // 割り当ての評定の窓に出す、さっきの割り振りの首尾
 let offerMsg = ''; // 誘いの窓に出す、さっきの返事の首尾
-let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'ryo' } | null = null;
+let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'ryo' | 'shutsujin' | 'negai' } | null = null;
+let leadOpt: HA.LeadOpt = {}; // 出陣の窓で選んでいる中身
 let machiB: Record<MC.Bld, string[]> | null = null;
 let tehKey: string | null = null, tehNew: string[] = []; // 手ほどき: いま押した行いの印・新しく済んだ目標の知らせ // 城下の町: 建物ごとの行動（描くたびに作り直す）
 let ronkoAlloc: Record<string, number> = {}; // 論功行賞で配る手柄 // 画面に立ち上げる窓（会う相手・道場・寺）
@@ -382,7 +383,7 @@ function spotsHtml(st: GameState) {
   const rn = roninSpots(st); if (rn !== null) return rn;
   const ld = HA.leading(st);
   const cmdBtn = H.heroOf(st)!.rank > 2 && !HA.leading(st) ? '<p class="hr-note">足軽組頭は一兵として戦う（自分の部隊を率いる立場ではないので、合戦は任せる）。</p>' : `<button class="hr-spot" data-h="selfcmd"><b>合戦の采配: ${st.hero!.selfCommand ? '自ら' : '任せる'}</b><span>${st.hero!.selfCommand ? '合戦の画面で自分の隊（総大将なら軍勢の全部隊）を動かす。押すと任せる' : '合戦はAIに任せる。押すと自ら采配する'}</span></button>`;
-  if (ld) return `<p class="hr-note">総大将として軍勢（兵${ld.troops.toLocaleString('ja-JP')}・士気${ld.morale.toFixed(2)}・残りの足${ld.mp}）を率いている。地図で行き先を押せば進み、敵の城か軍勢を押せば出陣を命じる（月の終わりに合戦）。${st.hero!.order !== undefined ? `出陣先: ${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}` : ''}</p>
+  if (ld) return `${YO.ronkoOf(st) ? `<button class="hr-spot main" data-h="ronko"><b>論功行賞を行う</b><span>${esc(YO.ronkoOf(st)!.foe)}との合戦の手柄${YO.ronkoOf(st)!.pool}を、寄子・家臣に配る（来月まで）</span></button>` : ''}<p class="hr-note">総大将として軍勢（兵${ld.troops.toLocaleString('ja-JP')}・士気${ld.morale.toFixed(2)}・残りの足${ld.mp}）を率いている。地図で行き先を押せば進み、敵の城か軍勢を押せば出陣を命じる（月の終わりに合戦）。${st.hero!.order !== undefined ? `出陣先: ${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}` : ''}</p>${(() => { const m = (st.hero as unknown as { march?: HA.March }).march; const tg = HA.leadTargets(st); if (!m) return tg.length ? `<p class="hr-note"><b>目当てがない。</b>${tg.map((x) => `<button class="hr-btn sm" data-h="march" data-id="to:${x.hex}">${esc(x.label)}へ</button>`).join('')}</p>` : ''; const name = m.castle !== undefined ? st.castles[m.castle].name : 'その軍勢'; return `<p class="hr-note"><b>目当て: ${esc(name)}</b>（${m.auto ? (m.stop ? '進軍を止めている' : '月の終わりごとに自動で進み、着けば攻めかかる') : '地図で動かす'}）　${m.auto && !m.stop ? '<button class="hr-btn sm" data-h="march" data-id="stop:">止める</button>' : '<button class="hr-btn sm" data-h="march" data-id="go:">自動で進む</button>'}${m.auto ? '<button class="hr-btn sm" data-h="march" data-id="manual:">地図で動かす</button>' : ''}${tg.filter((x) => x.castle !== m.castle || x.army !== m.army).map((x) => `<button class="hr-btn sm" data-h="march" data-id="to:${x.hex}">目当てを${esc(x.label)}に</button>`).join('')}</p>`; })()}
     ${st.hero!.order !== undefined ? `<p class="hr-note"><b>出陣を命じてある</b>（${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}）。陣中で過ごせば、月の終わりに合戦となる。</p>` : st.hero!.quest?.kind === 'kouryaku' && st.hero!.quest.done >= st.hero!.quest.need ? `<p class="hr-note"><b>主命を果たした</b>（${esc(st.castles[st.hero!.quest.castle].name)}は落ちた）。軍勢を解き、主君の城へ登城して報告すれば褒美が出る。</p><button class="hr-spot main" data-h="disband"><b>軍勢を解いて報告へ</b><span>兵は近くの城へ、手勢は家へ戻す（1旬）。そのあと主君の城へ</span></button>` : ld.routed ? (() => { const hc = HA.homeCastle(st); return `<p class="hr-note"><b>軍勢が崩れている</b>（士気${ld.morale.toFixed(2)}）。合戦に敗れ、士気が0.5に戻るまで攻めかかれない。自家の城では月に0.15ずつ戻るが、敵地では下がる。</p>${hc && hc.hex !== ld.hex ? `<button class="hr-spot main" data-h="retreat"><b>${esc(hc.name)}へ引き上げる</b><span>いちばん近い自家の城へ退いて立て直す（1旬）</span></button>` : ''}`; })() : st.hero!.quest?.kind === 'kouryaku' ? (() => { const qc = st.castles[st.hero!.quest!.castle], adj = attackTargets(st, ld).some((x) => x.hex === qc.hex); return `<button class="hr-spot main" data-h="advance" data-id="${qc.i}"><b>${adj ? `${esc(qc.name)}を攻める` : `${esc(qc.name)}へ進む`}</b><span>${adj ? '隣まで来た。出陣を命じる（月の終わりに合戦）' : '攻略の城へ、今月の足の分だけ近づく'}</span></button>`; })() : ''}
     ${GG.targetCastle(st) ? (() => { const w = GG.gungiBlock(st); return `<button class="hr-spot main" data-h="gungi-open" ${w ? 'disabled' : ''}><b>軍議を開く</b><span>${w ? esc(w) : `${esc(GG.targetCastle(st)!.name)}の攻め方を決める（力攻め・兵糧攻め・調略・夜討ち。1旬・月に一度）${st.hero!.hyoro ? '。いま兵糧攻めで囲んでいる' : ''}`}</span></button>`; })() : ''}
     <button class="hr-spot" data-h="pane" data-id="tabi"><b>地図で軍勢を動かす</b><span>行き先・出陣先を選ぶ</span></button>${cmdBtn}
@@ -409,7 +410,8 @@ function spotsHtml(st: GameState) {
   const shikan = CR.lordHere(st) ? `<button class="hr-spot main" data-h="shikan"><b>仕官を願う</b><span>${esc(clanName(st, CR.lordHere(st)!))}家の当主に目通りを願う（1旬）</span></button>` : '';
   const ask = CR.canAskCastle(st) && !H.questBlock(st) ? `<button class="hr-spot main" data-h="askshiro"><b>城を願い出る</b><span>主君に城を預けてほしいと願い出る（1旬）</span></button>` : '';
   const ret = CR.canRetire(st) ? `<button class="hr-spot dim" data-h="retire"><b>${retireArm ? 'まことに隠居する' : '隠居する'}</b><span>${retireArm ? 'もう一度押すと家督を譲り、一生を締める' : '家督を譲って一生を締める（評価が出る）'}</span></button>` : '';
-  const ldb = CR.heroPlay(st) && st.hero!.quest?.kind === 'kouryaku' && H.heroOf(st)!.rank <= 1 ? (() => { const why = HA.canLead(st); return `<button class="hr-spot main" data-h="lead" ${why ? 'disabled' : ''}><b>軍勢を率いて出陣</b><span>${why ? esc(why) : `攻略の総大将として、${esc(st.castles[st.hero!.town].name)}の城兵の6割と手勢で軍勢を立てる（身分の兵の上限${H.heiCap(st).toLocaleString('ja-JP')}まで・1旬）`}</span></button>`; })() : '';
+  const ldb = (CR.heroPlay(st) && H.heroOf(st)!.rank <= 1 && HA.leadTargets(st).length && !HA.leading(st) ? (() => { const why = HA.canLead(st, HA.leadFrom(st)[0]?.i); return `<button class="hr-spot main" data-h="lead" ${why ? 'disabled' : ''}><b>軍勢を率いて出陣</b><span>${why ? esc(why) : `目当て: ${esc(HA.leadTargets(st).map((x) => x.label).join('・'))}。出す城・兵の割合・兵糧・副将を選ぶ（身分の兵の上限${H.heiCap(st).toLocaleString('ja-JP')}まで）`}</span></button>`; })() : '')
+    + (CR.freeHero(st) && LD.tierOf(st) >= 4 && !HA.leading(st) && !HA.negaiBlock(st) ? '<button class="hr-spot" data-h="negai-open"><b>出陣を願い出る</b><span>自分の領から6里ほどの敵の城を選んで、主君に出陣を願い出る（月に一度・1旬）。許されればその城の攻略が大役になる</span></button>' : '');
   const mo = CR.heroPlay(st) && !st.hero!.field ? MB.offerAt(st, c.id) : null;
   const mei = mo ? `<button class="hr-spot" data-h="buymei" data-id="${mo.id}" ${st.hero!.gold < mo.price ? 'disabled' : ''}><b>名物を求める: ${esc(mo.name)}（${mo.price.toLocaleString('ja-JP')}貫）</b><span>${mo.kind}の名物が売りに出ている。名声+${mo.fame}。茶会に使え、主君への献上は覚えと功績に大きく効く</span></button>` : '';
   const sc = CR.freeHero(st) ? PL.secretHere(st) : null;
@@ -488,6 +490,26 @@ function dlgHtml0(st: GameState) {
     const adv = GG.advisers(st).map((a) => `<div class="hr-who">${face(a.g.id, 48) || ''}<div><b>${esc(a.g.name)}</b>（${GG.SAKU_NAME[a.saku]}）<p class="hr-dsub">「${esc(a.line)}」</p></div></div>`).join('') || '<p class="hr-dsub">進言する家臣・寄子がいない。</p>';
     const opts = (['chikara', 'hyoro', 'choryaku', 'youchi'] as GG.Saku[]).map((k) => `<button class="hr-btn sm" data-h="gg" data-id="${k}" ${why ? 'disabled' : ''}>${GG.SAKU_NAME[k]}${k === 'choryaku' ? `（見込み${Math.round(GG.choryakuChance(st) * 100)}%）` : ''}<small>${esc(GG.SAKU_DESC[k])}</small></button>`).join('');
     return `<div class="hr-dlg"><h4 class="hr-sub">軍議 ― ${esc(c?.name ?? '')}をいかに攻めるか</h4><p class="hr-dsub">${c ? `城兵およそ${Math.round(c.garrison / 100) * 100}・城の士気${c.gMorale.toFixed(2)}` : ''}${why ? `（${esc(why)}）` : ''}</p>${adv}<div class="hr-dacts">${opts}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
+  }
+  if (d.kind === 'shutsujin') { // 出陣の窓: 出す城・兵の割合・兵糧・副将・目当て・自動の進軍
+    const o = leadOpt, fs = HA.leadFrom(st), tg = HA.leadTargets(st), cap = H.heiCap(st), shu = Math.min(st.hero!.ie?.shu ?? 0, cap);
+    const from = st.castles[o.from ?? fs[0]?.i ?? st.hero!.town], take = Math.min(Math.round(Math.min(from.garrison, garrisonMax(from)) * (o.share ?? 0.6)), cap - shu), tot = take + shu;
+    const food = RYK.hasKura(st) ? Math.round(tot * (o.food ?? 3) * HA.LEAD.FOOD_COST) : 0, why = HA.canLead(st, from.i, o.share);
+    const chip = (k: string, v: string | number, label: string, on: boolean, dis = '') => `<button class="hr-btn sm${on ? ' primary' : ''}" data-h="lo" data-id="${k}:${v}" ${dis ? `disabled title="${esc(dis)}"` : ''}>${esc(label)}</button>`;
+    const deps = [...KS.retainersOf(st), ...YO.yorikoOf(st)].filter((g, i, a) => a.indexOf(g) === i && !['army', 'camp', 'dead', 'captive'].includes(g.status) && !(g.sick ?? 0));
+    const row = (h: string, body: string) => `<div class="hr-sho"><b>${h}</b><div class="hr-dacts">${body}</div></div>`;
+    return `<div class="hr-dlg"><h4 class="hr-sub">出陣 ― ${tot.toLocaleString('ja-JP')}の軍勢（城兵${take}・手勢${shu}・上限${cap.toLocaleString('ja-JP')}）</h4>
+      ${row('目当て', tg.map((x) => chip('target', x.hex, x.label, o.target === x.hex)).join(''))}
+      ${row('出す城', fs.map((c) => chip('from', c.i, `${c.name}（城兵${c.garrison}）${c.i === st.hero!.town ? '' : '・早馬'}`, from.i === c.i)).join(''))}
+      ${row('兵の割合', HA.LEAD.SHARES.map((v) => chip('share', v, `${Math.round(v * 100)}%`, (o.share ?? 0.6) === v)).join(''))}
+      ${row(`兵糧${food ? `（領の蔵から${food}貫・蔵${RYK.kuraGold(st)}）` : ''}`, [1, 2, 3, 4].map((v) => chip('food', v, `${v}か月`, (o.food ?? 3) === v)).join(''))}
+      ${row('副将', chip('deputy', '', 'なし', !o.deputy) + deps.map((g) => chip('deputy', g.id, `${g.name}（統${g.lea}）`, o.deputy === g.id)).join(''))}
+      ${row('進軍', chip('auto', 1, '自動で進み、着けば攻めかかる', o.auto !== false) + chip('auto', 0, '地図で一マスずつ動かす', o.auto === false) + (o.auto !== false ? chip('stop', 0, '阻まれたら攻めかかる', !o.stopOnArmy) + chip('stop', 1, '阻まれたら止まる', !!o.stopOnArmy) : ''))}
+      ${why ? `<p class="hr-bldres">${esc(why)}</p>` : ''}<div class="hr-dacts"><button class="hr-btn primary" data-h="lead-go" ${why ? 'disabled' : ''}>出陣する（1旬）</button><button class="hr-btn hr-dclose" data-h="dlg-close">やめる</button></div></div>`;
+  }
+  if (d.kind === 'negai') { // 出陣を願い出る: 目当ての城と許しの見込み
+    const cs = HA.negaiTargets(st), why = HA.negaiBlock(st);
+    return `<div class="hr-dlg"><h4 class="hr-sub">出陣を願い出る</h4><p class="hr-dsub">許されればその城の攻略が大役（${HA.NEGAI.MONTHS}か月）になり、そのまま率いて出られる。断られても失うものはない（月に一度・1旬）。見込みは主君の覚え・家の狙い・家が攻勢か・出せる兵で決まる。</p>${why ? `<p class="hr-bldres">${esc(why)}</p>` : ''}${cs.map((c) => `<button class="hr-spot" data-h="negai" data-id="${c.i}" ${why ? 'disabled' : ''}><b>${esc(c.name)}（${esc(clanName(st, c.owner))}家・城兵${c.garrison}）</b><span>許しの見込み${Math.round(HA.negaiChance(st, c) * 100)}%</span></button>`).join('')}<div class="hr-dacts"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'ryo') { // 領の窓: 自分の領の城に、どこからでも内政の指図（城ごとに月の手数）
     const cs = RYK.domainCastles(st), Hh = st.hero!;
@@ -989,7 +1011,12 @@ function onClick(e: Event) {
   if (h === 'skip') { skipTime(); return; }
   if (h === 'advice') { advice(); return; }
   if (h === 'askshiro') { askShiro(); return; }
-  if (h === 'lead') { recenter = true; const st = s; void act(() => HA.lead(st), 'town').then(() => { const bs = kakeOn() && theater && HA.leading(st) ? KK.shutsujinBeats(st) : []; if (bs.length) theater!(bs, () => { save(); if (!ronAfter(st)) render(); }, chooser(st), opt(st)); }); return; } // 出陣: 総大将として号令を選ぶ
+  if (h === 'lead') { const fs = HA.leadFrom(s!); leadOpt = { from: fs.find((c) => c.i === s!.hero!.town)?.i ?? fs[0]?.i, share: HA.LEAD.SHARE, food: 3, target: HA.leadTargets(s!)[0]?.hex, auto: true }; dlg = { kind: 'shutsujin' }; say = null; render(); showDlg(); return; }
+  if (h === 'lo') { const [k, v] = id.split(':'); if (k === 'from' || k === 'target' || k === 'food') (leadOpt as Record<string, unknown>)[k] = +v; else if (k === 'share') leadOpt.share = +v; else if (k === 'deputy') leadOpt.deputy = v || undefined; else if (k === 'auto') leadOpt.auto = v === '1'; else if (k === 'stop') leadOpt.stopOnArmy = v === '1'; render(); return; }
+  if (h === 'march') { const [k, v] = id.split(':'); say = { text: HA.setMarch(s, k as 'stop' | 'go' | 'manual', v ? +v : undefined).text }; save(); render(); return; }
+  if (h === 'negai-open') { dlg = { kind: 'negai' }; say = null; render(); showDlg(); return; }
+  if (h === 'negai') { void act(() => HA.negai(s!, +id), 'tojo'); return; }
+  if (h === 'lead-go') { recenter = true; const st = s; void act(() => HA.lead(st, leadOpt), 'town').then(() => { const bs = kakeOn() && theater && HA.leading(st) ? KK.shutsujinBeats(st) : []; if (bs.length) theater!(bs, () => { save(); if (!ronAfter(st)) render(); }, chooser(st), opt(st)); }); return; } // 出陣: 総大将として号令を選ぶ
   if (h === 'retreat') { recenter = true; void act(() => HA.retreat(s!), 'town'); return; }
   if (h === 'advance') { recenter = true; void act(() => HA.advance(s!, +id), 'town'); return; }
   if (h === 'disband') { void act(() => HA.disband(s!), 'town', true); return; }
