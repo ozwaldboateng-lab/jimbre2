@@ -1,7 +1,7 @@
 // 命の束（DESIGN_ladder.md 3章）: 侍大将から、主君の評定で大役（今の主命 H.quest）に加えて小役をまとめて受け、寄子・家臣に振る。
 // 小役の首尾は月の終わりに決まり（旬を使わない）、次の評定で報告と次の束の受け取りを一度に済ませる。主君の城下を離れている月は代参
 // 命の種類: 単発（その月の終わりに決着）・長丁場（期日まで務めに縛られ、毎月進み具合を積む）。常の役目（城代）は kashin.ts の daikan
-import { CAREER, freeHero } from './career';
+import { freeHero } from './career';
 import { hexDist } from './map';
 import { retainersOf } from './kashin';
 import { tierOf } from './ladder';
@@ -43,10 +43,11 @@ const halted = (g: General | undefined) => !!g && (g.status === 'army' || g.stat
 
 // ───────── 小役を作る ─────────
 function genSho(s: GameState, n: number, seq: number, avoid: Set<string>): Sho[] {
-  const H = X(s), me = s.generals[H.id], clan = me.clan!, until = s.turn + 1, t = tierOf(s);
+  const H = X(s), me = s.generals[H.id], clan = me.clan!, until = s.turn + 1;
   const mine = clanCastles(s, clan), L = s.clans[clan].leader ? s.generals[s.clans[clan].leader!] : null;
   const foes = s.castles.filter((c) => c.owner && hostile(s, clan, c.owner) && mine.some((m) => hexDist(m.hex, c.hex) <= R.hx(6))).sort((a, b) => Math.min(...mine.map((m) => hexDist(m.hex, a.hex))) - Math.min(...mine.map((m) => hexDist(m.hex, b.hex))));
-  const others = mine.filter((c) => c.i !== L?.loc), weak = [...others].sort((a, b) => a.chian - b.chian);
+  const own = new Set<number>([...(H.fuchu !== undefined ? [H.fuchu] : []), ...((H as unknown as { ryo?: number[] }).ryo ?? [])]);
+  const others = mine.filter((c) => c.i !== L?.loc), weak = others.filter((c) => !own.has(c.i)).sort((a, b) => a.chian - b.chian);
   const pool: Omit<Sho, 'id'>[] = [];
   const add = (kind: ShoKind, castle: number, extra: Partial<Sho> = {}) => { const long = !!TABA.LONG[kind]; pool.push({ kind, castle, need: TABA.LONG[kind] ?? 1, done: 0, until: long ? s.turn + (TABA.LONG[kind] ?? 1) + 1 : until, long, ...extra }); };
   if (weak[0]) add('fushin', weak[Math.floor(rand(s) * Math.min(3, weak.length))].i);
@@ -59,10 +60,8 @@ function genSho(s: GameState, n: number, seq: number, avoid: Set<string>): Sho[]
   const ronin = Object.values(s.generals).filter((g) => g.status === 'ronin' && hexDist(s.castles[g.loc].hex, here.hex) <= R.hx(10)).sort((a, b) => (b.bra + b.int + b.lea) - (a.bra + a.int + a.lea))[0];
   if (ronin) add('toyo', ronin.loc, { target: ronin.id });
   // 城主から: 自分の領の政
-  if (t >= 4 && H.fuchu !== undefined && s.castles[H.fuchu]?.owner === clan) { add('chian', H.fuchu); add('chohei', H.fuchu); }
-  const must = t >= 4 && H.fuchu !== undefined && s.castles[H.fuchu]?.owner === clan && s.castles[H.fuchu].chian < CAREER.KUNI_CHIAN && !avoid.has('chian') ? pool.find((x) => x.kind === 'chian') : undefined; // 自分の城の治安が宿老の条件に届かなければ、治安の立て直しを必ず入れる
+  // 自分の領のこと（治安・兵・自分の城の普請）は小役にしない。領の窓の指図で行う（DESIGN_direct.md 3.4）
   const out: Sho[] = [];
-  if (must && n > 0) { pool.splice(pool.indexOf(must), 1); for (let j = pool.length - 1; j >= 0; j--) if (pool[j].kind === 'chian') pool.splice(j, 1); out.push({ ...must, id: seq }); }
   while (pool.length && out.length < n) {
     const i = Math.floor(rand(s) * pool.length), q = pool[i];
     pool.splice(i, 1);

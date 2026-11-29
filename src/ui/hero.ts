@@ -41,6 +41,7 @@ import * as R from '../engine/rules';
 import { rankName } from '../engine/ranks';
 import * as LD from '../engine/ladder';
 import * as TB from '../engine/taba';
+import * as RYK from '../engine/ryo';
 import { newGame } from '../engine/setup';
 import { SCENARIOS } from '../data/scenarios';
 import { castleAt, castleKoku, clanCastles, clanName } from '../engine/state';
@@ -63,9 +64,10 @@ let root: HTMLElement | null = null;
 let pane: 'spots' | 'yashiki' | 'tabi' | 'diary' | 'akinai' | 'shiro' | 'homen' = 'spots';
 let bg = 'town';
 let say: { who?: string; line?: string; text: string; hold?: boolean; offer?: boolean; kake?: RK.Kake } | null = null; // hold: セリフの窓（押すと閉じる）。offer: 主命を承るか断るか
+let ryoMsg = ''; // 領の窓に出す、さっきの指図の首尾
 let tabaMsg = ''; // 割り当ての評定の窓に出す、さっきの割り振りの首尾
 let offerMsg = ''; // 誘いの窓に出す、さっきの返事の首尾
-let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' } | null = null;
+let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'ryo' } | null = null;
 let machiB: Record<MC.Bld, string[]> | null = null;
 let tehKey: string | null = null, tehNew: string[] = []; // 手ほどき: いま押した行いの印・新しく済んだ目標の知らせ // 城下の町: 建物ごとの行動（描くたびに作り直す）
 let ronkoAlloc: Record<string, number> = {}; // 論功行賞で配る手柄 // 画面に立ち上げる窓（会う相手・道場・寺）
@@ -273,7 +275,7 @@ const GUNJI_H = ['lead', 'gungi-open', 'ronko', 'selfcmd', 'join', 'advance', 'r
 function catWhy(st: GameState, k: Cat): string | null {
   const me = H.heroOf(st)!, Hh = st.hero!, ronin = RP.isRonin(st) || !me.clan;
   if (Hh.over) return k === 'kiroku' ? null : 'この一生は終わった。';
-  if (k === 'naisei') return M.canGovern(st) && !isRyoOut(st) ? null : isRyoOut(st) ? '城の政は大名の画面（領）で行う。' : '城を預かると使える。';
+  if (k === 'naisei') return (RYK.hasKura(st) && RYK.domainCastles(st).length) || (M.canGovern(st) && !isRyoOut(st)) ? null : isRyoOut(st) ? '城の政は大名の画面（領）で行う。' : '城を預かると使える。';
   if (k === 'gunji') return ronin ? '浪人には率いる軍勢がない。' : me.rank <= 1 || CR.homenOf(st) ? null : '侍大将になると使える（総大将として軍勢を率いる）。';
   if (k === 'jinji') return KS.retainersOf(st).length || YO.yorikoOf(st).length || RP.followersOf(st).length || KS.azukeOf(st).length ? null : '家臣・寄子・配下ができると使える。';
   if (k === 'gaiko') return ronin ? '浪人には主家がない。' : !CR.freeHero(st) ? '物語の中では使えない。' : me.rank <= 2 ? null : '足軽大将になると使える（主家との縁・謀反の支度）。';
@@ -318,7 +320,7 @@ function onCat(st: GameState, k: Cat) {
   const w = catWhy(st, k);
   if (w) { say = { text: `${CAT_NAME[k]}: ${w}` }; dlg = null; render(); return; }
   if (k === 'kiroku') { pane = 'diary'; dlg = null; render(); return; }
-  if (k === 'naisei') { pane = 'shiro'; dlg = null; render(); return; }
+  if (k === 'naisei') { if (RYK.hasKura(st) && RYK.domainCastles(st).length) { dlg = { kind: 'ryo' }; ryoMsg = ''; say = null; render(); showDlg(); return; } pane = 'shiro'; dlg = null; render(); return; } // 城主から: どこにいても領の窓
   if (k === 'gaiko') { pane = 'homen'; dlg = null; render(); return; }
   if (k === 'akinai') { pane = 'akinai'; dlg = null; render(); return; }
   dlg = { kind: 'cat', id: k }; say = null; render(); showDlg();
@@ -486,6 +488,15 @@ function dlgHtml0(st: GameState) {
     const adv = GG.advisers(st).map((a) => `<div class="hr-who">${face(a.g.id, 48) || ''}<div><b>${esc(a.g.name)}</b>（${GG.SAKU_NAME[a.saku]}）<p class="hr-dsub">「${esc(a.line)}」</p></div></div>`).join('') || '<p class="hr-dsub">進言する家臣・寄子がいない。</p>';
     const opts = (['chikara', 'hyoro', 'choryaku', 'youchi'] as GG.Saku[]).map((k) => `<button class="hr-btn sm" data-h="gg" data-id="${k}" ${why ? 'disabled' : ''}>${GG.SAKU_NAME[k]}${k === 'choryaku' ? `（見込み${Math.round(GG.choryakuChance(st) * 100)}%）` : ''}<small>${esc(GG.SAKU_DESC[k])}</small></button>`).join('');
     return `<div class="hr-dlg"><h4 class="hr-sub">軍議 ― ${esc(c?.name ?? '')}をいかに攻めるか</h4><p class="hr-dsub">${c ? `城兵およそ${Math.round(c.garrison / 100) * 100}・城の士気${c.gMorale.toFixed(2)}` : ''}${why ? `（${esc(why)}）` : ''}</p>${adv}<div class="hr-dacts">${opts}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
+  }
+  if (d.kind === 'ryo') { // 領の窓: 自分の領の城に、どこからでも内政の指図（城ごとに月の手数）
+    const cs = RYK.domainCastles(st), Hh = st.hero!;
+    const rows = cs.map((c) => {
+      const dk = Hh.daikan?.[c.i], te = RYK.teLeft(st, c), teAll = RYK.teOf(st, c);
+      const acts = RYK.sashiView(st, c).map((a) => `<button class="hr-btn sm" data-h="sashi" data-id="${c.i}:${a.k}" ${a.block ? `disabled title="${esc(a.block)}"` : ''} title="${esc(a.sub)}">${esc(a.label)}</button>`).join('');
+      return `<div class="hr-sho"><b>${esc(c.name)}${Hh.town === c.i && !Hh.field ? '（いまここ）' : ''}</b><span>城代 ${dk ? esc(st.generals[dk]?.name ?? '') : 'なし'}・手数 ${te}／${teAll}・石高${castleKoku(c).toFixed(1)}万・治安${Math.round(c.chian)}${c.ember && c.ember >= 1 ? `・残り火${Math.round(c.ember)}` : ''}・開発${Math.round(c.dev * 100)}%・城兵${c.garrison}${c.shinden ? `・新田あと${c.shinden.until - st.turn}か月` : ''}${c.fortBuild ? `・普請あと${c.fortBuild.until - st.turn}か月` : ''}</span><div class="hr-dacts">${acts}</div></div>`;
+    }).join('');
+    return `<div class="hr-dlg"><h4 class="hr-sub">領の窓 ― 領の蔵 ${RYK.kuraGold(st).toLocaleString('ja-JP')}貫（手元 ${Hh.gold.toLocaleString('ja-JP')}貫）</h4><p class="hr-dsub">どこにいても指図できる（旬は使わない）。城ごとに月の手数があり、自分がいる城は${RYK.TE.HERE}・城代のいる城は${RYK.TE.DAIKAN}・どちらもいない城は${RYK.TE.NONE}。費えは領の蔵から（知行は蔵に入る）。</p>${ryoMsg ? `<p class="hr-bldres">${esc(ryoMsg)}</p>` : ''}${rows}<div class="hr-dacts"><button class="hr-btn sm" data-h="kura-in">手元から蔵へ${RYK.RYOKURA.MOVE}貫</button><button class="hr-btn sm" data-h="kura-out">蔵から手元へ${RYK.RYOKURA.MOVE}貫（家中−${RYK.RYOKURA.TAKE_KACHU}）</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'taba') { // 割り当ての評定: 小役ごとに、寄子・家臣か自分を選ぶ（志願に★）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YO.yorikoOf(st);
@@ -1073,6 +1084,8 @@ function onClick(e: Event) {
   }
   if (h === 'work') { const k = s.hero!.quest!.kind; void act(() => H.work(s!), k); return; }
   if (h === 'yori-sw') { void act(() => { const r = YO.switchYori(s!, id); if (r.ok) s!.hero!.jun++; return r; }, 'yashiki'); return; }
+  if (h === 'sashi') { const [ci, k] = id.split(':'); ryoMsg = RYK.doSashi(s, +ci, k as RYK.Sashi).text; save(); render(); return; }
+  if (h === 'kura-in' || h === 'kura-out') { ryoMsg = RYK.moveKura(s, h === 'kura-in').text; save(); render(); return; }
   if (h === 'taba-open') { dlg = { kind: 'taba' }; say = null; tabaMsg = ''; render(); showDlg(); return; }
   if (h === 'sho-as') { const [i, g] = id.split(':'); const r = TB.assignSho(s, +i, g); tabaMsg = r.text; save(); render(); return; }
   if (h === 'sho-auto') { tabaMsg = TB.autoVol(s); save(); render(); return; }
