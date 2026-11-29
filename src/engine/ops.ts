@@ -92,7 +92,7 @@ export function killGeneral(s: GameState, g: General, why: string) {
   dropItems(s, g, undefined);
   quitArmy(s, g);
   if (clanId === s.player && clanId) pushScene(s, g, why.includes('処断') ? 'execute' : why.includes('病') ? 'deathSick' : 'deathBattle');
-  g.status = 'dead'; g.army = null;
+  g.status = 'dead'; g.army = null; g.deathWhy = why;
   if (clanId === s.player) pstats(s).fallen.push({ id: g.id, turn: s.turn, why });
   addLog(s, `${g.name}、${why}。`, 'death', clanId === s.player || s.revealed.includes(g.id));
   if (clanId) {

@@ -43,6 +43,7 @@ export interface General {
   ikki?: boolean; // 一揆勢の頭（仮の武将）
   born?: number; // 生年
   sick?: number; // 病の残りか月（0・なしで健やか）
+  deathWhy?: string; // 亡くなった訳（討死・病没（○歳）など。訃報の場面に）
   grow?: number; // 25歳まで毎年伸びる残りの段数
   later?: string; // 元服後の名
   refused?: Record<string, number>; // 在野: 仕官を断られた家とそのターン

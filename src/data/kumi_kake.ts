@@ -363,3 +363,18 @@ export const BATTLE_LOSE_K: string[] = ['……負け戦でした。ですが、
 // ───────── 侍大将: 本陣の盤 ─────────
 export const VOICE_HONJIN = '殿、お下がりを！ 敵が本陣に！';
 export const VOICE_HONJIN_WIN = '押し返したぞ！ 本陣は無事じゃ！';
+
+// ───────── 訃報（寄親・寄子・家臣が討たれる・病で亡くなる・捕らわれる。engine/mourn.ts） ─────────
+export const MOURN_WHO: Record<string, string> = { yori: '寄親', yoriko: '寄子', kashin: '家臣' };
+export const MOURN_TIE: Record<string, string> = { yori: '取り立ての推挙を頼みにし、戦のたびに背を見てきた人だった。', yoriko: '預かって、手柄を立てさせてきた者だった。', kashin: '主従の盃を交わし、ともに槍を並べてきた者だった。' };
+export const MOURN_AFTER: Record<string, string> = { yori: '月が変われば、主君が新しい寄親を付ける。推挙のための親しさは、また一から積むことになる。', yoriko: '寄子の席が一つ空いた。じきに家中から新しい寄子が付く。', kashin: '家臣の席が一つ空いた。城下の浪人を召し抱えるか、他家の者を引き抜けば埋まる。' };
+export const MOURN_CAPTIVE_AFTER = '捕らわれの身では、どうにもならぬ。家が取り戻すか、敵が放つのを待つほかない。';
+// 主人公の一言（気性ごと）。dead は亡くなった時、cap は捕らわれた時
+export const MOURN_HERO: Record<string, { dead: string[]; cap: string[] }> = {
+  bold: { dead: ['（仇は、おれが取る。必ずだ……）', '（……先に逝くな。まだ、見せたい槍があった）'], cap: ['（待っておれ。おれが取り返しに行く）'] },
+  wise: { dead: ['（あの人の言葉は、まだ胸にある。無駄にはせぬ）', '（……惜しい。あれほどの者を、また得るのは難しい）'], cap: ['（手立てはある。必ず取り戻す）'] },
+  gentle: { dead: ['（……家の者に、何と伝えればよい）', '（せめて、手厚く弔ってやりたい）'], cap: ['（無事でいてくれ。それだけを祈る）'] },
+  steady: { dead: ['（嘆いてばかりもおれぬ。残った者で、守り抜く）', '（……あの者の分まで、働かねばならぬ）'], cap: ['（焦るな。取り戻す折は、必ず来る）'] },
+};
+// 家臣が亡くなった時、ほかの家臣の一言
+export const MOURN_PEER: string[] = ['……あやつ、最後まで殿のお名前を口にしておりました。', '槍の腕では、とうとう勝てずじまいでございました。', '弔いの支度は、それがしがいたします。'];

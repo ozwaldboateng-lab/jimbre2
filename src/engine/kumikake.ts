@@ -18,6 +18,7 @@ import * as RYK from './ryokake';
 import * as TK from './tosyukake';
 import * as GG from './gungi';
 import { leading } from './heroArmy';
+import { deathText } from './mourn';
 
 function hash(str: string) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 const pick = <T>(arr: T[], key: string): T => arr[hash(key) % arr.length];
@@ -57,6 +58,18 @@ function evBeats(s: GameState, e: KumiEv): Beat[] {
     return headed('同輩', [
       { bg: 'zashiki_day', text: `同輩の${r.name}が、先に${R.RANK_NAME[r.rank]}に取り立てられた。広間を出たところで、すれ違った。` },
       { who: r.id, text: fill(pick(K.RIVAL_AHEAD[temperOf(r)], k), vars(s, { rank: R.RANK_NAME[r.rank] })) },
+    ]);
+  }
+  if (e.k === 'mourn') { // 訃報: 寄親・寄子・家臣が討たれた・病で亡くなった・捕らわれた
+    const g = gen(s, e.id); if (!g) return [];
+    const role = e.kind ?? 'kashin', how = e.how ?? '', cap = how === 'captive', battle = cap || how.startsWith('討死');
+    const what = cap ? 'が、敵に捕らえられた。' : `が、${deathText(how)}。`;
+    const peer = role === 'kashin' && !cap ? retainersOf(s).find((x) => x.id !== g.id) : undefined;
+    return headed(cap ? '急報' : '訃報', [
+      { bg: battle ? 'jinmaku' : 'zashiki_night', text: `${K.MOURN_WHO[role]}の${g.name}${what}${K.MOURN_TIE[role]}` },
+      ...(peer ? [{ who: peer.id, text: pick(K.MOURN_PEER, k) }] : []),
+      { who: me.id, text: pick(K.MOURN_HERO[ht][cap ? 'cap' : 'dead'], k) },
+      { text: cap ? K.MOURN_CAPTIVE_AFTER : K.MOURN_AFTER[role] },
     ]);
   }
   if (e.k === 'rivalDead') {

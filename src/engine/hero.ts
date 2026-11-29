@@ -1,5 +1,6 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
 import { fameVisitMonth } from './hitode';
+import { mournMonth } from './mourn';
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
 // 武将は status 'hero' にして、AIの編成・城主・奉行に使われないようにする（主命・合戦はこちらで扱う）。
 import { pushKumi } from './kumiev';
@@ -645,6 +646,7 @@ export function heroMonth(s: GameState): string[] {
   if (q && q.kind === 'shutsujin' && q.done < q.need && H.army !== q.army && q.army !== undefined && !s.armies[q.army]) { H.quest = null; out.push('加わるはずの軍勢が陣を払い、出陣の主命は取りやめになった。'); }
   else if (q && q.done < q.need && s.turn >= q.until) { H.favor = clamp(H.favor - HERO.FAVOR_NG); H.failed++; H.quest = null; out.push(`主命（${QUEST_NAME[q.kind]}）の期日が過ぎた。主君の覚え−${HERO.FAVOR_NG}。`); note(s, `主命（${QUEST_NAME[q.kind]}）の期日を過ぎてしまった。`); }
   // 寄親と同輩（足軽組頭・足軽大将）。寄親の出世で引き上げられることもある
+  out.push(...mournMonth(s)); // 寄親・寄子・家臣の訃報（前の月の顔ぶれと見比べる。寄親の付け直しより先に）
   out.push(...yoriMonth(s, () => H.favor >= 30 + (3 - me.rank) * 10));
   out.push(...yorikoMonth(s)); // 侍大将からは寄子が付く
   // 取り立て（功績が満ちて、主君の覚えがよく、寄親の推挙があれば）
