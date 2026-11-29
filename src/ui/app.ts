@@ -108,6 +108,7 @@ import { BIO } from '../data/bios';
 import { roleOf, bugyoCoef, bugyoOf, bugyoSlots, canBugyo, setBugyo, canTsukai, rankName, setTsukai, tsukaiLabel, tsukaiOf, tsukaiSlots, migrateRanks } from '../engine/ranks';
 import * as RYZ from '../engine/ryo';
 import * as TB from '../engine/taba';
+import * as YOR from '../engine/yorioya';
 
 const SAVE_KEY = 'jinbure2:save'; // 保存先1（以前からの保存先）
 const slotKey = (n: number) => (n === 1 ? SAVE_KEY : `${SAVE_KEY}${n}`); // 保存先は3つ
@@ -195,6 +196,7 @@ export function boot(saved?: { state?: GameState }) {
     if (t0.id === 'sel-ninja-act') { ninjaSel.act = t0.value as NinjaAct; ninjaSel.target = ''; openMenu(); return; }
     if (t0.id === 'sel-ninja-target') { ninjaSel.target = t0.value; openMenu(); return; }
     if (t0.id === 'sel-tea-host') { teaHost = t0.value; openMenu(); return; }
+    if (t0.dataset.sho && shoDraft) { shoDraft[+t0.dataset.sho] = t0.value; shoMsg = ''; openMenu(); return; }
     const el = e.target as HTMLSelectElement;
     if (el.id === 'sel-gift') { dipGift = el.value || null; openMenu(); }
     if (el.dataset.budget && s) {
@@ -317,7 +319,7 @@ function openRyoHyojo(st: GameState, next: () => void) {
     body = `${who(`${st.generals[st.hero!.id].name}、そなたの考えを聞きたい。${q}`)}<p class="hint">献策が通れば、6か月のあいだ主家の方針がそのようになる（覚え+3）。家中第一の臣ほど通りやすい。</p><div class="actions" style="flex-wrap:wrap">${opts.join('')}<button class="act" data-act="rh-ken" data-id="pass">意見を控える</button></div>`;
   } else body = `${who(ev.line)}<div class="actions"><button class="act primary" data-act="rh-close">退出する</button></div>`;
   const tb = (st.hero as unknown as { ryoTaba?: string } | null)?.ryoTaba; // 命の束（小役の報告と受け取り）
-  openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${HS.goalText(st) ? `<p class="hint"><b>大役（方面の目標）</b> ${esc(HS.goalText(st)!)}</p>` : ''}${tb ? `<p class="hint">${esc(tb)}（割り振りは武将の画面の「小役」の行から）</p>` : ''}${body}`, false);
+  openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${HS.goalText(st) ? `<p class="hint"><b>大役（方面の目標）</b> ${esc(HS.goalText(st)!)}</p>` : ''}${tb ? `<p class="hint">${esc(tb)}（割り振りは人事の「小役」から）</p>` : ''}${body}`, false);
 }
 function hyojoResult(st: GameState, r: { text: string; line: string }) {
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null;
@@ -1504,7 +1506,7 @@ type MenuKey = 'naisei' | 'gunji' | 'jinji' | 'gaiko' | 'akinai' | 'kiroku';
 const MENUS: { key: MenuKey; name: string; tabs: [string, string][] }[] = [
   { key: 'naisei', name: '内政', tabs: [['shiro', '領内'], ['yosan', '予算と動員'], ['deleg', '委任']] },
   { key: 'gunji', name: '軍事', tabs: [['jindate', '陣立て'], ['butai', '部隊']] },
-  { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材']] },
+  { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役']] },
   { key: 'gaiko', name: '外交', tabs: [['gaike', '諸大名'], ['rengo', '連合'], ['shinobi', '忍び'], ['bakufu', '幕府'], ['court', '朝廷'], ['mission', '布教']] },
   { key: 'akinai', name: '商い', tabs: [['ichiba', '市場']] },
   { key: 'kiroku', name: '記録', tabs: [['log', '全記録'], ['save', '保存と設定'], ['help', '遊び方']] },
@@ -1534,7 +1536,9 @@ let yorikiFor: number | null = null; // 知行: 与力を選ぶ一覧を開い�
 let castFilter = 'all', armyFilter = 'all'; const regOpen = new Map<string, boolean>(); // 城・部隊の一覧: 絞り込みと、地方ごとの開閉 // 軍団: 空きのない隊も出すか／開いている隊
 const lastTab = Object.fromEntries(MENUS.map((m) => [m.key, m.tabs[0][0]])) as Record<MenuKey, string>;
 
-const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'vassals', 'jinzai', 'log', 'save', 'help']);
+const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'vassals', 'jinzai', 'shoyaku', 'log', 'save', 'help']);
+const shoOn = (st: GameState) => RY.isRyoshu(st) && TB.tabaOn(st); // 人事の「小役」: 領主（大名の画面）が主君から受けた小役を寄子・家臣に割り当てる
+let shoDraft: Record<number, string> | null = null, shoMsg = '';
 function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   if (!s) return;
   const st = s, me = st.clans[st.player];
@@ -1544,6 +1548,7 @@ function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   if (owner && owner !== m) m = owner;
   const def = MENUS.find((x) => x.key === m)!;
   if (!def.tabs.some(([k]) => k === tab)) tab = def.tabs[0][0];
+  if (tab === 'shoyaku' && !shoOn(st)) tab = def.tabs.find(([k]) => !RY.isRyoshu(st) || RYO_TABS.has(k))![0];
   curMenu = m; lastTab[m] = tab;
   const caps = Object.values(st.generals).filter((g) => g.status === 'captive' && g.captor === st.player).length;
   const tabName = (k: string, l: string) => (k === 'yaku' ? `奉行と${tsukaiLabel(st.player)}` : k === 'jinzai' && caps ? `${l} ${caps}` : l);
@@ -1558,7 +1563,7 @@ function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   const body = dk && !RY.isRyoshu(st) ? `${delegBar(st, dk)}${delegateOf(st)[dk] && !DELEG_NOLOCK.has(dk) ? `<div class="deleg-lock">${body0}</div>` : body0}` : body0; // 領主は自分の領を自分で治める（主家の委任の鍵はかけない）
   openModal(`<h2 id="modal-title">${def.name}</h2><p class="lede">${esc(dateLabel(st))}　金 ${fmt(me.gold)}貫（月+${fmt(clanIncome(st, st.player))}${clanMine(st, st.player) ? `、うち鉱山${fmt(clanMine(st, st.player))}` : ''}）・兵糧 ${fmt(me.food)}石・城${clanCastles(st, st.player).length}・兵${fmt(clanTroops(st, st.player))}</p>
     <div class="tabs menu-tabs" role="tablist" aria-label="主メニュー">${MENUS.map((x, k) => `<button role="tab" data-act="mtab" data-id="${x.key}" aria-selected="${x.key === m}" title="${x.name} (${k + 1})">${x.name}</button>`).join('')}</div>
-    <div class="tabs" role="tablist" aria-label="${def.name}">${def.tabs.filter(([k]) => !RY.isRyoshu(st) || RYO_TABS.has(k)).map(([k, l]) => `<button role="tab" data-act="stab" data-id="${k}" aria-selected="${k === tab}">${tabName(k, l)}</button>`).join('')}</div>${body}`);
+    <div class="tabs" role="tablist" aria-label="${def.name}">${def.tabs.filter(([k]) => (!RY.isRyoshu(st) || RYO_TABS.has(k)) && (k !== 'shoyaku' || shoOn(st))).map(([k, l]) => `<button role="tab" data-act="stab" data-id="${k}" aria-selected="${k === tab}">${tabName(k, l)}</button>`).join('')}</div>${body}`);
   menuShown = true; genShown = null;
   $('modal-body').querySelectorAll<HTMLSelectElement>('select[data-move]').forEach((sel) => sel.addEventListener('change', () => {
     const g = st.generals[sel.dataset.move!]; g.loc = +sel.value; toast(`${g.name}を${st.castles[g.loc].name}へ移した`);
@@ -1835,6 +1840,28 @@ function openGeneral(id: string, back: boolean) {
 }
 
 const TABS: Record<string, (st: GameState) => string> = {
+  shoyaku: (st) => { // 小役の割り当て（武将の画面の「割り当ての評定」と同じ。命ごとに担当を選び、決定で決める）
+    const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YOR.yorikoOf(st);
+    const items = (T?.items ?? []).filter((x) => x.ok === undefined);
+    if (!items.length) return `<p class="hint">いま受けている小役はない。上旬の主家の評定で、主君から小役を受ける（受けた小役はここで寄子・家臣に割り当てる）。</p>`;
+    if (shoDraft && (items.some((it) => !(it.id in shoDraft!)) || Object.keys(shoDraft).length !== items.length)) shoDraft = null; // 束が替わった
+    const dr = shoDraft ?? Object.fromEntries(items.map((it) => [it.id, it.who ?? me])); shoDraft = dr;
+    const picked = items.map((it) => dr[it.id]).filter((g) => g && g !== me), dup = new Set(picked.filter((g, i) => picked.indexOf(g) !== i));
+    const kindOf = (gid: string) => (yk.some((g) => g.id === gid) ? '寄子' : st.generals[gid]?.yoriki === me ? '与力' : '家臣');
+    const rows = items.map((it) => {
+      const vs = TB.volunteers(st, it), vols = vs.map((g) => g.id), busy = (gid: string) => { const b = TB.busyOf(st, gid); return b && b !== it && b.done > 0 ? b : null; };
+      const opts = [`<option value="${me}" ${dr[it.id] === me ? 'selected' : ''}>自分で当たる</option>`, ...crew.map((g) => { const b = busy(g.id); return `<option value="${g.id}" ${dr[it.id] === g.id ? 'selected' : ''} ${b ? 'disabled' : ''}>${vols.includes(g.id) ? '★' : ''}${esc(g.name)}（${kindOf(g.id)}・能${Math.round(TB.fitOf(it.kind, g))}・親${st.hero!.rel[g.id] ?? 0}）${b ? '・務め中' : ''}</option>`; })].join('');
+      const due = it.long ? `長丁場 ${it.done}／${it.need}か月（${Math.max(0, it.until - st.turn - 1)}か月のうちに）` : '単発（今月の終わり）';
+      const ch = dr[it.id] !== it.who;
+      return `<tr class="${dup.has(dr[it.id]) ? 'bad' : ''}"><td><b>${esc(TB.SHO_NAME[it.kind])}</b><br><small>${esc(st.castles[it.castle].name)}${it.kind === 'toyo' && it.target ? `・${esc(st.generals[it.target]?.name ?? '')}` : ''}</small></td><td><small>${due}${it.halt ? '・陣触れで中断' : ''}</small></td><td>${vs.length ? vs.map((g) => `★${esc(g.name)}`).join('<br>') + `<br><small>「${esc(TB.volLine(vs[0], it))}」</small>` : '<small>なし</small>'}</td><td><select data-sho="${it.id}">${opts}</select>${dup.has(dr[it.id]) ? '<br><small class="warn">同じ者に二つは振れない</small>' : ch ? '<br><small>（変更あり）</small>' : ''}</td></tr>`;
+    }).join('');
+    const fixed = T?.fixed !== undefined && T.fixed >= (T.turn ?? 0), changed = items.some((it) => dr[it.id] !== it.who);
+    return `<h3 style="margin-top:4px">小役の割り当て ― ${items.length}つ　<span class="pill ${fixed && !changed ? 'good' : 'warn'}">${fixed && !changed ? '決定済み' : '未決定'}</span></h3>
+      <p class="hint" style="margin-top:0">主君から受けた小役ごとに担当を選び、「決定」で決める（★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力。長丁場の途中で替えると一か月分遅れる）。決めなくても、今の担当のまま月の終わりに首尾が出る。「自分で当たる」小役は、城下へ出て「自ら当たる」で果たす。</p>
+      ${shoMsg ? `<p class="hint"><b>${esc(shoMsg)}</b></p>` : ''}
+      <div class="tbl-wrap"><table><thead><tr><th>命</th><th>種類と期日</th><th>志願</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="actions"><button class="act primary" data-act="sho-fix" ${dup.size ? 'disabled' : ''}>決定</button><button class="act" data-act="sho-vol">志願のとおりに埋める</button></div>`;
+  },
   rengo: (st) => rengoTab(st),
   // ── 内政 ──
   // 内政 › 予算と動員: 左に決めること（年貢・治水・施し・重点・動員目標）、右にその結果（金の収支・治安の増減・兵と兵糧の見通し）
@@ -3269,6 +3296,9 @@ function onModalClick(e: Event) {
   }
   if (act === 'mtab') { openMenu(id as MenuKey); return; }
   if (act === 'stab') { openMenu(curMenu, id); return; }
+  if (act === 'sho-vol') { shoDraft = TB.volDraft(s!); shoMsg = '志願のとおりに埋めた（まだ決めていない。「決定」で決まる）。'; openMenu(); return; }
+  if (act === 'sho-fix') { const r = TB.decideTaba(s!, shoDraft ?? {}); shoMsg = r.text; if (r.ok) shoDraft = null; refresh(); openMenu(); return; }
+
   if (act === 'merge-do') { const [k, o] = id.split(':').map(Number); const keep = st.armies[k], other = st.armies[o]; if (keep && other && !mergeBlock(st, keep, other)) { mergeArmies(st, keep, other); toast(`${st.generals[keep.main].name}隊に合流した`); select({ kind: 'army', id: keep.id }); } closeModal(); refresh(); return; }
   if (act === 'split-do') { const [aid, gid, f] = id.split(':'); const a = st.armies[+aid], g = st.generals[gid]; const b = a && g ? splitArmy(st, a, g, +f) : null; if (b) { toast(`${g.name}隊が分かれた`); select({ kind: 'army', id: b.id }); } closeModal(); refresh(); return; }
   if (act === 'open-jindate-m') { jinCastle = +id; openMenu('gunji', 'jindate'); return; }
