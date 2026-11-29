@@ -521,7 +521,8 @@ function refresh() {
       '<button type="button" class="plaque" id="btn-jokaku" title="武将として城下を歩く（屋敷・茶屋・道場・寺・市・商い・旅など。旬を使う）">城下へ出る</button>',
     ].join('');
     { const sb = document.getElementById('btn-shuke'); if (sb) sb.onclick = () => { if (s) openShuke(s); }; if (sb && RY.gunyakuOf(st) && !RY.gunyakuOf(st)!.done) sb.classList.add('warn'); }
-    const jb = document.getElementById('btn-jokaku'); if (jb) jb.onclick = () => { if (!s || busy) return; const st2 = s; if (!['hero', 'free', 'governor'].includes(st2.generals[st2.hero!.id].status)) { toast('部隊を率いている間は、城下へ出られない'); return; } st2.generals[st2.hero!.id].status = 'hero'; st2.hero!.out = true; store(AUTO_KEY, null); openHeroWith((id, w) => face(id, w), () => openTitle(), st2, { text: `${st2.castles[st2.hero!.town].name}の城下に出た。用が済んだら「領へ戻る」。` }); };
+    const jb = document.getElementById('btn-jokaku'); if (jb) jb.onclick = () => { if (!s || busy) return; const st2 = s; { const me2 = st2.generals[st2.hero!.id], cp = me2.status === 'camp' && me2.army !== null ? st2.camps?.[me2.army] : undefined; if (cp) { if (cp.main === me2.id) dissolveCamp(st2, cp, '城下へ出るため、'); else dismissFromCamp(st2, cp, me2); } } // 陣払いした名簿に残っていれば、名簿を解く（大将なら名簿ごと・ほかは主人公だけ外す）
+      if (!['hero', 'free', 'governor'].includes(st2.generals[st2.hero!.id].status)) { toast('部隊を率いて出陣している間は、城下へ出られない（陣払いして城に戻れば出られる）'); return; } st2.generals[st2.hero!.id].status = 'hero'; st2.hero!.out = true; store(AUTO_KEY, null); openHeroWith((id, w) => face(id, w), () => openTitle(), st2, { text: `${st2.castles[st2.hero!.town].name}の城下に出た。用が済んだら「領へ戻る」。` }); };
     for (const k of ['gaiko', 'akinai']) { const b = document.getElementById(`btn-${k}`); if (b) b.hidden = true; }
   } else for (const k of ['gaiko', 'akinai']) { const b = document.getElementById(`btn-${k}`); if (b) b.hidden = false; }
   if (!fief) $('stats').innerHTML = [
