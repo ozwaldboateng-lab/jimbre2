@@ -1,4 +1,5 @@
 // 前田利家 ― 残り火 第二部: 「前田家」の切り盛り（荒子衆・蔵・家中・村の疲れ）と、府中の城主としての治め、物語の場面の中の選択の効き目
+import { addKura, hasKura, kuraGold } from './ryo';
 import { NODES, ADVICE, KANEGASAKI_END, ANEGAWA_END } from '../data/story_toshiie2';
 import type { Eff } from '../data/story_toshiie2';
 import type { Beat } from '../data/story_toshiie';
@@ -159,8 +160,9 @@ export const GOV_NAME: Record<GovAct, [string, string]> = {
 export function govCost(s: GameState, k: GovAct): { cost: number; block: string | null } {
   const c = govCastle(s), H = s.hero!;
   if (!c) return { cost: 0, block: '治める城の城下で' };
-  if (k === 'kaikon') { const cost = shindenCost(c); return { cost, block: c.shinden ? '開発中' : shindenDone(c) >= R.SHINDEN_MAX ? 'もう開けない' : H.gold < cost ? `金${cost}貫が要る` : null }; }
-  if (k === 'fushin') { const cost = fortOf(c) >= FORT_NAME.length - 1 ? 0 : fortCost(c); return { cost, block: c.fortBuild ? '普請中' : fortOf(c) >= FORT_NAME.length - 1 ? 'これ以上は築けない' : H.gold < cost ? `金${cost}貫が要る` : null }; }
+  const have = hasKura(s) ? kuraGold(s) : H.gold, purse = hasKura(s) ? '領の蔵に' : '金'; // 城主から: 土地への費えは領の蔵から
+  if (k === 'kaikon') { const cost = shindenCost(c); return { cost, block: c.shinden ? '開発中' : shindenDone(c) >= R.SHINDEN_MAX ? 'もう開けない' : have < cost ? `${purse}${cost}貫が要る` : null }; }
+  if (k === 'fushin') { const cost = fortOf(c) >= FORT_NAME.length - 1 ? 0 : fortCost(c); return { cost, block: c.fortBuild ? '普請中' : fortOf(c) >= FORT_NAME.length - 1 ? 'これ以上は築けない' : have < cost ? `金${cost}貫が要る` : null }; }
   if (k === 'meshi') return { cost: 500, block: !H.ie ? '家を立ててから' : H.gold < 500 ? '金500貫が要る' : null };
   return { cost: 0, block: null };
 }
@@ -177,12 +179,12 @@ export function govern(s: GameState, k: GovAct): Act {
   else if (k === 'kaikon' || k === 'fushin' || k === 'meshi') {
     const { cost, block } = govCost(s, k);
     if (block) return { ok: false, text: block };
-    H.gold -= cost;
+    if (k === 'meshi' || !hasKura(s)) H.gold -= cost; else addKura(s, -cost);
     if (k === 'kaikon') c.shinden = { clan: me.clan!, until: s.turn + R.SHINDEN_MONTHS };
     else if (k === 'fushin') c.fortBuild = { clan: me.clan!, until: s.turn + R.FORT_MONTHS[fortOf(c) + 1] };
     else { H.ie!.shu += 50; H.ie!.kachu = clamp(H.ie!.kachu + 1); }
   }
-  else if (k === 'choubo') { if (H.gold < 150) return { ok: false, text: '金が足りない（150貫）' }; H.gold -= 150; c.garrison = Math.min(garrisonMax(c), c.garrison + 300); }
+  else if (k === 'choubo') { if ((hasKura(s) ? kuraGold(s) : H.gold) < 150) return { ok: false, text: hasKura(s) ? '領の蔵が足りない（150貫）' : '金が足りない（150貫）' }; if (hasKura(s)) addKura(s, -150); else H.gold -= 150; c.garrison = Math.min(garrisonMax(c), c.garrison + 300); }
   H.jun++;
   const t = `${GOV_NAME[k][0]}。${c.name}: 治安${Math.round(c.chian)}・残り火${Math.round(c.ember ?? 0)}・城兵${c.garrison}。`;
   return { ok: true, text: t };

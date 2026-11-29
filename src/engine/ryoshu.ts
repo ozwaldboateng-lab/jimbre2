@@ -2,6 +2,7 @@
 // その領だけを遊び手が大名の画面で動かす（月刻み）。主家のほかの部分（直轄・ほかの領・外交）は大名（AI）が動かす。
 // 年貢・商いの8割は領の蔵へ、2割は主家へ（本体の領の仕組みのまま）。内政の費えは領の蔵から。城をすべて失えば、また城下を歩く武将に戻る
 import { frontsOf } from './fronts';
+import { kuraFromFront, kuraToFront } from './ryo';
 import { HERO, heroEnd } from './hero';
 import { careerMonth, syncGovernor } from './career';
 import { familyYear } from './family';
@@ -38,9 +39,10 @@ export function toRyoshu(s: GameState): Front | null {
   if (!dom.length) return null;
   let f = frontsOf(s).find((x) => x.leader === me.id && !x.vacant);
   if (!f) {
-    f = { id: (s.nextFrontId = (s.nextFrontId ?? 0) + 1), leader: me.id, castles: [], policy: 'defend', target: null, seat: dom[0], gold: RYO.SEED_GOLD, food: 0 };
+    f = { id: (s.nextFrontId = (s.nextFrontId ?? 0) + 1), leader: me.id, castles: [], policy: 'defend', target: null, seat: dom[0], gold: (H as { kura?: unknown }).kura ? 0 : RYO.SEED_GOLD, food: 0 }; // 元手は初めての時だけ
     frontsOf(s).push(f);
   }
+  kuraToFront(s, f); // 武将の画面の領の蔵を、領の蔵へ
   for (const i of dom) { for (const o of frontsOf(s)) if (o !== f) o.castles = o.castles.filter((x) => x !== i); if (!f.castles.includes(i)) f.castles.push(i); }
   f.manual = true; f.seat = f.castles.includes(H.fuchu ?? -1) ? H.fuchu : f.castles[0];
   // 家臣は領の陪臣（部隊を率い、城主になれる）に。主人公に仕えるまま
@@ -56,7 +58,7 @@ export function toRyoshu(s: GameState): Front | null {
 export function toHero(s: GameState, why = '') {
   const H = X(s); if (!H) return;
   const me = s.generals[H.id];
-  for (const f of frontsOf(s)) if (f.leader === H.id) f.manual = false;
+  for (const f of frontsOf(s)) if (f.leader === H.id) { if (f.manual) kuraFromFront(s, f); f.manual = false; } // 領の蔵は武将の画面の蔵へ
   for (const g of Object.values(s.generals)) if (g.yoriki === H.id) g.yoriki = undefined; // 与力を解く
   s.fronts = frontsOf(s).filter((f) => f.leader !== H.id || f.castles.length > 0 && f.manual);
   for (const id of H.retainers ?? []) { const g = s.generals[id]; if (g && g.status === 'free' && g.clan === me.clan) { g.status = 'kashin'; g.liege = me.id; } }

@@ -3,6 +3,8 @@ import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
 import { shukuroBlock, tierOf, TIER_HEI } from './ladder';
 import { tabaHyojo, tabaMonth, tabaOn } from './taba';
+import { addKura, hasKura, kuraGold } from './ryo';
+export const KURA_CHIGYO = 2.5; // 領の蔵に入る知行の倍率（年貢・商いの取り分として）
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
 // 武将は status 'hero' にして、AIの編成・城主・奉行に使われないようにする（主命・合戦はこちらで扱う）。
 import { pushKumi } from './kumiev';
@@ -673,8 +675,9 @@ export function heroMonth(s: GameState): string[] {
   const H = s.hero!, me = heroOf(s)!;
   if (!me || me.status === 'dead') return out;
   const pay = me.clan ? (HERO.PAY[me.rank] ?? 50) + ((H as { payExtra?: number }).payExtra ?? 0) : 0; // 浪人に俸禄はない。誘いで迎えられた時の上乗せ（payExtra）
-  const chi = chigyo(s);
-  H.gold += pay + chi; out.push(`俸禄 ${pay}貫${chi ? `と知行 ${chi}貫` : ''}を受け取った（手元 ${H.gold}貫）。`);
+  const chi = chigyo(s), toKura = hasKura(s) && chi > 0; // 城主から: 知行は領の蔵へ（内政の費えを蔵から払う分、多めに）
+  if (toKura) addKura(s, Math.round(chi * KURA_CHIGYO));
+  H.gold += pay + (toKura ? 0 : chi); out.push(`俸禄 ${pay}貫を受け取った（手元 ${H.gold}貫）。${toKura ? `知行 ${Math.round(chi * KURA_CHIGYO)}貫は領の蔵へ（蔵 ${kuraGold(s)}貫）。` : chi ? `知行 ${chi}貫も手元に。` : ''}`);
   out.push(...ieMonth(s));
   out.push(...upkeepMonth(s));
   if (freeHero(s)) syncGovernor(s);
