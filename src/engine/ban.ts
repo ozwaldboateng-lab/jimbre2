@@ -1,8 +1,10 @@
 // 槍働きの盤（武将で遊ぶ）: ヘックスの合戦とは別の、8×10マスの手番制の小さな戦い。
 // 駒は一人ずつ。騎馬（主人公・足が速い）・足軽（普通）・弓（中距離・足が遅い）・鉄砲（長距離・最も遅い・撃った次の手番は撃てない）。相性はない。
-// 攻撃に使う能力: 騎馬・足軽は武勇、弓は知略、鉄砲は武勇と知略の平均。守りと体は統率。反撃できるのは隣接攻撃の駒だけ。
+// 攻撃に使う能力: 騎馬・足軽は武勇、弓は知略、鉄砲は武勇と知略の平均。守りと体も武勇（首取りの個人技）。武芸の段・剣豪は攻めと会心に効く。
+// 名のない兵の腕は、その側の大将（味方は主人公、敵は名のある将）の統率で決まる。反撃できるのは隣接攻撃の駒だけ。
 // 地形: 柵・矢盾（通れない。弓・鉄砲は越えて撃てる。野の障害物は矢盾、砦と鉄砲備えは柵）・林（その中の駒は弓・鉄砲の傷が半分）・川（足が2つ要る）・丘（その上から攻めると+2）
 // 全体の勝ち負けは本体の合戦が決める。盤では自分の働き（手柄）を競う。乱数は盤ごとの種から（同じ種なら同じ流れ）
+import { TRAITS } from '../data/traits';
 export type BKind = 'kiba' | 'ashi' | 'yumi' | 'teppo';
 export type BSide = 'me' | 'foe';
 export type Terr = '.' | 'saku' | 'tate' | 'mori' | 'kawa' | 'oka'; // saku: 柵（砦・鉄砲備え）、tate: 矢盾（野の障害物）。どちらも通れず、越えて撃てる
@@ -18,6 +20,7 @@ export interface Piece {
   kills?: number; dealt?: number; // この盤で討ち取った数・与えた傷（配下の成長に）
 }
 export interface Ban {
+  lead?: { me: number; foe: number }; // 名のない兵の腕を決める、その側の大将の統率
   w: number; h: number; terr: Terr[]; pieces: Piece[]; turn: number; maxTurn: number; phase: BSide;
   log: string[]; tegara: number; kills: number; rivalTegara: number; over?: 'win' | 'lose' | 'retreat' | 'time'; seed: number;
   floor?: 'ita'; dojo?: boolean; // 道場破り: 板の間の一対一（局面の変わり目なし。時切れは体力の割合で判定）
@@ -58,16 +61,21 @@ export interface Who { name: string; bra: number; int: number; lea: number; gid?
 // 武将の型で駒を決める: 武勇が知略より10以上高ければ足軽、知略が10以上高ければ弓、それ以外は鉄砲
 export const kindOf = (w: { bra: number; int: number }): BKind => (w.bra - w.int >= 10 ? 'ashi' : w.int - w.bra >= 10 ? 'yumi' : 'teppo');
 const atkStat = (k: BKind, w: Who) => (k === 'yumi' ? w.int : k === 'teppo' ? (w.bra + w.int) / 2 : w.bra);
-export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x: number, y: number): Piece {
+// 駒の値（DESIGN: 盤は首取りの個人技）。武将: 攻め＝素＋(攻めの能力−50)÷4＋武芸の段＋剣豪2、守り＝素＋(武勇−50)÷12、体＝素＋武勇÷10。
+// 名のない兵: 腕＝30＋大将の統率×0.3（統率50で45）。攻め＝素＋(腕−50)÷4、守り＝素−1＋(腕−45)÷12、体＝素−4＋(腕−45)÷5
+export const PIECE = { ATK_DIV: 4, DEF_DIV: 12, HP_DIV: 10, KENSEI_ATK: 2, KENSEI_CRIT: 0.1, YARI_ATK: 1, MOB_BASE: 30, MOB_LEA: 0.3, MOB_MID: 45, MOB_HP_DIV: 5 };
+export const mobArm = (lea: number) => PIECE.MOB_BASE + lea * PIECE.MOB_LEA;
+export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x: number, y: number, leadLea = 50): Piece {
   const K = KIND[kind];
-  // モブ（w がない）は駒の素の値。武将は能力で上下する
-  const atk = w ? Math.max(3, K.atk + Math.round((atkStat(kind, w) - 50) / 6)) : K.atk - 1;
-  const def = w ? Math.max(1, K.def + Math.round((w.lea - 50) / 12)) : K.def - 1;
-  const maxhp = w ? K.hp + Math.round(w.lea / 10) : K.hp - 4;
+  const kensei = !!w?.gid && TRAITS[w.gid] === 'kensei';
+  const arm = mobArm(leadLea);
+  const atk = w ? Math.max(3, K.atk + Math.round((atkStat(kind, w) - 50) / PIECE.ATK_DIV) + (w.yari ?? 0) * PIECE.YARI_ATK + (kensei ? PIECE.KENSEI_ATK : 0)) : Math.max(3, K.atk + Math.round((arm - 50) / PIECE.ATK_DIV));
+  const def = w ? Math.max(1, K.def + Math.round((w.bra - 50) / PIECE.DEF_DIV)) : Math.max(1, K.def - 1 + Math.round((arm - PIECE.MOB_MID) / PIECE.DEF_DIV));
+  const maxhp = w ? K.hp + Math.round(w.bra / PIECE.HP_DIV) : Math.max(6, K.hp - 4 + Math.round((arm - PIECE.MOB_MID) / PIECE.MOB_HP_DIV));
   const hp = Math.max(1, Math.round(maxhp * (w?.hpRate ?? 1)));
   return {
     id, side, kind, name: w?.name ?? `${side === 'me' ? '味方' : '敵'}の${K.name}`, gid: w?.gid, hero: w?.hero, sho: w?.sho, rival: w?.rival, npc: w?.npc || w?.rival, art: w?.art,
-    hp, maxhp, atk, def, int: w?.int ?? 30, mov: w?.mov ?? K.mov, rmin: K.rmin, rmax: K.rmax, crit: BAN.CRIT_BASE + (w?.yari ?? 0) * BAN.CRIT_YARI,
+    hp, maxhp, atk, def, int: w?.int ?? 30, mov: w?.mov ?? K.mov, rmin: K.rmin, rmax: K.rmax, crit: BAN.CRIT_BASE + (w?.yari ?? 0) * BAN.CRIT_YARI + (kensei ? PIECE.KENSEI_CRIT : 0),
     x, y, moved: false, acted: false, alive: true, kyoho: w ? Math.floor(w.int / BAN.KYOHO_PER) : 0, // 虚報は武将だけ（知略30ごとに一回）
     bra: w ? w.bra + (w.yari ?? 0) * 4 : 40, // 一騎討ちに使う武勇（武芸一段で+4）
   };
@@ -75,6 +83,8 @@ export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x
 
 // ───────── 盤を作る ─────────
 export interface BanSetup { honjin?: boolean; goalLabel?: string; goal?: Goal; fort?: 'foe' | 'me'; sleep?: boolean; spread?: boolean; mochi?: Mochi; rescue?: { kind: BKind; who: Who | null }[]; me: { kind: BKind; who: Who | null }[]; foe: { kind: BKind; who: Who | null }[]; seed: number; maxTurn?: number; end?: 'oiuchi' | 'shingari'; mid?: { kind: BKind; who: Who | null }[]; late?: { kind: BKind; who: Who | null }[] }
+// その側の大将の統率（味方は主人公、敵は名のある将の中で最も高い者。名のある者がいなければ50）
+function leadLea(list: BanSetup['me']): number { const ws = list.map((u) => u.who).filter((w): w is Who => !!w); const h = ws.find((w) => w.hero) ?? ws.filter((w) => w.sho).sort((a, c) => c.lea - a.lea)[0] ?? ws.sort((a, c) => c.lea - a.lea)[0]; return h ? h.lea : 50; }
 export function newBan(o: BanSetup): Ban {
   const b: Ban = { w: BAN.W, h: BAN.H, terr: Array(BAN.W * BAN.H).fill('.'), pieces: [], turn: 1, maxTurn: o.maxTurn ?? BAN.TURNS, phase: 'me', log: [], tegara: 0, kills: 0, rivalTegara: 0, seed: o.seed | 0 || 1, end: o.end ?? 'oiuchi', mid: o.mid ?? [], late: o.late ?? [], mochi: o.mochi, goal: o.goal, goalLabel: o.goalLabel };
   // 地形: 中ほど（上下3行は陣地として空ける）に林・丘・柵、川を一筋
@@ -87,18 +97,19 @@ export function newBan(o: BanSetup): Ban {
   const place = (side: BSide, list: BanSetup['me']) => {
     const rows = side === 'me' ? [b.h - 1, b.h - 2] : o.mochi === 'senjin' ? [2, 3] : [0, 1]; // [後ろ, 前]。弓・鉄砲は後ろ。先陣は敵が二行近い
     const cols = [3, 4, 2, 5, 1, 6, 0, 7];
-    list.forEach((u, i) => { const y = rows[u.kind === 'yumi' || u.kind === 'teppo' ? 0 : 1], used = (x: number) => b.pieces.some((p) => p.x === x && p.y === y); const x = cols.find((c) => !used(c)) ?? i % b.w; b.pieces.push(makePiece(b.pieces.length, side, u.kind, u.who, x, y)); });
+    list.forEach((u, i) => { const y = rows[u.kind === 'yumi' || u.kind === 'teppo' ? 0 : 1], used = (x: number) => b.pieces.some((p) => p.x === x && p.y === y); const x = cols.find((c) => !used(c)) ?? i % b.w; b.pieces.push(makePiece(b.pieces.length, side, u.kind, u.who, x, y, b.lead![side])); });
   };
   if (o.mochi === 'teppo') for (let x = 2; x <= 5; x++) b.terr[(b.h - 3) * b.w + x] = 'saku'; // 鉄砲備え: 陣の前に柵
   if (o.mochi === 'senjin') for (let y = 2; y <= 3; y++) for (let x = 0; x < b.w; x++) b.terr[y * b.w + x] = '.'; // 先陣: 敵の陣を空ける
   if (o.fort) { const y = o.fort === 'foe' ? 2 : b.h - 3; for (let x = 0; x < b.w; x++) b.terr[y * b.w + x] = x === 3 || x === 4 ? '.' : 'saku'; for (let x = 0; x < b.w; x++) if (b.terr[(y + (o.fort === 'foe' ? 1 : -1)) * b.w + x] === 'saku') b.terr[(y + (o.fort === 'foe' ? 1 : -1)) * b.w + x] = '.'; } // 砦: 一行の柵（真ん中の二マスが木戸）
+  b.lead = { me: leadLea(o.me), foe: leadLea(o.foe) };
   place('me', o.me); place('foe', o.foe);
   if (o.spread) for (const p of b.pieces) if (p.side === 'foe') { for (let k = 0; k < 30; k++) { const x = Math.floor(rnd(b) * b.w), y = 1 + Math.floor(rnd(b) * 4); if (!at(b, x, y) && !isWall(terrAt(b, x, y))) { p.x = x; p.y = y; break; } } } // 物見: 敵は2〜5行目に散らばって見張る
   if (o.sleep) b.night = true;
   if (o.honjin) b.honjin = true;
   if (o.sleep) for (const p of b.pieces) if (p.side === 'foe') p.confused = 1; // 夜討ち: 敵ははじめの一手、寝込んでいて乱れる
   // 後詰め: 盤の中ほど（5行目）に、崩れかけた味方の組（体は半ば。自分では動かせない）
-  (o.rescue ?? []).forEach((u, i) => { const x = [2, 5, 3, 4][i % 4], y = 5; b.terr[y * b.w + x] = '.'; const p = makePiece(b.pieces.length, 'me', u.kind, u.who, x, y); p.npc = true; p.hp = Math.ceil(p.maxhp * 0.4); p.mov = 2; (p as Piece & { rescue?: boolean }).rescue = true; p.name = `崩れかけた味方の${KIND[u.kind].name}`; b.pieces.push(p); });
+  (o.rescue ?? []).forEach((u, i) => { const x = [2, 5, 3, 4][i % 4], y = 5; b.terr[y * b.w + x] = '.'; const p = makePiece(b.pieces.length, 'me', u.kind, u.who, x, y, b.lead!.me); p.npc = true; p.hp = Math.ceil(p.maxhp * 0.4); p.mov = 2; (p as Piece & { rescue?: boolean }).rescue = true; p.name = `崩れかけた味方の${KIND[u.kind].name}`; b.pieces.push(p); });
   return b;
 }
 
@@ -218,7 +229,7 @@ function spawn(b: Ban, list: BanSetup['foe']): string[] {
     const free: [number, number][] = []; for (const y of [0, 1, 2]) for (let x = 0; x < b.w; x++) if (!at(b, x, y) && !isWall(terrAt(b, x, y))) free.push([x, y]);
     if (!free.length) break;
     const [x, y] = free[Math.floor(rnd(b) * free.length)];
-    const p = makePiece(b.pieces.length, 'foe', u.kind, u.who, x, y); p.moved = true; p.acted = true; b.pieces.push(p); out.push(p.sho ? p.name : KIND[u.kind].name);
+    const p = makePiece(b.pieces.length, 'foe', u.kind, u.who, x, y, b.lead?.foe ?? 50); p.moved = true; p.acted = true; b.pieces.push(p); out.push(p.sho ? p.name : KIND[u.kind].name);
   }
   return out;
 }
