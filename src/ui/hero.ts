@@ -63,8 +63,9 @@ let root: HTMLElement | null = null;
 let pane: 'spots' | 'yashiki' | 'tabi' | 'diary' | 'akinai' | 'shiro' | 'homen' = 'spots';
 let bg = 'town';
 let say: { who?: string; line?: string; text: string; hold?: boolean; offer?: boolean; kake?: RK.Kake } | null = null; // hold: セリフの窓（押すと閉じる）。offer: 主命を承るか断るか
+let tabaMsg = ''; // 割り当ての評定の窓に出す、さっきの割り振りの首尾
 let offerMsg = ''; // 誘いの窓に出す、さっきの返事の首尾
-let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' } | null = null;
+let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' } | null = null;
 let machiB: Record<MC.Bld, string[]> | null = null;
 let tehKey: string | null = null, tehNew: string[] = []; // 手ほどき: いま押した行いの印・新しく済んだ目標の知らせ // 城下の町: 建物ごとの行動（描くたびに作り直す）
 let ronkoAlloc: Record<string, number> = {}; // 論功行賞で配る手柄 // 画面に立ち上げる窓（会う相手・道場・寺）
@@ -302,7 +303,7 @@ function tabaLine(st: GameState) {
   const T = TB.tabaOf(st), me = st.hero!.id;
   const items = (T?.items ?? []).filter((x) => x.ok === undefined);
   const rows = items.map((x) => { const self = x.who === me, w = self ? '自分' : esc(st.generals[x.who ?? '']?.name ?? '（未定）'); return `${esc(TB.shoText(st, x))}→${w}${x.halt ? '（中断）' : ''}${self ? ` <button class="hr-btn sm" data-h="sho-self" data-id="${x.id}" ${x.selfAt === st.turn ? 'disabled title="今月の分は当たった"' : ''}>自ら当たる</button>` : ''}`; });
-  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
+  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}${rows.length ? ' <button class="hr-btn sm" data-h="taba-open">割り振る</button>' : ''}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
 }
 // 目標・寄親/寄子・主命・領地の帯（町の表示では右の欄の上に）
 function stripsHtml(st: GameState) {
@@ -485,6 +486,16 @@ function dlgHtml0(st: GameState) {
     const adv = GG.advisers(st).map((a) => `<div class="hr-who">${face(a.g.id, 48) || ''}<div><b>${esc(a.g.name)}</b>（${GG.SAKU_NAME[a.saku]}）<p class="hr-dsub">「${esc(a.line)}」</p></div></div>`).join('') || '<p class="hr-dsub">進言する家臣・寄子がいない。</p>';
     const opts = (['chikara', 'hyoro', 'choryaku', 'youchi'] as GG.Saku[]).map((k) => `<button class="hr-btn sm" data-h="gg" data-id="${k}" ${why ? 'disabled' : ''}>${GG.SAKU_NAME[k]}${k === 'choryaku' ? `（見込み${Math.round(GG.choryakuChance(st) * 100)}%）` : ''}<small>${esc(GG.SAKU_DESC[k])}</small></button>`).join('');
     return `<div class="hr-dlg"><h4 class="hr-sub">軍議 ― ${esc(c?.name ?? '')}をいかに攻めるか</h4><p class="hr-dsub">${c ? `城兵およそ${Math.round(c.garrison / 100) * 100}・城の士気${c.gMorale.toFixed(2)}` : ''}${why ? `（${esc(why)}）` : ''}</p>${adv}<div class="hr-dacts">${opts}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
+  }
+  if (d.kind === 'taba') { // 割り当ての評定: 小役ごとに、寄子・家臣か自分を選ぶ（志願に★）
+    const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YO.yorikoOf(st);
+    const items = (T?.items ?? []).filter((x) => x.ok === undefined);
+    const rows = items.map((it) => {
+      const vols = TB.volunteers(st, it).map((g) => g.id), busy = (gid: string) => { const b = TB.busyOf(st, gid); return b && b !== it && b.done > 0 ? b : null; };
+      const chip = (gid: string, label: string, sub: string) => { const on = it.who === gid, b = gid === me ? null : busy(gid); return `<button class="hr-btn sm${on ? ' primary' : ''}" data-h="sho-as" data-id="${it.id}:${gid}" ${b ? `disabled title="${esc(TB.SHO_NAME[b.kind])}の務め中"` : ''}>${vols.includes(gid) ? '★' : ''}${esc(label)}<small>${esc(sub)}</small></button>`; };
+      return `<div class="hr-sho"><b>${esc(TB.shoText(st, it))}</b><span>${it.long ? '長丁場（期日まで務めに縛られる）' : '単発（月の終わりに決着）'}${it.halt ? '・陣触れで中断' : ''}${vols.length ? `・志願 ${vols.map((v) => esc(st.generals[v].name)).join('・')}` : ''}</span><div class="hr-dacts">${chip(me, '自分', '')}${crew.map((g) => chip(g.id, g.name, `${yk.includes(g) ? '寄子' : '家臣'}・能${Math.round(TB.fitOf(it.kind, g))}・親${st.hero!.rel[g.id] ?? 0}`)).join('')}</div></div>`;
+    }).join('');
+    return `<div class="hr-dlg"><h4 class="hr-sub">割り当ての評定 ― 小役${items.length}つ</h4><p class="hr-dsub">★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力（高いほど果たしやすい）。長丁場の途中で替えると、引き継ぎで一か月分遅れる。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${rows || '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}<div class="hr-dacts"><button class="hr-btn primary" data-h="sho-auto">志願のとおりに任せる</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'ronko') { // 論功行賞: 手柄を自分・寄子・家臣に配る
     const r = YO.ronkoOf(st); if (!r) return '<div class="hr-dlg"><p class="hr-none">論功行賞は済んだ。</p><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>';
@@ -1059,6 +1070,9 @@ function onClick(e: Event) {
   }
   if (h === 'work') { const k = s.hero!.quest!.kind; void act(() => H.work(s!), k); return; }
   if (h === 'yori-sw') { void act(() => { const r = YO.switchYori(s!, id); if (r.ok) s!.hero!.jun++; return r; }, 'yashiki'); return; }
+  if (h === 'taba-open') { dlg = { kind: 'taba' }; say = null; tabaMsg = ''; render(); showDlg(); return; }
+  if (h === 'sho-as') { const [i, g] = id.split(':'); const r = TB.assignSho(s, +i, g); tabaMsg = r.text; save(); render(); return; }
+  if (h === 'sho-auto') { tabaMsg = TB.autoVol(s); save(); render(); return; }
   if (h === 'sho-self') { void act(() => TB.selfWork(s!, +id), 'town'); return; }
   if (h === 'yori-mei') { void act(() => H.yoriMei(s!), 'yashiki'); return; }
   if (h === 'fumi') { void act(() => YO.yoriLetter(s!), 'yashiki'); return; }

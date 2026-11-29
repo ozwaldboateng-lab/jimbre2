@@ -12,8 +12,9 @@ import type { GameState, General } from './types';
 import { yorikoOf } from './yorioya';
 
 export type ShoKind = 'fushin' | 'teisatsu' | 'monomi' | 'tsukaiban' | 'choryaku' | 'toyo' | 'chian' | 'chohei';
-export interface Sho { id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
-export interface Taba { turn: number; items: Sho[]; rep: Sho[]; seq: number; at?: number; daisan?: number }
+export interface Sho extends ShoRel { id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
+export interface Taba { turn: number; items: Sho[]; rep: Sho[]; seq: number; at?: number; daisan?: number; last?: Partial<Record<ShoKind, string>> } // last: 種類ごとに前に当たった者（前の月と同じ割り振り）
+export interface ShoRel { relAt?: number } // 割り振りでの親しさの上げ下げは、小役ごとに月に一度
 type TX = { taba?: Taba; quest?: unknown; id: string; town: number; field?: boolean; army?: number | null; leads?: number; favor: number; gold: number; jun: number; rel: Record<string, number>; story?: string; mode?: string; daikan?: Record<number, string>; fuchu?: number };
 const X = (s: GameState) => s.hero as unknown as TX;
 
@@ -75,9 +76,51 @@ export function autoAssign(s: GameState) {
   const used = new Set(T.items.filter((x) => x.who && x.who !== H.id && x.ok === undefined && (x.long || x.until > s.turn)).map((x) => x.who!));
   for (const it of T.items) {
     if (it.ok !== undefined || it.who) continue;
-    const g = crewOf(s).filter((x) => !used.has(x.id) && !halted(x)).sort((a, b) => fitOf(it.kind, b) - fitOf(it.kind, a))[0];
+    const free = crewOf(s).filter((x) => !used.has(x.id) && !halted(x));
+    const prev = T.last?.[it.kind], vol = volunteers(s, it).find((g) => !used.has(g.id));
+    const g = free.find((x) => x.id === prev) ?? vol ?? free.sort((a, b) => fitOf(it.kind, b) - fitOf(it.kind, a))[0]; // 前の月と同じ者 → 志願 → 向いた者
     it.who = g?.id ?? H.id; if (g) used.add(g.id);
   }
+}
+// ───────── 割り当ての評定 ─────────
+function hash(str: string) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+// 志願: 向いた能力・親しさ・手柄の飢え（推挙が近い寄子）・気性のゆらぎ（月と小役ごとに決まる）。務め中の者は名乗らない
+export function volunteers(s: GameState, it: Sho): General[] {
+  const H = X(s), yk = yorikoOf(s);
+  return crewOf(s).filter((g) => !halted(g) && !(busyOf(s, g.id) && busyOf(s, g.id) !== it)).map((g) => {
+    const hunger = yk.includes(g) ? 0.15 : 0, whim = (hash(`${g.id}|${it.id}|${s.turn}`) % 100) / 250;
+    return { g, v: fitOf(it.kind, g) / 100 + (H.rel[g.id] ?? 0) / 250 + hunger + whim };
+  }).filter((x) => x.v >= 0.95).sort((a, b) => b.v - a.v).map((x) => x.g);
+}
+// 指名する（gid が自分なら自分で当たる）。志願を採れば親しさ+3、気の進まない者（向かない・親しくない）に押しつければ−2、退けた志願者は−1（小役ごとに月に一度）。務めの途中の交代は進み具合が一か月分遅れる
+export function assignSho(s: GameState, id: number, gid: string): { ok: boolean; text: string } {
+  const H = X(s), T = H.taba, it = T?.items.find((x) => x.id === id);
+  if (!T || !it || it.ok !== undefined) return { ok: false, text: 'その小役はない' };
+  if (it.who === gid) return { ok: true, text: '' };
+  const g = gid === H.id ? null : s.generals[gid];
+  if (gid !== H.id && (!g || !crewOf(s).includes(g))) return { ok: false, text: 'その者には振れない' };
+  if (g && halted(g)) return { ok: false, text: `${g.name}は陣触れで出陣している` };
+  const other = g ? T.items.find((x) => x !== it && x.who === g.id && x.ok === undefined) : undefined;
+  if (other && other.long && other.done > 0) return { ok: false, text: `${g!.name}は${SHO_NAME[other.kind]}の務め中（${other.done}／${other.need}か月）` };
+  if (other) other.who = undefined; // 単発や手つかずの長丁場なら、そちらを空ける
+  const vols = volunteers(s, it), notes: string[] = [];
+  if (it.relAt !== s.turn && g) {
+    it.relAt = s.turn;
+    if (vols.includes(g)) { H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + 3); notes.push(`志願した${g.name}を採った（親しさ+3）`); }
+    else if (fitOf(it.kind, g) < 50 || (H.rel[g.id] ?? 0) < 20) { H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - 2); notes.push(`${g.name}は気が進まぬ様子（親しさ−2）`); }
+    for (const v of vols) if (v !== g) { H.rel[v.id] = Math.max(0, (H.rel[v.id] ?? 0) - 1); notes.push(`志願を退けられた${v.name}は面白くない（親しさ−1）`); }
+  }
+  if (it.long && it.done > 0 && it.who && it.who !== gid) { it.done = Math.max(0, it.done - 1); notes.push('引き継ぎで一か月分遅れる'); }
+  it.who = gid; it.halt = false; if (g) (T.last ??= {})[it.kind] = g.id;
+  return { ok: true, text: `${shoText(s, it)}を${g ? g.name : '自分'}に${g ? '振った' : 'で当たる'}。${notes.join('・')}${notes.length ? '。' : ''}` };
+}
+// 志願のとおりに任せる: 志願のある小役は志願者に、残りは向いた者に（手つかずの小役だけ）
+export function autoVol(s: GameState): string {
+  const H = X(s), T = H.taba; if (!T) return '';
+  const outs: string[] = [];
+  for (const it of T.items) { if (it.ok !== undefined || (it.long && it.done > 0)) continue; const v = volunteers(s, it).find((g) => !T.items.some((x) => x !== it && x.who === g.id && x.ok === undefined)); if (v && it.who !== v.id) { const r = assignSho(s, it.id, v.id); if (r.ok) outs.push(r.text); } }
+  autoAssign(s);
+  return outs.join('　') || '割り振りはそのまま。';
 }
 // 束を受ける（主君の評定・代参）: 続いている長丁場はそのまま、残りの枠に新しい小役
 function issue(s: GameState): Sho[] {
