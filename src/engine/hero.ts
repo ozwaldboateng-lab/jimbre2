@@ -2,6 +2,7 @@
 import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
 import { shukuroBlock, tierOf, TIER_HEI } from './ladder';
+import { tabaHyojo, tabaMonth, tabaOn } from './taba';
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
 // 武将は status 'hero' にして、AIの編成・城主・奉行に使われないようにする（主命・合戦はこちらで扱う）。
 import { pushKumi } from './kumiev';
@@ -362,7 +363,13 @@ export function tojo(s: GameState): Act {
   const b = questBlock(s); if (b) return { ok: false, text: b };
   used(s);
   if (rewardDue(s)) { H.jun--; const r = reward(s, L.id); if (H.quest && H.quest.done >= H.quest.need) { const r2 = tojo(s); return { ...r2, text: `${r.text}　${r2.text}` }; } return r; } // 論功行賞（旬は使わない）。主命を果たしていれば、続けて報告まで
-  const q = H.quest;
+  // 侍大将から（命の束）: 上旬の評定で、前の小役の報告とこの月の小役の受け取りを一度に。大役（主命）の流れはそのあとに続ける
+  const tb = tabaOn(s) && H.jun - 1 === 0 ? tabaHyojo(s) : '';
+  const r = tojoMain(s, L);
+  return tb ? { ...r, ok: true, who: r.who ?? L.id, line: r.line ?? '皆、揃ったな。……この月の差配を申し付ける。', text: `${tb}${r.ok ? `　${r.text}` : ''}` } : r;
+}
+function tojoMain(s: GameState, L: General): Act {
+  const H = s.hero!, q = H.quest;
   if (q && q.done >= q.need && !viaYori(s)) return reportQuest(s, L.id, 1);
   if (viaYori(s)) { const y = yoriOf(s)!; H.jun--; if (q && q.done >= q.need) return { ok: true, who: L.id, line: `首尾は寄親の${y.name}から聞く。${y.name}に申せ。`, text: `主命の報告は寄親の${y.name}へ（屋敷の一覧の先頭の寄親から「首尾を報告する」。よそにいれば文で）。` }; return q ? { ok: true, who: L.id, line: `${QUEST_NAME[q.kind]}の件は、寄親の${y.name}に任せてある。しかと果たせ。`, text: '主君に目通りした。' } : { ok: true, who: L.id, line: `評定に出るのは侍大将からじゃ。役目は寄親の${y.name}から受けよ。`, text: `主君に目通りした。足軽組頭・足軽大将の主命は、寄親の${y.name}から受ける（屋敷の一覧の先頭の寄親から「命を仰ぐ」）。` }; }
   if (q) return { ok: true, who: L.id, line: `${QUEST_NAME[q.kind]}の件、${s.castles[q.castle].name}の首尾はいかがした。期日は${monthsLeft(s, q)}か月のうちぞ。`, text: '主君に目通りした。' };
@@ -421,7 +428,12 @@ export function yoriMei(s: GameState): Act {
   const away = yoriAway(s, y);
   used(s);
   const q = H.quest;
-  if (q && q.done >= q.need) return reportQuest(s, y.id, YORI_MEI.FAVOR, y, away);
+  if (q && q.done >= q.need) { // 首尾を申し上げたら、そのまま次の命の候補（旬は一度だけ）
+    const r = reportQuest(s, y.id, YORI_MEI.FAVOR, y, away);
+    if (H.yoriMeiAt === s.turn || H.declined === s.turn) return r;
+    const r2 = hyojoOpen(s, y.id, y, away);
+    return r2.ok && r2.offer ? { ...r2, line: r.line, text: `${r.text}　${r2.text}` } : r;
+  }
   if (q) { H.jun--; return { ok: true, who: y.id, line: `${QUEST_NAME[q.kind]}の件、${s.castles[q.castle].name}の首尾はどうじゃ。期日は${monthsLeft(s, q)}か月のうちぞ。`, text: `寄親の${y.name}${away ? 'から文が来た' : 'を訪ねた'}。` }; }
   return hyojoOpen(s, y.id, y, away);
 }
@@ -684,6 +696,7 @@ export function heroMonth(s: GameState): string[] {
   if (q && q.kind === 'shutsujin' && q.done < q.need && H.army !== q.army && q.army !== undefined && !s.armies[q.army]) { H.quest = null; out.push('加わるはずの軍勢が陣を払い、出陣の主命は取りやめになった。'); }
   else if (q && q.done < q.need && s.turn >= q.until) { H.favor = clamp(H.favor - HERO.FAVOR_NG); H.failed++; H.quest = null; out.push(`主命（${QUEST_NAME[q.kind]}）の期日が過ぎた。主君の覚え−${HERO.FAVOR_NG}。`); note(s, `主命（${QUEST_NAME[q.kind]}）の期日を過ぎてしまった。`); }
   // 寄親と同輩（足軽組頭・足軽大将）。寄親の出世で引き上げられることもある
+  out.push(...tabaMonth(s)); // 命の束: 小役の首尾・長丁場の進み・代参
   out.push(...mournMonth(s)); // 寄親・寄子・家臣の訃報（前の月の顔ぶれと見比べる。寄親の付け直しより先に）
   out.push(...yoriMonth(s, () => H.favor >= 30 + (3 - me.rank) * 10));
   out.push(...yorikoMonth(s)); // 侍大将からは寄子が付く

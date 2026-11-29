@@ -40,6 +40,7 @@ import { STORY_PORTRAITS } from '../data/portraits_story';
 import * as R from '../engine/rules';
 import { rankName } from '../engine/ranks';
 import * as LD from '../engine/ladder';
+import * as TB from '../engine/taba';
 import { newGame } from '../engine/setup';
 import { SCENARIOS } from '../data/scenarios';
 import { castleAt, castleKoku, clanCastles, clanName } from '../engine/state';
@@ -296,12 +297,19 @@ function headHtml(st: GameState) {
     <dl class="stats hr-stats">${stats}</dl>
     <nav class="cmds">${cats}<button type="button" class="seal-btn" data-h="${camp ? 'campwait' : 'rest'}" ${Hh.over ? 'disabled' : ''} title="1旬を過ごす">${camp ? '陣中で過ごす' : '休む'}</button></nav></header>`;
 }
+// 小役（命の束）の行: 誰が何に当たっているか。自分で当たる小役には「自ら当たる」
+function tabaLine(st: GameState) {
+  const T = TB.tabaOf(st), me = st.hero!.id;
+  const items = (T?.items ?? []).filter((x) => x.ok === undefined);
+  const rows = items.map((x) => { const self = x.who === me, w = self ? '自分' : esc(st.generals[x.who ?? '']?.name ?? '（未定）'); return `${esc(TB.shoText(st, x))}→${w}${x.halt ? '（中断）' : ''}${self ? ` <button class="hr-btn sm" data-h="sho-self" data-id="${x.id}" ${x.selfAt === st.turn ? 'disabled title="今月の分は当たった"' : ''}>自ら当たる</button>` : ''}`; });
+  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
+}
 // 目標・寄親/寄子・主命・領地の帯（町の表示では右の欄の上に）
 function stripsHtml(st: GameState) {
   const Hh = st.hero!, q = Hh.quest, L = H.lordOf(st);
   return `${Hh.fuchu !== undefined ? `<div class="hr-quest"><b>${Hh.story !== 'toshiie' ? '領地' : (Hh.storyDone ?? []).includes('ryo') ? '領国' : '府中'}</b> ${esc(M.fuchuText(st))}</div>` : ''}
     ${CR.freeHero(st) && !Hh.over ? `<div class="hr-quest"><b>目標</b> ${esc(CR.goalText(st))}</div>` : TH.chapOf(st) && !Hh.over ? (() => { const n = nextStory(st); return `<div class="hr-quest"><b>物語</b> ${TH.CHAP_NAME[TH.chapOf(st)!]}${n ? `<span>次の場面は${esc(n.when)}</span>` : ''}</div>`; })() : ''}
-    ${YO.needsYori(st) && !Hh.over ? yoriLine(st) : ''}${YO.needsYoriko(st) && !Hh.over ? yorikoLine(st) : ''}
+    ${YO.needsYori(st) && !Hh.over ? yoriLine(st) : ''}${YO.needsYoriko(st) && !Hh.over ? yorikoLine(st) : ''}${TB.tabaOn(st) && !Hh.over ? tabaLine(st) : ''}
     <div class="hr-quest">${q ? `<b>主命</b> ${esc(H.QUEST_NAME[q.kind])}：${esc(H.questText(st, q))} <span>${q.done >= q.need ? `<em>果たした。${H.viaYori(st) ? `寄親の${esc(YO.yoriOf(st)!.name)}に報告せよ` : '登城して報告せよ'}</em>` : `期日まで${Math.max(0, q.until - st.turn)}か月`}</span>` : `<b>主命</b> なし。${H.viaYori(st) ? `寄親の${esc(YO.yoriOf(st)!.name)}から受ける（屋敷の一覧の先頭の寄親から「命を仰ぐ」。よそにいれば使いを出して。月に一度）。` : L ? `主君${esc(L.name)}は${esc(st.castles[L.loc].name)}にいる。登城すれば主命を受けられる。` : ''}`}</div>`;
 }
 // 札を押した: 開く欄か窓
@@ -1051,6 +1059,7 @@ function onClick(e: Event) {
   }
   if (h === 'work') { const k = s.hero!.quest!.kind; void act(() => H.work(s!), k); return; }
   if (h === 'yori-sw') { void act(() => { const r = YO.switchYori(s!, id); if (r.ok) s!.hero!.jun++; return r; }, 'yashiki'); return; }
+  if (h === 'sho-self') { void act(() => TB.selfWork(s!, +id), 'town'); return; }
   if (h === 'yori-mei') { void act(() => H.yoriMei(s!), 'yashiki'); return; }
   if (h === 'fumi') { void act(() => YO.yoriLetter(s!), 'yashiki'); return; }
   if (h === 'visit') { void act(() => H.visit(s!, id), 'yashiki'); return; }
