@@ -781,3 +781,11 @@ table.ledger tr.sum td { border-top: 1px solid var(--gold-soft); border-bottom: 
 .hr-sho>b{display:block}
 .hr-sho>span{display:block;font-size:12px;opacity:.8;margin:2px 0 4px}
 .hr-sho .hr-btn small{display:block;font-size:10px;opacity:.75}
+/* 割り当ての評定の一覧表 */
+.hr-taba{width:100%;border-collapse:collapse;font-size:13px}
+.hr-taba th{text-align:left;font-weight:600;opacity:.8;border-bottom:1px solid rgba(255,255,255,.15);padding:4px 6px}
+.hr-taba td{vertical-align:top;padding:6px;border-bottom:1px solid rgba(255,255,255,.08)}
+.hr-taba td small{display:block;opacity:.75;font-size:11px}
+.hr-taba select{max-width:100%;font-size:13px;padding:3px}
+.hr-taba tr.bad td{background:rgba(200,60,40,.15)}
+.hr-sub .ok{color:#8fc37a;font-size:12px}.hr-sub .warn{color:#e0b04a;font-size:12px}

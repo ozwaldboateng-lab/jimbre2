@@ -15,7 +15,7 @@ import { temperOf } from './lines';
 
 export type ShoKind = 'fushin' | 'teisatsu' | 'monomi' | 'tsukaiban' | 'choryaku' | 'toyo' | 'chian' | 'chohei';
 export interface Sho extends ShoRel { id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
-export interface Taba { turn: number; items: Sho[]; rep: Sho[]; seq: number; at?: number; daisan?: number; last?: Partial<Record<ShoKind, string>> } // last: 種類ごとに前に当たった者（前の月と同じ割り振り）
+export interface Taba { turn: number; items: Sho[]; rep: Sho[]; seq: number; at?: number; daisan?: number; fixed?: number; last?: Partial<Record<ShoKind, string>> } // last: 種類ごとに前に当たった者（前の月と同じ割り振り）
 export interface ShoRel { relAt?: number } // 割り振りでの親しさの上げ下げは、小役ごとに月に一度
 type TX = { taba?: Taba; quest?: unknown; id: string; town: number; field?: boolean; army?: number | null; leads?: number; favor: number; gold: number; jun: number; rel: Record<string, number>; story?: string; mode?: string; daikan?: Record<number, string>; fuchu?: number };
 const X = (s: GameState) => s.hero as unknown as TX;
@@ -121,7 +121,7 @@ export function assignSho(s: GameState, id: number, gid: string): { ok: boolean;
   }
   if (it.long && it.done > 0 && it.who && it.who !== gid) { it.done = Math.max(0, it.done - 1); notes.push('引き継ぎで一か月分遅れる'); }
   it.who = gid; it.halt = false; if (g) (T.last ??= {})[it.kind] = g.id;
-  return { ok: true, text: `${shoText(s, it)}を${g ? g.name : '自分'}に${g ? '振った' : 'で当たる'}。${notes.join('・')}${notes.length ? '。' : ''}` };
+  return { ok: true, text: `${shoText(s, it)}${g ? `を${g.name}に振った` : 'は自分で当たる'}。${notes.join('・')}${notes.length ? '。' : ''}` };
 }
 // 志願のとおりに任せる: 志願のある小役は志願者に、残りは向いた者に（手つかずの小役だけ）
 export function autoVol(s: GameState): string {
@@ -138,7 +138,7 @@ function issue(s: GameState): Sho[] {
   T.items = T.items.filter((x) => x.ok === undefined);
   const avoid = new Set(T.items.map((x) => x.kind as string));
   const fresh = genSho(s, Math.max(0, cap - T.items.length), T.seq, avoid);
-  T.seq += fresh.length; T.items.push(...fresh); T.turn = s.turn;
+  T.seq += fresh.length; T.items.push(...fresh); T.turn = s.turn; T.fixed = undefined; // 新しい束: 割り振りはまだ決めていない
   autoAssign(s);
   return fresh;
 }
@@ -234,3 +234,22 @@ export function selfWork(s: GameState, id: number): { ok: boolean; text: string 
   return { ok: true, text: `${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）に自ら当たり、${okk ? `首尾よく果たした。${shoEffect(s, it)}` : 'しくじった。'}報告は次の評定で。` };
 }
 export const clanOf = (s: GameState) => clanName(s, s.generals[X(s).id].clan!);
+
+// 割り当ての評定の決定: 選んだ割り振りをまとめて決める（draft: 小役の番号→担当。自分なら主人公の id）。同じ者を二つに振れない
+export function decideTaba(s: GameState, draft: Record<number, string>): { ok: boolean; text: string } {
+  const H = X(s), T = H.taba; if (!T) return { ok: false, text: '小役はない' };
+  const act = T.items.filter((x) => x.ok === undefined);
+  const others = act.map((x) => draft[x.id] ?? x.who).filter((g) => g && g !== H.id) as string[];
+  if (new Set(others).size !== others.length) return { ok: false, text: '同じ者に二つの小役は振れない' };
+  const notes: string[] = [];
+  for (const it of act) { const g = draft[it.id]; if (!g || g === it.who) continue; const r = assignSho(s, it.id, g); if (!r.ok) return r; if (r.text) notes.push(r.text); }
+  for (const it of act) if (!it.who) it.who = draft[it.id] ?? H.id;
+  T.fixed = s.turn;
+  return { ok: true, text: `割り振りを決めた。${notes.join('')}` };
+}
+// 志願のとおりに埋めた案（決めはしない）: 志願者がいればその者、いなければ今の担当
+export function volDraft(s: GameState): Record<number, string> {
+  const T = X(s).taba, out: Record<number, string> = {}, used = new Set<string>();
+  for (const it of (T?.items ?? []).filter((x) => x.ok === undefined)) { const v = it.long && it.done > 0 ? undefined : volunteers(s, it).find((g) => !used.has(g.id)); const g = v?.id ?? it.who ?? X(s).id; out[it.id] = g; if (g !== X(s).id) used.add(g); }
+  return out;
+}

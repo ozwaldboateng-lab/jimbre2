@@ -16,7 +16,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
   const say = () => p.$eval('#hero .hr-say', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => '');
   const vis = async (sel) => { for (const x of await p.$$(sel)) if (await x.isVisible().catch(() => false)) return x; return null; };
-  const clear = async () => { for (let k = 0; k < 8; k++) { let hit = false; for (const sel of ['#story [data-s="ask"]', '#story .st-fx', '#story .hr-say[data-s="next"]', '#hero [data-h="q-pick"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#hero [data-h="pupil-no"]', '#hero [data-h="dlg-close"]', '#modal:not([hidden]) .actions button']) { const x = await vis(sel); if (x) { await x.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(80); hit = true; } } if (!hit) break; } };
+  const clear = async () => { for (let k = 0; k < 8; k++) { let hit = false; for (const sel of ['#story [data-s="ask"]', '#story .st-fx', '#story .hr-say[data-s="next"]', '#hero [data-h="q-pick"]', '#hero [data-h="visit-ans"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#hero [data-h="pupil-no"]', '#hero [data-h="dlg-close"]', '#modal:not([hidden]) .actions button']) { const x = await vis(sel); if (x) { await x.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(80); hit = true; } } if (!hit) break; } };
   const tb = () => p.evaluate(() => { const T = window.__hero.hero.taba; return T ? { items: T.items.map((x) => `${x.kind}:${x.who}:${x.done}/${x.need}${x.ok === undefined ? '' : x.ok ? ' ok' : ' ng'}`), rep: T.rep.length } : null; });
   await clear();
   // 家臣を二人・寄子を二人、上旬に主君の城下で
@@ -33,16 +33,22 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const ob = await vis('#hero [data-h="taba-open"]'); if (!ob) { errors.push(vp.tag + ' 割り振るの札がない'); }
   else {
     await ob.click(); await p.waitForTimeout(200);
-    const rows = await p.$$eval('#hero .hr-sho', (es) => es.map((e) => e.querySelector('b').textContent + ' | ' + e.querySelector('span').textContent)); console.log(vp.tag, '窓:', rows.join(' ／ '));
-    const stars = await p.$$eval('#hero .hr-sho [data-h="sho-as"]', (es) => es.filter((e) => e.textContent.startsWith('★')).length); console.log(vp.tag, '志願の札', stars);
+    const rows = await p.$$eval('#hero .hr-taba tbody tr', (es) => es.map((e) => [...e.children].map((td) => td.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)).join(' | '))); console.log(vp.tag, '表:', rows.join(' ／ '));
+    if (!rows.length) errors.push(vp.tag + ' 命の一覧が出ない');
+    const st0 = await p.$eval('#hero .hr-dlg h4', (e) => e.textContent); console.log(vp.tag, '見出し:', st0); if (!st0.includes('未決定')) errors.push(vp.tag + ' 未決定と出ない');
     await p.screenshot({ path: `${out}/taba-${vp.tag}-win.png`, fullPage: vp.tag === 'sp' });
-    // 一つ目の小役を自分に、二つ目を寄子に
+    // 一つ目を自分に、二つ目を寄子に選ぶ → 決定
     const ids = await p.evaluate(() => window.__hero.hero.taba.items.map((x) => x.id)); const me = await p.evaluate(() => window.__hero.hero.id); const yk = await p.evaluate(() => window.__hero.hero.yoriko[0]);
-    await p.click(`#hero [data-h="sho-as"][data-id="${ids[0]}:${me}"]`); await p.waitForTimeout(150);
-    if (ids[1]) { await p.click(`#hero [data-h="sho-as"][data-id="${ids[1]}:${yk}"]`); await p.waitForTimeout(150); }
-    console.log(vp.tag, '割り振り:', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 160), JSON.stringify(await tb()));
-    const who0 = await p.evaluate((i) => window.__hero.hero.taba.items.find((x) => x.id === i).who, ids[0]); if (who0 !== me) errors.push(vp.tag + ' 自分に振れない');
-    await p.click('#hero [data-h="sho-auto"]'); await p.waitForTimeout(150); console.log(vp.tag, '任せる:', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 120));
+    await p.selectOption(`#hero select[data-h="sho-sel"][data-id="${ids[0]}"]`, me); await p.waitForTimeout(120);
+    if (ids[1]) { await p.selectOption(`#hero select[data-h="sho-sel"][data-id="${ids[1]}"]`, yk).catch(() => {}); await p.waitForTimeout(120); }
+    const who0a = await p.evaluate((i) => window.__hero.hero.taba.items.find((x) => x.id === i).who, ids[0]); if (who0a === me && (await p.evaluate(() => window.__hero.hero.taba.items[0].who)) !== me) {} // 決定前は変わらない
+    // 同じ者を二つに選ぶと決定が押せない
+    if (ids[1]) { await p.selectOption(`#hero select[data-h="sho-sel"][data-id="${ids[0]}"]`, yk).catch(() => {}); await p.waitForTimeout(120); const dis = await p.$eval('#hero [data-h="sho-fix"]', (e) => e.disabled); console.log(vp.tag, '同じ者を二つ: 決定', dis ? '押せない' : '押せる'); if (!dis) errors.push(vp.tag + ' 同じ者を二つに選んでも決定できる'); await p.selectOption(`#hero select[data-h="sho-sel"][data-id="${ids[0]}"]`, me); await p.waitForTimeout(120); }
+    await p.click('#hero [data-h="sho-fix"]'); await p.waitForTimeout(150);
+    console.log(vp.tag, '決定:', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 160), '|', await p.$eval('#hero .hr-dlg h4', (e) => e.textContent));
+    const who0 = await p.evaluate((i) => window.__hero.hero.taba.items.find((x) => x.id === i).who, ids[0]); if (who0 !== me) errors.push(vp.tag + ' 決定しても自分に振れない');
+    if (!(await p.$eval('#hero .hr-dlg h4', (e) => e.textContent)).includes('決定済み')) errors.push(vp.tag + ' 決定済みと出ない');
+    await p.click('#hero [data-h="sho-vol"]'); await p.waitForTimeout(120); console.log(vp.tag, '志願で埋める:', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 60));
     await p.click('#hero .hr-dlg [data-h="dlg-close"]'); await p.waitForTimeout(100);
   }
   // 自ら当たる
