@@ -82,8 +82,9 @@ export function autoAssign(s: GameState) {
   for (const it of T.items) {
     if (it.ok !== undefined || it.who) continue;
     const free = crewOf(s).filter((x) => !used.has(x.id) && !halted(x));
-    const prev = T.last?.[it.kind], vol = volunteers(s, it).find((g) => !used.has(g.id));
-    const g = free.find((x) => x.id === prev) ?? vol ?? free.sort((a, b) => fitOf(it.kind, b) - fitOf(it.kind, a))[0]; // 前の月と同じ者 → 志願 → 向いた者
+    const prev = T.last?.[it.kind], vol = volunteers(s, it).find((g) => !used.has(g.id)), HP = H as unknown as { ykPromise?: string }, prom = HP.ykPromise ? free.find((x) => x.id === HP.ykPromise) : undefined;
+    if (prom) HP.ykPromise = undefined; // 来客で約した寄子に、まず振る
+    const g = prom ?? free.find((x) => x.id === prev) ?? vol ?? free.sort((a, b) => fitOf(it.kind, b) - fitOf(it.kind, a))[0]; // 前の月と同じ者 → 志願 → 向いた者
     it.who = g?.id ?? H.id; if (g) used.add(g.id);
   }
 }

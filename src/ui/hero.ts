@@ -41,6 +41,7 @@ import * as R from '../engine/rules';
 import { rankName } from '../engine/ranks';
 import * as LD from '../engine/ladder';
 import * as TB from '../engine/taba';
+import * as RAI from '../engine/raikyaku';
 import * as RYK from '../engine/ryo';
 import { newGame } from '../engine/setup';
 import { SCENARIOS } from '../data/scenarios';
@@ -174,6 +175,7 @@ function begin(id: string) {
 function render() {
   if (!s || !root) return;
   TH.storyKit(s); // 利家の物語の支度（一度だけ）
+  { const v = RAI.visitOf(s); if (v && !say?.offer && !dlg && !report && !heldReport) say = { who: v.gid, line: RAI.visitLine(s, v), text: RAI.visitText(s, v), hold: true, offer: true }; } // 来客は答えるまで待っている（場面のあとも窓を出し直す）
   const st = s, Hh = st.hero!, me = H.heroOf(st)!, c = st.castles[Hh.town];
   const townArt = !H.inArmy(st) && bg === 'town' && !Hh.field ? ({ ichijodani: SCENE_ART.story_fuchu, nanao: SCENE_ART.story_nanao, kanazawa: SCENE_ART.story_kanazawa, toyama_c: SCENE_ART.story_moriyama } as Record<string, string | undefined>)[c.id] : undefined; // 物語で治める城（府中・七尾）は、その城の絵
   const spotsOut = pane === 'spots' || machiable(st) ? spotsHtml(st) : '';
@@ -700,6 +702,7 @@ const dateOf = (st: GameState, turn: number) => { const m0 = (st.startMonth ?? 6
 // セリフの窓を閉じる: 言葉は消して地の文だけ残し、待たせていた月の報告（と出世の場面）を出す
 // 評定の候補（一つを選んで受ける）か、申し付けられた主命（承る／断る）
 function hyojoHtml(st: GameState) {
+  { const v = RAI.visitOf(st); if (v) return `<div class="hr-offer">${RAI.VISIT_CHOICES[v.kind].map(([k, l], i) => `<button class="hr-btn${i === 0 ? ' primary' : ''}" data-h="visit-ans" data-id="${k}">${esc(l)}</button>`).join('')}</div>`; }
   if (SK.pupilOf(st)) return '<div class="hr-offer"><button class="hr-btn primary" data-h="pupil-teach">教える</button><button class="hr-btn" data-h="pupil-no">断る</button></div>';
   if (YR.duelOf(st)) return '<div class="hr-offer"><button class="hr-btn primary" data-h="duel-yes">受けて立つ</button><button class="hr-btn" data-h="duel-no">退く</button></div>';
   if (YO.ronkoOf(st) && !YR.banPendOf(st)) return '<div class="hr-offer"><button class="hr-btn primary" data-h="ronko">論功行賞を行う</button></div>';
@@ -806,6 +809,7 @@ async function advance() {
     if (!am.ban && !am.duel && YO.ronkoOf(st) && !say?.offer) { const r = YO.ronkoOf(st)!; say = { text: `${r.foe}との合戦を終えた。大将として論功行賞を行い、手柄${r.pool}を寄子・家臣に配る。`, hold: true, offer: true }; }
     if (am.ban) { const P = YR.banPendOf(st)!; say = { text: `${P.foeName}との合戦（${P.won ? '味方の勝ち戦' : '味方の負け戦'}）。隊を率いない身として、自分の槍働きをどうする。盤で戦えば一番槍・敵将との一騎討ち・${P.won ? '追い討ち' : '殿'}で手柄を立てられる。${P.mochi ? `持ち場は${BN.MOCHI_NAME[P.mochi]}（${BN.MOCHI_DESC[P.mochi]}）。ほかの持ち場を一度だけ願い出られる。` : ''}`, hold: true, offer: true }; }
     if (!am.duel && !say?.offer) { const pg = SK.pupilEvent(st, H.townsfolk(st, st.hero!.town), () => Math.random()); if (pg) { const pk = SK.pupilOf(st)!.k; say = { who: pg.id, line: `${H.heroOf(st)!.name}殿の${SK.SKILL_NAME[pk]}、聞き及んでおります。……どうか、教えを乞いたい`, text: `${pg.name}が${SK.SKILL_NAME[pk]}の弟子入りを願ってきた。教えれば親しくなり、謝礼も入る（1旬）。`, hold: true, offer: true }; } }
+    if (!am.duel && !say?.offer) { const v = RAI.visitEvent(st, H.townsfolk(st, st.hero!.town), () => Math.random()); if (v) say = { who: v.gid, line: RAI.visitLine(st, v), text: RAI.visitText(st, v), hold: true, offer: true }; } // 来客（寄子・家臣・ほかの武将）
     if (am.duel) { const f = st.generals[am.duel]; say = { who: f.id, line: `そこな武者、名のある者と見た。${f.name}、一騎討ちを所望する！`, text: `敵将${f.name}（武勇${f.bra}）が一騎討ちを挑んできた。勝つ見込み${Math.round(YR.duelChance(st, f.id) * 100)}%。`, hold: true, offer: true }; }
   }
   const held = !!say?.hold;
@@ -1079,6 +1083,7 @@ function onClick(e: Event) {
   if (h === 'duel-yes') { const me = H.heroOf(s)!, f = YR.duelOf(s); const r = YR.fightDuel(s); H.note(s, r.text); const st = s; const after = () => { say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); };
     if (f && theater) { theater([{ kind: 'door', head: '一騎討ち', text: '一騎討ち', sub: `${me.name} 対 ${f.name}` }, { bg: 'jinmaku', text: `両軍の兵が退き、二人の間に間合いができた。${f.name}の槍が先に動いた。` }, { who: me.id, bg: 'jinmaku', text: r.won ? '……もらった！' : 'くっ……！' }, { bg: 'jinmaku', text: r.won ? `${me.name}の槍が、${f.name}の脇を深く払った。${f.name}は馬から落ち、郎党に担がれて退いた。` : `${f.name}の穂先が${me.name}の肩を裂いた。${me.name}は郎党に助けられ、陣へ引いた。` }], after, undefined, opt(st)); } else after(); return; }
   if (h === 'ryo-back') { save(); maybeRyoshu(s, true); return; }
+  if (h === 'visit-ans') { const r = RAI.answerVisit(s, id, () => Math.random(), MB.owned(s).some((m) => m.kind === '茶器')); H.note(s, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); return; } // 来客に答える
   if (h === 'pupil-teach') { const r = SK.teachPupil(s, () => Math.random()); H.note(s, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); return; } // 月の報告は、この窓を閉じてから
   if (h === 'pupil-no') { const r = SK.declinePupil(s); say = { text: r.text, hold: true }; save(); render(); return; }
   if (h === 'duel-no') { const r = YR.declineDuel(s); say = { text: r.text, hold: true }; save(); render(); return; }
