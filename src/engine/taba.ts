@@ -10,6 +10,7 @@ import { addMerit } from './ranks';
 import { clanCastles, clanName, garrisonMax, hostile, rand } from './state';
 import type { GameState, General } from './types';
 import { yorikoOf } from './yorioya';
+import { temperOf } from './lines';
 
 export type ShoKind = 'fushin' | 'teisatsu' | 'monomi' | 'tsukaiban' | 'choryaku' | 'toyo' | 'chian' | 'chohei';
 export interface Sho extends ShoRel { id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
@@ -37,7 +38,8 @@ export const tabaOf = (s: GameState) => X(s)?.taba;
 // 振れる顔ぶれ: 寄子と家臣（城代・病・捕らわれ・亡くなった者を除く）
 export function crewOf(s: GameState): General[] {
   const H = X(s), dk = new Set(Object.values(H.daikan ?? {})), yaku = (H as unknown as { orders?: Record<string, unknown> }).orders ?? {}; // 城代と、自領の役目を申し付けた家臣は除く
-  return [...yorikoOf(s), ...retainersOf(s)].filter((g, i, a) => a.indexOf(g) === i && !dk.has(g.id) && !yaku[g.id] && !(g.sick ?? 0) && g.status !== 'dead' && g.status !== 'captive');
+  const yoriki = tierOf(s) >= 6 ? Object.values(s.generals).filter((g) => g.yoriki === H.id && g.clan === s.generals[H.id].clan && ['free', 'governor'].includes(g.status)) : []; // 方面軍団長から: 与力
+  return [...yorikoOf(s), ...retainersOf(s), ...yoriki].filter((g, i, a) => a.indexOf(g) === i && !dk.has(g.id) && !yaku[g.id] && !(g.sick ?? 0) && g.status !== 'dead' && g.status !== 'captive');
 }
 export const busyOf = (s: GameState, gid: string) => (tabaOf(s)?.items ?? []).find((x) => x.who === gid && x.long && x.ok === undefined && !x.halt);
 const halted = (g: General | undefined) => !!g && (g.status === 'army' || g.status === 'camp'); // 寄子が陣触れで出陣した
@@ -94,6 +96,9 @@ export function volunteers(s: GameState, it: Sho): General[] {
     return { g, v: fitOf(it.kind, g) / 100 + (H.rel[g.id] ?? 0) / 250 + hunger + whim };
   }).filter((x) => x.v >= 0.95).sort((a, b) => b.v - a.v).map((x) => x.g);
 }
+// 志願の声（割り当ての窓に添える）
+const VOL_LINE: Record<string, string[]> = { bold: ['その役目、それがしに。', '腕が鳴りますな。'], wise: ['それがしなら、手立てがございます。', '考えがございます。お任せを。'], gentle: ['お役に立てるなら、喜んで。', 'それがしで良ければ。'], steady: ['確かに果たしてみせまする。', '抜かりなく務めます。'] };
+export const volLine = (g: General, it: Sho) => { const t = temperOf(g), xs = VOL_LINE[t] ?? VOL_LINE.steady; return xs[hash(`${g.id}|${it.id}`) % xs.length]; };
 // 指名する（gid が自分なら自分で当たる）。志願を採れば親しさ+3、気の進まない者（向かない・親しくない）に押しつければ−2、退けた志願者は−1（小役ごとに月に一度）。務めの途中の交代は進み具合が一か月分遅れる
 export function assignSho(s: GameState, id: number, gid: string): { ok: boolean; text: string } {
   const H = X(s), T = H.taba, it = T?.items.find((x) => x.id === id);
@@ -178,8 +183,9 @@ export function tabaMonth(s: GameState): string[] {
       const fin = it.done >= it.need ? true : it.done < 0 || s.turn + 1 >= it.until ? false : undefined;
       if (fin === undefined) { if (it.long) out.push(`${whoName(s, it)}の${shoText(s, it)}が進む。`); continue; }
       it.ok = fin;
+      const eff = fin && it.selfAt === undefined ? shoEffect(s, it) : '';
       if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + TABA.REL_OK); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
-      out.push(`${it.who === H.id ? '自分で当たった' : `${yorikoOf(s).includes(g!) ? '寄子' : '家臣'}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。`);
+      out.push(`${it.who === H.id ? '自分で当たった' : `${yorikoOf(s).includes(g!) ? '寄子' : '家臣'}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);
       T.rep.push(it);
     }
     T.items = T.items.filter((x) => x.ok === undefined && !(x.halt && !x.long));
@@ -205,6 +211,13 @@ function longEffect(s: GameState, it: Sho, g: General): string[] {
   if (it.kind === 'fushin') { c.chian = Math.min(100, c.chian + 1); return []; }
   return [];
 }
+// 果たした単発の小役が世の中に効く: 調略は敵の城に内応の約束（来月まで、攻めれば門が開く）・登用は浪人が主家に仕える
+function shoEffect(s: GameState, it: Sho): string {
+  const me = s.generals[X(s).id], c = s.castles[it.castle];
+  if (it.kind === 'choryaku' && c.owner && hostile(s, me.clan!, c.owner)) { c.naio = s.turn + 1; c.naioBy = me.clan!; return `${c.name}に内応の約束を取りつけた（来月まで、攻めれば門が開く）。`; }
+  if (it.kind === 'toyo' && it.target) { const g = s.generals[it.target]; if (g?.status === 'ronin') { g.clan = me.clan; g.status = 'free'; g.liege = undefined; const home = s.castles.filter((x) => x.owner === me.clan).sort((a, b) => hexDist(a.hex, c.hex) - hexDist(b.hex, c.hex))[0]; if (home) g.loc = home.i; return `浪人の${g.name}が主家に仕えた。`; } }
+  return '';
+}
 // ───────── 自分で当たる小役（1旬） ─────────
 export function selfWork(s: GameState, id: number): { ok: boolean; text: string } {
   const H = X(s), it = H.taba?.items.find((x) => x.id === id);
@@ -215,6 +228,6 @@ export function selfWork(s: GameState, id: number): { ok: boolean; text: string 
   if (it.long) { let eff = ''; if (rand(s) < 0.75 + fit / 300) { it.done++; eff = longEffect(s, it, me).join(''); } return { ok: true, text: `${shoText(s, it)}に自ら当たった。${eff}${it.done >= it.need ? '月の終わりに首尾を申し上げる。' : '来月も続ける。'}` }; }
   const okk = rand(s) < TABA.BASE[it.kind] + 0.1 + fit / 250;
   it.done = okk ? it.need : -1;
-  return { ok: true, text: `${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）に自ら当たり、${okk ? '首尾よく果たした' : 'しくじった'}。報告は次の評定で。` };
+  return { ok: true, text: `${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）に自ら当たり、${okk ? `首尾よく果たした。${shoEffect(s, it)}` : 'しくじった。'}報告は次の評定で。` };
 }
 export const clanOf = (s: GameState) => clanName(s, s.generals[X(s).id].clan!);
