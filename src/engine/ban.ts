@@ -14,13 +14,15 @@ export interface Piece {
   hp: number; maxhp: number; atk: number; def: number; int: number; mov: number; rmin: number; rmax: number; crit: number;
   x: number; y: number; moved: boolean; acted: boolean; noShootUntil?: number; alive: boolean;
   kyoho: number; confused?: number; flee?: boolean; gone?: boolean; // 虚報の残り回数・混乱の残り手番・逃げる（追い討ち）・盤から去った
+  calm?: number; dazed?: number; confBy?: number; kyoAt?: number; // 我に返った直後で虚報が効かない手番・乱れて攻められない手番（主人公）・乱した者・虚報を使った手番
   bra: number; // 一騎討ちに使う武勇
   rival?: boolean; // 同輩の駒（味方だが自分では動かせない。討ち取りは同輩の手柄）
   npc?: boolean; // 自分では動かせない味方（同輩・同僚）。手番の終わりに自分で動き、討ち取りは主人公の手柄にならない
   kills?: number; dealt?: number; // この盤で討ち取った数・与えた傷（配下の成長に）
 }
 export interface Ban {
-  lead?: { me: number; foe: number }; // 名のない兵の腕を決める、その側の大将の統率
+  lead?: { me: number; foe: number; meInt?: number; foeInt?: number };
+  kyoTegara?: number; // 虚報で乱した敵が討たれた手柄 // 名のない兵の腕を決める、その側の大将の統率
   w: number; h: number; terr: Terr[]; pieces: Piece[]; turn: number; maxTurn: number; phase: BSide;
   log: string[]; tegara: number; kills: number; rivalTegara: number; over?: 'win' | 'lose' | 'retreat' | 'time'; seed: number;
   floor?: 'ita'; dojo?: boolean; // 道場破り: 板の間の一対一（局面の変わり目なし。時切れは体力の割合で判定）
@@ -49,7 +51,7 @@ export const KIND: Record<BKind, { name: string; ch: string; mov: number; rmin: 
 };
 export const TERR_NAME: Record<Terr, string> = { '.': '野', saku: '柵', mori: '林', tate: '矢盾', kawa: '川', oka: '丘' };
 export const DUEL = { YARI_SEEN: 2, HABIT: 0.5, READ: 0.25, BRA_K: 60, TEGARA: 3, LOSE_HP: 0.5 };
-export const BAN = { W: 8, H: 10, TURNS: 8, OKA: 2, CRIT_BASE: 0.05, CRIT_YARI: 0.03, CRIT_MULT: 1.5, TEGARA_MOB: 1, TEGARA_SHO: 5, ICHIBAN: 3, OIUCHI: 1, SHINGARI: 6, NAKA: 4, SHU: 7, KYOHO_PER: 30, KYOHO_RANGE: 3, LOSE_KEEP: 0.5 };
+export const BAN = { W: 8, H: 10, TURNS: 8, OKA: 2, CRIT_BASE: 0.05, CRIT_YARI: 0.03, CRIT_MULT: 1.5, TEGARA_MOB: 1, TEGARA_SHO: 5, ICHIBAN: 3, OIUCHI: 1, SHINGARI: 6, NAKA: 4, SHU: 7, LOSE_KEEP: 0.5 };
 export const stageOf = (b: Ban) => (b.turn >= BAN.SHU ? 'shu' : b.turn >= BAN.NAKA ? 'naka' : 'jo');
 export const stageName = (b: Ban) => b.dojo ? '一本勝負' : b.goal ? b.goalLabel ?? GOAL_NAME[b.goal] : ({ jo: '序盤', naka: '中盤', shu: b.end === 'oiuchi' ? '終盤・追い討ち' : '終盤・殿' })[stageOf(b)];
 
@@ -65,7 +67,7 @@ const atkStat = (k: BKind, w: Who) => (k === 'yumi' ? w.int : k === 'teppo' ? (w
 // 名のない兵: 腕＝30＋大将の統率×0.3（統率50で45）。攻め＝素＋(腕−50)÷4、守り＝素−1＋(腕−45)÷12、体＝素−4＋(腕−45)÷5
 export const PIECE = { ATK_DIV: 4, DEF_DIV: 12, HP_DIV: 10, KENSEI_ATK: 2, KENSEI_CRIT: 0.1, YARI_ATK: 1, MOB_BASE: 30, MOB_LEA: 0.3, MOB_MID: 45, MOB_HP_DIV: 5 };
 export const mobArm = (lea: number) => PIECE.MOB_BASE + lea * PIECE.MOB_LEA;
-export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x: number, y: number, leadLea = 50): Piece {
+export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x: number, y: number, leadLea = 50, leadInt = 50): Piece {
   const K = KIND[kind];
   const kensei = !!w?.gid && TRAITS[w.gid] === 'kensei';
   const arm = mobArm(leadLea);
@@ -75,8 +77,8 @@ export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x
   const hp = Math.max(1, Math.round(maxhp * (w?.hpRate ?? 1)));
   return {
     id, side, kind, name: w?.name ?? `${side === 'me' ? '味方' : '敵'}の${K.name}`, gid: w?.gid, hero: w?.hero, sho: w?.sho, rival: w?.rival, npc: w?.npc || w?.rival, art: w?.art,
-    hp, maxhp, atk, def, int: w?.int ?? 30, mov: w?.mov ?? K.mov, rmin: K.rmin, rmax: K.rmax, crit: BAN.CRIT_BASE + (w?.yari ?? 0) * BAN.CRIT_YARI + (kensei ? PIECE.KENSEI_CRIT : 0),
-    x, y, moved: false, acted: false, alive: true, kyoho: w ? Math.floor(w.int / BAN.KYOHO_PER) : 0, // 虚報は武将だけ（知略30ごとに一回）
+    hp, maxhp, atk, def, int: w?.int ?? Math.round(KY.MOB_INT0 + leadInt * KY.MOB_INT), mov: w?.mov ?? K.mov, rmin: K.rmin, rmax: K.rmax, crit: BAN.CRIT_BASE + (w?.yari ?? 0) * BAN.CRIT_YARI + (kensei ? PIECE.KENSEI_CRIT : 0),
+    x, y, moved: false, acted: false, alive: true, kyoho: w && w.int >= KY.MIN ? Math.floor((w.int - KY.BASE) / KY.PER) : 0, // 虚報は知略60からの武将だけ（知略60で1回・75で2回・90で3回）
     bra: w ? w.bra + (w.yari ?? 0) * 4 : 40, // 一騎討ちに使う武勇（武芸一段で+4）
   };
 }
@@ -84,6 +86,7 @@ export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x
 // ───────── 盤を作る ─────────
 export interface BanSetup { honjin?: boolean; goalLabel?: string; goal?: Goal; fort?: 'foe' | 'me'; sleep?: boolean; spread?: boolean; mochi?: Mochi; rescue?: { kind: BKind; who: Who | null }[]; me: { kind: BKind; who: Who | null }[]; foe: { kind: BKind; who: Who | null }[]; seed: number; maxTurn?: number; end?: 'oiuchi' | 'shingari'; mid?: { kind: BKind; who: Who | null }[]; late?: { kind: BKind; who: Who | null }[] }
 // その側の大将の統率（味方は主人公、敵は名のある将の中で最も高い者。名のある者がいなければ50）
+function leadOf(list: BanSetup['me']): Who | null { const ws = list.map((u) => u.who).filter((w): w is Who => !!w); return ws.find((w) => w.hero) ?? ws.filter((w) => w.sho).sort((a, c) => c.lea - a.lea)[0] ?? [...ws].sort((a, c) => c.lea - a.lea)[0] ?? null; }
 function leadLea(list: BanSetup['me']): number { const ws = list.map((u) => u.who).filter((w): w is Who => !!w); const h = ws.find((w) => w.hero) ?? ws.filter((w) => w.sho).sort((a, c) => c.lea - a.lea)[0] ?? ws.sort((a, c) => c.lea - a.lea)[0]; return h ? h.lea : 50; }
 export function newBan(o: BanSetup): Ban {
   const b: Ban = { w: BAN.W, h: BAN.H, terr: Array(BAN.W * BAN.H).fill('.'), pieces: [], turn: 1, maxTurn: o.maxTurn ?? BAN.TURNS, phase: 'me', log: [], tegara: 0, kills: 0, rivalTegara: 0, seed: o.seed | 0 || 1, end: o.end ?? 'oiuchi', mid: o.mid ?? [], late: o.late ?? [], mochi: o.mochi, goal: o.goal, goalLabel: o.goalLabel };
@@ -97,19 +100,19 @@ export function newBan(o: BanSetup): Ban {
   const place = (side: BSide, list: BanSetup['me']) => {
     const rows = side === 'me' ? [b.h - 1, b.h - 2] : o.mochi === 'senjin' ? [2, 3] : [0, 1]; // [後ろ, 前]。弓・鉄砲は後ろ。先陣は敵が二行近い
     const cols = [3, 4, 2, 5, 1, 6, 0, 7];
-    list.forEach((u, i) => { const y = rows[u.kind === 'yumi' || u.kind === 'teppo' ? 0 : 1], used = (x: number) => b.pieces.some((p) => p.x === x && p.y === y); const x = cols.find((c) => !used(c)) ?? i % b.w; b.pieces.push(makePiece(b.pieces.length, side, u.kind, u.who, x, y, b.lead![side])); });
+    list.forEach((u, i) => { const y = rows[u.kind === 'yumi' || u.kind === 'teppo' ? 0 : 1], used = (x: number) => b.pieces.some((p) => p.x === x && p.y === y); const x = cols.find((c) => !used(c)) ?? i % b.w; b.pieces.push(makePiece(b.pieces.length, side, u.kind, u.who, x, y, b.lead![side], (side === 'me' ? b.lead!.meInt : b.lead!.foeInt) ?? 50)); });
   };
   if (o.mochi === 'teppo') for (let x = 2; x <= 5; x++) b.terr[(b.h - 3) * b.w + x] = 'saku'; // 鉄砲備え: 陣の前に柵
   if (o.mochi === 'senjin') for (let y = 2; y <= 3; y++) for (let x = 0; x < b.w; x++) b.terr[y * b.w + x] = '.'; // 先陣: 敵の陣を空ける
   if (o.fort) { const y = o.fort === 'foe' ? 2 : b.h - 3; for (let x = 0; x < b.w; x++) b.terr[y * b.w + x] = x === 3 || x === 4 ? '.' : 'saku'; for (let x = 0; x < b.w; x++) if (b.terr[(y + (o.fort === 'foe' ? 1 : -1)) * b.w + x] === 'saku') b.terr[(y + (o.fort === 'foe' ? 1 : -1)) * b.w + x] = '.'; } // 砦: 一行の柵（真ん中の二マスが木戸）
-  b.lead = { me: leadLea(o.me), foe: leadLea(o.foe) };
+  b.lead = { me: leadLea(o.me), foe: leadLea(o.foe), meInt: leadOf(o.me)?.int ?? 50, foeInt: leadOf(o.foe)?.int ?? 50 };
   place('me', o.me); place('foe', o.foe);
   if (o.spread) for (const p of b.pieces) if (p.side === 'foe') { for (let k = 0; k < 30; k++) { const x = Math.floor(rnd(b) * b.w), y = 1 + Math.floor(rnd(b) * 4); if (!at(b, x, y) && !isWall(terrAt(b, x, y))) { p.x = x; p.y = y; break; } } } // 物見: 敵は2〜5行目に散らばって見張る
   if (o.sleep) b.night = true;
   if (o.honjin) b.honjin = true;
   if (o.sleep) for (const p of b.pieces) if (p.side === 'foe') p.confused = 1; // 夜討ち: 敵ははじめの一手、寝込んでいて乱れる
   // 後詰め: 盤の中ほど（5行目）に、崩れかけた味方の組（体は半ば。自分では動かせない）
-  (o.rescue ?? []).forEach((u, i) => { const x = [2, 5, 3, 4][i % 4], y = 5; b.terr[y * b.w + x] = '.'; const p = makePiece(b.pieces.length, 'me', u.kind, u.who, x, y, b.lead!.me); p.npc = true; p.hp = Math.ceil(p.maxhp * 0.4); p.mov = 2; (p as Piece & { rescue?: boolean }).rescue = true; p.name = `崩れかけた味方の${KIND[u.kind].name}`; b.pieces.push(p); });
+  (o.rescue ?? []).forEach((u, i) => { const x = [2, 5, 3, 4][i % 4], y = 5; b.terr[y * b.w + x] = '.'; const p = makePiece(b.pieces.length, 'me', u.kind, u.who, x, y, b.lead!.me, b.lead!.meInt ?? 50); p.npc = true; p.hp = Math.ceil(p.maxhp * 0.4); p.mov = 2; (p as Piece & { rescue?: boolean }).rescue = true; p.name = `崩れかけた味方の${KIND[u.kind].name}`; b.pieces.push(p); });
   return b;
 }
 
@@ -139,7 +142,7 @@ export function reach(b: Ban, p: Piece): { x: number; y: number }[] {
 export const canShoot = (b: Ban, p: Piece) => p.kind !== 'teppo' || (p.noShootUntil ?? 0) < b.turn;
 // その場から攻められる敵
 export function targets(b: Ban, p: Piece, from: { x: number; y: number } = p): Piece[] {
-  if (p.acted || !canShoot(b, p)) return [];
+  if (p.acted || !canShoot(b, p) || p.dazed === b.turn) return []; // 乱れた主人公は攻められない（動けはする）
   return b.pieces.filter((o) => o.alive && o.side !== p.side && dist(from, o) >= p.rmin && dist(from, o) <= p.rmax);
 }
 // 傷の見積もり（乱れと会心を除く）
@@ -163,6 +166,7 @@ function hit(b: Ban, a: Piece, d: Piece, counter: boolean): string {
     if (d.side !== a.side) a.kills = (a.kills ?? 0) + 1;
     const v2 = (d.sho ? BAN.TEGARA_SHO : BAN.TEGARA_MOB) + (d.flee ? BAN.OIUCHI : 0);
     if (a.side === 'me' && d.side === 'foe') { if (a.rival) b.rivalTegara += v2; else if (!a.npc) { b.kills++; b.tegara += v2; } }
+    if (d.side === 'foe' && d.confused && d.confBy !== undefined && b.pieces[d.confBy]?.hero) { b.tegara += KY.TEGARA; b.kyoTegara = (b.kyoTegara ?? 0) + KY.TEGARA; } // 計略の手柄
   }
   return t;
 }
@@ -229,22 +233,34 @@ function spawn(b: Ban, list: BanSetup['foe']): string[] {
     const free: [number, number][] = []; for (const y of [0, 1, 2]) for (let x = 0; x < b.w; x++) if (!at(b, x, y) && !isWall(terrAt(b, x, y))) free.push([x, y]);
     if (!free.length) break;
     const [x, y] = free[Math.floor(rnd(b) * free.length)];
-    const p = makePiece(b.pieces.length, 'foe', u.kind, u.who, x, y, b.lead?.foe ?? 50); p.moved = true; p.acted = true; b.pieces.push(p); out.push(p.sho ? p.name : KIND[u.kind].name);
+    const p = makePiece(b.pieces.length, 'foe', u.kind, u.who, x, y, b.lead?.foe ?? 50, b.lead?.foeInt ?? 50); p.moved = true; p.acted = true; b.pieces.push(p); out.push(p.sho ? p.name : KIND[u.kind].name);
   }
   return out;
 }
 
-// ───────── 虚報（知略で敵を惑わせる。武将の駒だけ。射程3） ─────────
-export const kyohoChance = (a: Piece, d: Piece) => Math.max(0.1, Math.min(0.9, 0.5 + (a.int - d.int) / 200));
-export const kyohoTargets = (b: Ban, a: Piece): Piece[] => (a.kyoho > 0 && !a.acted && !a.confused ? b.pieces.filter((o) => o.alive && o.side !== a.side && dist(a, o) <= BAN.KYOHO_RANGE) : []);
-export function kyoho(b: Ban, a: Piece, d: Piece): string {
-  if (!kyohoTargets(b, a).includes(d)) return '';
-  a.kyoho--; a.acted = true; a.moved = true;
-  const p = kyohoChance(a, d);
-  let t: string;
-  if (rnd(b) < p) { d.confused = 1 + (rnd(b) < 0.5 ? 1 : 0); t = `${a.name}の虚報に${d.name}が惑わされた（${d.confused}手のあいだ乱れる）。`; }
-  else t = `${a.name}は虚報を流したが、${d.name}は乗らなかった（見込み${Math.round(p * 100)}%）。`;
+// ───────── 虚報（知略で敵を惑わせる。知略60からの武将だけ）DESIGN: 陣中に偽りの報せを広める ─────────
+// 敵の駒すべてに一つずつ振る。掛かる見込み＝0.4＋(自分の知略−相手の知略)÷100（1割〜8割）。名のない兵の知略は大将の知略で決まる（20＋大将の知略×0.4）
+// 掛かった駒は最大2手乱れる。乱れた駒は自分の手番のはじめに (武勇−40)÷100 の見込みで我に返る。我に返った直後の一手は掛からない
+// 虚報は手番を使わない（一手に一度。使ったあとも動いて攻められる）。乱れた敵がその間に討たれたら、乱した主人公に手柄+1
+export const KY = { MIN: 60, BASE: 45, PER: 15, P0: 0.4, LO: 0.1, HI: 0.8, TURNS: 2, MOB_INT0: 20, MOB_INT: 0.4, REC0: 40, TEGARA: 1, AI_EXPECT: 1.2, AI_NEAR: 3 };
+export const kyohoChance = (a: Piece, d: Piece) => Math.max(KY.LO, Math.min(KY.HI, KY.P0 + (a.int - d.int) / 100));
+export const recoverChance = (p: Piece) => Math.max(0, (p.bra - KY.REC0) / 100);
+export const kyohoReady = (b: Ban, a: Piece) => a.alive && a.kyoho > 0 && !a.confused && a.dazed !== b.turn && a.kyoAt !== b.turn;
+export const kyohoTargets = (b: Ban, a: Piece): Piece[] => (kyohoReady(b, a) ? b.pieces.filter((o) => o.alive && !o.gone && o.side !== a.side && !o.confused && o.calm !== b.turn) : []);
+export const kyohoExpect = (b: Ban, a: Piece) => kyohoTargets(b, a).reduce((t, d) => t + kyohoChance(a, d), 0);
+export function kyoho(b: Ban, a: Piece): string {
+  const ts = kyohoTargets(b, a); if (!ts.length) return '';
+  a.kyoho--; a.kyoAt = b.turn;
+  const hit: string[] = [];
+  for (const d of ts) if (rnd(b) < kyohoChance(a, d)) { d.confused = KY.TURNS; d.confBy = a.id; hit.push(d.side === 'foe' && !d.sho && !d.gid && !d.hero ? KIND[d.kind].name : d.name); }
+  const t = hit.length ? `${a.name}の虚報が陣中に広まり、${hit.join('・')}が乱れた（${hit.length}／${ts.length}駒）。` : `${a.name}は虚報を流したが、誰も乗らなかった。`;
   b.log.push(t); return t;
+}
+// 乱れた駒の手番のはじめ: 武勇しだいで我に返る。主人公は乱れても動けるが攻められない。返すのは 'back'（我に返った）・'dazed'（主人公）・'wild'（勝手に動く）
+function confuseTick(b: Ban, p: Piece): 'back' | 'dazed' | 'wild' {
+  if (rnd(b) < recoverChance(p)) { p.confused = 0; p.calm = b.turn + 1; b.log.push(`${p.name}は早くも我に返った。`); return 'back'; }
+  if (p.hero) { p.dazed = b.turn; p.confused = Math.max(0, (p.confused ?? 1) - 1); if (!p.confused) p.calm = b.turn + 1; b.log.push(`${p.name}は乱れていて、この手は攻められない。`); return 'dazed'; }
+  return 'wild';
 }
 // 惑った駒: 勝手に動き、近くの駒を敵味方構わず攻めることがある
 function confusedStep(b: Ban, p: Piece): string | null {
@@ -254,13 +270,13 @@ function confusedStep(b: Ban, p: Piece): string | null {
   let out: string | null = null;
   if (near.length && canShoot(b, p) && rnd(b) < 0.7) { const d = near[Math.floor(rnd(b) * near.length)]; out = `（乱れて）${attack(b, p, d)}`; }
   p.acted = true;
-  if (p.alive && p.confused) { p.confused--; if (!p.confused) b.log.push(`${p.name}は我に返った。`); }
+  if (p.alive && p.confused) { p.confused--; if (!p.confused) { p.calm = b.turn + 1; b.log.push(`${p.name}は我に返った。`); } }
   return out;
 }
 // 自分の手番のはじめ: 惑っている味方の駒は勝手に動く
 export function runConfused(b: Ban, side: BSide): string[] {
   const out: string[] = [];
-  for (const p of b.pieces.filter((q) => q.side === side && q.alive && q.confused)) { const t = confusedStep(b, p); if (t) out.push(t); if (b.over) break; }
+  for (const p of b.pieces.filter((q) => q.side === side && q.alive && q.confused)) { const k = confuseTick(b, p); if (k !== 'wild') { out.push(b.log[b.log.length - 1]); continue; } const t = confusedStep(b, p); if (t) out.push(t); if (b.over) break; }
   return out;
 }
 // 逃げる駒（追い討ち）: 上の端へ。端に着けば盤から去る
@@ -276,7 +292,7 @@ function fleeStep(b: Ban, p: Piece): string | null {
 // 一つの駒の一手: 攻められる所へ動いて攻める。攻められなければ、いちばん近い敵へ寄る
 export function aiStep(b: Ban, p: Piece): string | null {
   if (!p.alive || p.acted || b.over) return null;
-  if (p.confused) return confusedStep(b, p);
+  if (p.confused && p.dazed !== b.turn) { const k = confuseTick(b, p); if (k === 'wild') return confusedStep(b, p); }
   if (p.flee) return fleeStep(b, p);
   if ((p as Piece & { rescue?: boolean }).rescue) { // 崩れかけた味方の組は、攻めずに味方の陣（下の端）へ退がる
     const tiles = reach(b, p); let best = { t: { x: p.x, y: p.y }, v: -1e9 };
@@ -286,11 +302,12 @@ export function aiStep(b: Ban, p: Piece): string | null {
   const foes = b.pieces.filter((o) => o.alive && o.side !== p.side);
   if (!foes.length) return null;
   // 虚報: 見込みが半分ほどあり、強い相手（主人公・名のある将・攻めの高い駒）が射程にいれば、六割ほどで使う
-  if (p.kyoho > 0 && !p.moved) {
-    const ks = kyohoTargets(b, p).filter((d) => !d.confused && kyohoChance(p, d) >= 0.45).sort((a, c) => (c.hero || c.sho ? 20 : 0) + c.atk - ((a.hero || a.sho ? 20 : 0) + a.atk));
-    if (ks.length && (ks[0].hero || ks[0].sho || ks[0].atk >= 10) && rnd(b) < 0.6) return kyoho(b, p, ks[0]);
+  if (kyohoReady(b, p)) { // 敵と組み合う手前で、見込みで一駒余りは乱せるなら使う（手番は使わない）
+    const close = foes.some((o) => b.pieces.some((m) => m.alive && m.side === p.side && dist(m, o) <= KY.AI_NEAR));
+    if (close && kyohoExpect(b, p) >= KY.AI_EXPECT) kyoho(b, p);
   }
   const tiles = p.moved ? [{ x: p.x, y: p.y }] : reach(b, p);
+  if (p.dazed === b.turn) { let far = { t: { x: p.x, y: p.y }, v: -1 }; for (const t of tiles) { const v = Math.min(99, ...foes.map((o) => dist(t, o))); if (v > far.v) far = { t, v }; } p.x = far.t.x; p.y = far.t.y; wait(p); return null; } // 乱れた主人公（おまかせ）: 敵から離れる
   // 主人公・名のある将は、体が三分の一を切ったら、討ち取れる相手がいない限り退がる
   if (p.hero && b.goal === 'reach' && p.side === 'me') { // 物見のオート: 敵と組み合わず、なるべく上の端へ
     let best = { t: { x: p.x, y: p.y }, v: 1e9 };
@@ -323,7 +340,7 @@ export function runSide(b: Ban, side: BSide): string[] {
   return out;
 }
 // ───────── 一騎討ち（主人公が名のある将の隣で名乗る） ─────────
-export const duelFoes = (b: Ban): Piece[] => { const h = hero(b); return h && h.alive && !h.acted && !h.confused && b.phase === 'me' && !b.over ? b.pieces.filter((p) => p.alive && p.sho && p.side === 'foe' && !p.flee && dist(h, p) === 1) : []; };
+export const duelFoes = (b: Ban): Piece[] => { const h = hero(b); return h && h.alive && !h.acted && !h.confused && h.dazed !== b.turn && b.phase === 'me' && !b.over ? b.pieces.filter((p) => p.alive && p.sho && p.side === 'foe' && !p.flee && dist(h, p) === 1) : []; };
 export function startDuel(b: Ban, foe: Piece): Duel | null {
   const h = hero(b); if (!h || !duelFoes(b).includes(foe)) return null;
   const habits: Move[] = ['seme', 'uke', 'kuzushi'], habit = habits[Math.floor(rnd(b) * 3)];

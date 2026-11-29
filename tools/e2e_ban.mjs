@@ -35,10 +35,11 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
     await p.click('#ban .hero').catch(() => {}); await p.waitForTimeout(80);
     const kb = await p.$('#ban [data-b="kyoho"]:not([disabled])');
     if (kb) {
-      await kb.click(); await p.waitForTimeout(80);
-      if (!shotKyo) { await p.screenshot({ path: `${out}/ban-kyo-${vp.tag}.png` }); shotKyo = true; console.log(vp.tag, '虚報の的:', await p.$eval('#ban .ban-kyo', (e) => e.textContent)); }
-      await p.click('#ban .bc.kyo'); await p.waitForTimeout(80);
+      console.log(vp.tag, '虚報の札:', await kb.textContent());
+      await kb.click(); await p.waitForTimeout(80); // 虚報は的を選ばず、敵の駒すべてに掛かる（手番は使わない）
       console.log(vp.tag, '虚報:', await p.$eval('#ban .ban-last', (e) => e.textContent));
+      if (!shotKyo) { await p.screenshot({ path: `${out}/ban-kyo-${vp.tag}.png` }); shotKyo = true; }
+      if (await p.$('#ban [data-b="kyoho"]:not([disabled])')) errors.push(vp.tag + ' 同じ手に虚報を二度使える');
     }
     await p.click('#ban [data-b="end"]'); await p.waitForTimeout(150);
     await p.waitForFunction(() => !document.querySelector('#ban [data-b="end"][disabled]'), null, { timeout: 20000 }).catch(() => {});
