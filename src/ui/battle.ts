@@ -7,7 +7,7 @@ import * as RY from '../engine/ryoshu';
 import type { Target } from '../engine/move';
 import { addLog, castleKoku, clanName } from '../engine/state';
 import {
-  T_NAME, T_ROUT, TR, actionTile, cheerGain, canBow, fireChance, sneakChance, chargeMult, isAmbush, routAt, createTactical, doAction, endPhase, fleeRouted, moveUnit, preview, retreatSide, ruseChance,
+  T_NAME, T_ROUT, TR, KYO, kyoReady, kyoTargets, kyoExpect, kyoUser, kyoName, kyoho, actionTile, cheerGain, canBow, fireChance, sneakChance, chargeMult, isAmbush, routAt, createTactical, doAction, endPhase, fleeRouted, moveUnit, preview, retreatSide, ruseChance,
   siegeDay, SIEGE_DAYS, turnLabel, tcol, trow, tNeighbors, unitActions, unitAt, unitReach, canOrder, hqOf, inCommand, takeCommand, tDist, tdef, canSee, visibleTiles, doScout, scoutRange, ambushAllowance, ambushTiles, setAmbush, doVolley, volleyHelpers, volleyPreview, volleyMax, type TAction, type TUnit, type Tactical,
 } from '../engine/tactical';
 import { aiScout, aiUnit, autoResolve, nextAIUnit } from '../engine/tacticalAI';
@@ -1189,6 +1189,7 @@ function onPanel(e: Event) {
   if (k === 'lift') { leave(true); return; }
   if (k === 'deploy-done' && deploy) { beginBattle(); refresh(); return; }
   if (k === 'scout' && tac && tac.phase === tac.playerSide && !aiRunning) { scouting = !scouting; refresh(); return; }
+  if (k === 'kyoho' && tac && gs && tac.phase === tac.playerSide && !aiRunning && !tac.over) { const before = new Map(tac.units.map((x) => [x.id, x.confused])); kyoho(tac, gs, tac.playerSide!); for (const x of tac.units) if (!x.out && x.confused > (before.get(x.id) ?? 0)) view!.float(x.tile, '乱れた', '#9db4ff'); refresh(); if (tac.over) showResult(); return; }
   if (k === 'retreat-yes') { retreatSide(tac, tac.playerSide!); refresh(); showResult(); return; }
   if (k === 'cancel') { refresh(); return; }
   if (tac.over || aiRunning) return;
@@ -1246,7 +1247,7 @@ function unitCard(t: Tactical, s: GameState, u: TUnit) {
   const show = u.side === t.playerSide || u.role === 'garrison' || (!!leadId && s.revealed.includes(leadId));
   const pic = leadId && PORTRAITS[leadId] ? `<img class="face" src="${PORTRAITS[leadId]}" width="64" height="80" alt="">` : '';
   return `<div class="ph">${pic}<div><h2>${esc(u.name)}${u.hq ? '<span class="pill warn">本陣</span>' : ''}</h2><div class="sub">${esc(clanName(s, clan))}${clan ? '家' : ''}　${T_NAME[t.tiles[u.tile]]}（守×${tdef(t, u.tile).toFixed(2)}）</div></div></div>
-    <dl class="kv"><dt>兵</dt><dd>${fmt(u.troops)} / ${fmt(u.troops0)}</dd><dt>士気</dt><dd>${u.morale.toFixed(2)}${u.routed ? '　潰走' : ''}${u.confused > 0 ? '　混乱' : ''}</dd>
+    <dl class="kv"><dt>兵</dt><dd>${fmt(u.troops)} / ${fmt(u.troops0)}</dd><dt>士気</dt><dd>${u.morale.toFixed(2)}${u.routed ? '　潰走' : ''}${u.confused > 0 ? `　混乱${u.kby ? '（虚報）' : ''}・反撃できない` : ''}</dd>
     ${g ? `<dt>武将</dt><dd>${known ? `武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}` : '能力不明'}</dd>` : ''}
     <dt>攻／防</dt><dd>${show ? `${u.atk.toFixed(2)} ／ ${u.def.toFixed(2)}` : '？'}</dd>
     <dt>壊乱</dt><dd>${show ? `士気${routAt(t, u).toFixed(2)}未満で潰走${T_ROUT[t.tiles[u.tile]] ? `（地形${T_ROUT[t.tiles[u.tile]] > 0 ? '+' : ''}${T_ROUT[t.tiles[u.tile]].toFixed(2)}）` : ''}` : '？'}</dd></dl>`;
@@ -1264,7 +1265,7 @@ function panelHtml(t: Tactical, s: GameState, inspect: TUnit | null): string {
   const cm0 = t.cmd[t.playerSide!];
   const autoN = t.units.filter((x) => isMine(x) && !x.out && !x.acted && !x.routed && !inCommand(t, x)).length;
   if (scouting) return `<h3>物見</h3><p class="hint">物見を出す地点をクリック（自軍の部隊から${R.SCOUT_RANGE}ヘックス以内）。周り${R.SCOUT_RADIUS}ヘックスを次の手番まで見通し、伏兵も見破る。敵の知将の近くでは欺かれやすい（知略60を超えた分だけ成功率が下がる、最低40%）。</p><div class="actions"><button class="act" data-bact="scout">やめる</button></div>`;
-  if (!u) return `<h3>全部隊が行動済み</h3><p class="hint">「手番終了」で敵の手番へ。${cm0 && autoN ? `伝令の届かない${autoN}部隊は自らの判断で動く。` : ''}</p><div class="actions"><button class="act primary" data-bact="next">未行動の部隊を探す</button>${scoutBtn(t)}</div>`;
+  if (!u) return `<h3>全部隊が行動済み</h3><p class="hint">「手番終了」で敵の手番へ。${cm0 && autoN ? `伝令の届かない${autoN}部隊は自らの判断で動く。` : ''}</p><div class="actions"><button class="act primary" data-bact="next">未行動の部隊を探す</button>${scoutBtn(t)}${kyoBtn(t)}</div>`;
   const parts = [unitCard(t, s, u)];
   const cm = t.cmd[t.playerSide!];
   if (cm && !inCommand(t, u)) {
@@ -1310,7 +1311,7 @@ function panelHtml(t: Tactical, s: GameState, inspect: TUnit | null): string {
   } else {
     const ch = u && !u.acted && canOrder(t, u) ? unitActions(t, u).find((a) => a.kind === 'cheer') : undefined;
     const cheerBtn = ch && u ? `<button class="act" data-bact="cheer" title="自分と${u.hq ? `${TR.CHEER_HQ_RANGE}マス以内` : '隣'}の味方の士気+${cheerGain(u).toFixed(2)}（合戦が始まった時の士気まで）。この手番の行動を使う。合戦に${TR.CHEER_MAX}回まで">鼓舞（あと${TR.CHEER_MAX - (u.cheers ?? 0)}回）</button>` : '';
-    parts.push(`<div class="actions"><button class="act" data-bact="next">次の部隊</button><button class="act" data-bact="wait">待機</button>${cheerBtn}${scoutBtn(t)}</div>`);
+    parts.push(`<div class="actions"><button class="act" data-bact="next">次の部隊</button><button class="act" data-bact="wait">待機</button>${cheerBtn}${scoutBtn(t)}${kyoBtn(t)}</div>`);
     if (t.fog) parts.push(`<p class="hint">視界: 本陣の指揮下の部隊は周り${R.SIGHT}ヘックス（丘から${R.SIGHT_HIGH}）が見え、指揮の外の部隊は隣しか見えない。森の中の敵は隣まで近づかないと見えない。暗い所は見えていない。「？」は最後に敵を見た位置。</p>`);
     if (cm) parts.push(`<p class="hint">金の点線＝本陣の指揮範囲。外の部隊へは伝令で指揮する（${t.kind === 'siege' ? '手番' : '刻'}ごとに${cm.couriers}回＝1＋${esc(cm.label)}${cm.tsukai.length}人）。</p>`);
     if (u.role === 'gun') parts.push(`<p class="hint">鉄砲隊: 2ヘックス先まで撃てて反撃を受けない。丘×1.1・城内×1.2・森×0.6・川や湿地×0.7、隣に敵がいると×0.7。白兵戦はできず、防御が低い。</p>`);
@@ -1344,6 +1345,13 @@ function ghostRows(t: Tactical, me: 'A' | 'D') {
   }).join('');
 }
 
+function kyoBtn(t: Tactical) {
+  const side = t.playerSide!, k = t.kyo?.[side];
+  if (!k || !k.who || k.int < KYO.MIN) return '';
+  const ok = kyoReady(t, side) && t.phase === side && kyoTargets(t, side).length > 0;
+  const why = !k.left ? '使い切った' : k.at === t.turn ? 'この手は使った' : !kyoUser(t, side) ? '使い手が崩れた' : `あと${k.left}・見込み${kyoExpect(t, side).toFixed(1)}部隊`;
+  return `<button class="act" data-bact="kyoho" ${ok ? '' : 'disabled'} title="${esc(`${gs?.generals[k.who]?.name ?? ''}（知略${k.int}）が敵の部隊すべてに${kyoName(t, side)}を流す。知略比べで掛かり、${t.kind === 'siege' && side === 'D' ? '寄せ手の士気を下げる' : '掛かった部隊は1手混乱して反撃もできない'}。部隊の手番は使わない（一手に一度）`)}">${esc(kyoName(t, side))}（${why}）</button>`;
+}
 function scoutBtn(t: Tactical) {
   const sc = t.scouts?.[t.playerSide!];
   return t.fog && sc ? `<button class="act" data-bact="scout" ${sc.left > 0 ? '' : 'disabled'}>物見（残り${sc.left}）</button>` : '';

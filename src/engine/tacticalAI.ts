@@ -1,5 +1,6 @@
 // 合戦AI: 部隊ごとに「移動→行動」を決める。プレイヤーの委任にも使う。
 import type { GameState } from './types';
+import { aiKyo } from './tactical';
 import {
   T_COST, TR, canBow, fireChance, sneakChance, doAction, endPhase, fleeRouted, moveUnit, power, preview, ruseChance, tDist, tNeighbors,
   takeCommand, tdef, canSee, doScout, noteSeen, scoutRange, visibleTiles, doVolley, volleyHelpers, volleyPreview, unitActions, unitAt, unitReach, type Side, type TAction, type TUnit, type Tactical,
@@ -207,7 +208,7 @@ export function nextAIUnit(t: Tactical, side: Side, only?: (u: TUnit) => boolean
   return list[0] ?? null;
 }
 
-export function beginAIPhase(t: Tactical, side: Side, s?: GameState) { fleeRouted(t, side); if (s) aiScout(t, s, side); }
+export function beginAIPhase(t: Tactical, side: Side, s?: GameState) { fleeRouted(t, side); if (s) { aiScout(t, s, side); aiKyo(t, s, side); } }
 
 // 片方の手番をまとめて処理（委任・自動戦闘用）
 export function runAIPhase(t: Tactical, s: GameState) {

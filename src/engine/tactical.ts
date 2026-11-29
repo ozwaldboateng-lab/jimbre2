@@ -75,11 +75,13 @@ export interface TUnit {
   cmd?: boolean; // この手番に指揮下にある（本陣の近く、または伝令を受けた）
   hidden?: boolean; // 伏兵（敵から見えない。動くか仕掛けると現れる）
   ninja?: boolean; sneaked?: boolean; // 忍びの部隊と、忍び込みを使ったか（合戦に一度）
+  kcalm?: number; kby?: boolean; // 虚報: 我に返った直後の手番（掛からない）・虚報で乱れている
   cha?: number; morale0?: number; cheers?: number; // 鼓舞: 率いる武将の魅力、合戦が始まった時の士気（鼓舞で戻せる上限）、使った回数
 }
 // 伝令: 本陣から range 以内は自由に指揮、外の部隊は伝令（手番ごとに couriers 回）で指揮する
 export interface Command { clan: string; range: number; couriers: number; left: number; label: string; tsukai: string[]; }
 export interface Tactical {
+  kyo?: Record<Side, { who: string | null; int: number; left: number; at: number }>; // 虚報（総大将・軍師の大計略）: 使う者・知略・残り回数・使った刻
   kind: 'field' | 'siege';
   w: number; h: number; tiles: TTerrain[]; gates: Record<number, number>; gateMax: number;
   cannon?: number; // 攻め手の大筒（門）
@@ -340,7 +342,7 @@ export function createTactical(s: GameState, a: Army, target: Target, playerSide
     t.log.push('内応者が城門を開いた！城兵は動揺している。');
   }
   t.horse = [t.attackerClan, t.defenderClan].filter((c): c is string => !!c && hasProduct(s, c, 'horse'));
-  return t;
+  setupKyo(t, s); return t;
 }
 
 // 包囲の続き: 先月の盤面（門の傷・部隊の位置）から始める。兵と士気は今の軍団・城兵に合わせる
@@ -397,7 +399,7 @@ function resumeSiege(s: GameState, save: NonNullable<GameState['sieges']>[number
   const store = castle.store ?? 0;
   t.log = [`${castle.name}攻め、包囲${save.months + 1}か月目。先月の続きから（門の傷はそのまま）。城兵${Math.round(castle.garrison)}${store <= 0 ? '・城の兵糧は尽きている' : ''}。`];
   t.horse = [t.attackerClan, t.defenderClan].filter((c): c is string => !!c && hasProduct(s, c, 'horse'));
-  return t;
+  setupKyo(t, s); return t;
 }
 
 function moveOffGate(t: Tactical, u: TUnit) {
@@ -572,7 +574,7 @@ export function preview(t: Tactical, u: TUnit, e: TUnit, charge: boolean, ranged
   const atk = attackPower(t, u, e, charge && !bow, noFlank) * (gun ? gunMult(t, u) : 1) * (u.hidden ? TR.AMBUSH_HIDDEN : 1);
   const k = gun ? TR.GUN : bow ? TR.BOW : TR.DMG;
   const dealt = Math.round(Math.min(e.troops * TR.CAP, (k * atk) / (tdef(t, e.tile) * e.def)));
-  const taken = bow ? 0 : Math.round(Math.min(u.troops * TR.CAP, (TR.COUNTER * power(t, e) * (charge ? (u.clan && t.horse?.includes(u.clan) ? R.HORSE_CHARGE_SELF : TR.CHARGE_SELF) : 1)) / (u.def * (e.routed ? 3 : 1))));
+  const taken = bow || e.confused > 0 ? 0 : Math.round(Math.min(u.troops * TR.CAP, (TR.COUNTER * power(t, e) * (charge ? (u.clan && t.horse?.includes(u.clan) ? R.HORSE_CHARGE_SELF : TR.CHARGE_SELF) : 1)) / (u.def * (e.routed ? 3 : 1))));
   return { dealt, taken };
 }
 
@@ -844,7 +846,7 @@ function burn(t: Tactical, s: GameState) {
 }
 
 // ───────── 手番 ─────────
-function startPhase(t: Tactical, side: Side) {
+function startPhase(t: Tactical, side: Side, s?: GameState) {
   t.phase = side;
   // 大筒: 攻め手の手番ごとに、残りの最も少ない城門を撃つ
   if (side === 'A' && t.cannon && t.turn > 1) {
@@ -859,7 +861,8 @@ function startPhase(t: Tactical, side: Side) {
     u.moved = false; u.acted = false;
     u.mp = u.routed ? TR.ROUTED_MP : TR.MP;
     u.cmd = false;
-    if (u.confused > 0) u.confused--;
+    if (u.confused > 0 && u.kby && s) { const g = u.general ? s.generals[u.general] : null; if (rand(s) < Math.max(0, ((g?.bra ?? 40) - KYO.REC0) / 100)) { u.confused = 0; u.kby = false; u.kcalm = t.turn; t.log.push(`${u.name}は早くも立ち直った。`); } } // 虚報の乱れ: 武勇しだいで早く立ち直る
+    if (u.confused > 0) { u.confused--; if (!u.confused && u.kby) { u.kby = false; u.kcalm = t.turn; } }
   }
   const c = t.cmd?.[side];
   if (c) c.left = c.couriers;
@@ -937,14 +940,14 @@ export function doScout(t: Tactical, s: GameState, side: Side, tile: number): st
 export function endPhase(t: Tactical, s: GameState) {
   checkEnd(t, s);
   if (t.over) return;
-  if (t.phase === 'A') startPhase(t, 'D');
+  if (t.phase === 'A') startPhase(t, 'D', s);
   else {
     burn(t, s);
     checkEnd(t, s);
     if (t.over) return;
     t.turn++;
     if (t.turn > t.maxTurn) { t.over = 'draw'; t.reason = t.kind === 'siege' ? '月末。この月のうちに城は落ちなかった。囲みを解かなければ、来月この続きから攻める。' : '日没。両軍は兵を引いた。'; return; }
-    startPhase(t, 'A');
+    startPhase(t, 'A', s);
   }
 }
 
@@ -988,3 +991,47 @@ export function retreatSide(t: Tactical, side: Side) {
 }
 
 export { enemyOf };
+
+// ───────── 虚報（総大将・軍師の大計略）DESIGN: 盤の虚報と同じ考え方を、軍勢の規模に合わせて控えめに ─────────
+// 使うのは、その側の総大将か軍師の特性を持つ武将のうち知略の最も高い者（知略60から。回数は (知略−45)÷15）。一手に一度、部隊の手番は使わない
+// 敵の部隊すべてに一つずつ振る: 0.25＋(使う者の知略−部隊の武将の知略)÷100（1割〜6割）。武将のいない部隊の知略は 20＋その側の大将の知略×0.4
+// 掛かった部隊は1手混乱（動けず攻められず、攻められても反撃できない）し、士気−0.05。手番のはじめに (武勇−40)÷100 で早く立ち直る。立ち直った直後の一手は掛からない
+// 攻城戦: 寄せ手の虚報（城内に内応の噂）は城兵に+0.1。守り手の虚報（後詰が来るという報せ）は寄せ手を混乱させず、士気だけ−0.1
+export const KYO = { MIN: 60, BASE: 45, PER: 15, P0: 0.25, LO: 0.1, HI: 0.6, SIEGE_IN: 0.1, MORALE: 0.05, SIEGE_D_MORALE: 0.1, REC0: 40, MOB0: 20, MOB: 0.4, AI_EXPECT: 1.2, AI_NEAR: 3 };
+export function setupKyo(t: Tactical, s: GameState) {
+  if (t.kyo) return;
+  const pick = (side: Side) => {
+    const g = t.units.filter((u) => u.side === side && !u.out && u.general && (u.hq || traitOf(s.generals[u.general]) === 'gunshi')).map((u) => s.generals[u.general!]).sort((a, b) => b.int - a.int)[0];
+    return { who: g?.id ?? null, int: g?.int ?? 0, left: g && g.int >= KYO.MIN ? Math.floor((g.int - KYO.BASE) / KYO.PER) : 0, at: -1 };
+  };
+  t.kyo = { A: pick('A'), D: pick('D') };
+}
+const leadInt = (t: Tactical, side: Side) => { const hq = t.units.find((u) => u.side === side && u.hq && u.general && !u.out); return hq ? hq.int : t.kyo?.[side].int || 50; };
+export const unitInt = (t: Tactical, u: TUnit) => (u.general ? u.int : Math.round(KYO.MOB0 + leadInt(t, u.side) * KYO.MOB));
+export const kyoTargets = (t: Tactical, side: Side): TUnit[] => t.units.filter((u) => u.side !== side && !u.out && !u.routed && u.confused <= 0 && u.kcalm !== t.turn && !u.hidden);
+export function kyoChance(t: Tactical, side: Side, e: TUnit) { const k = t.kyo![side]; const bonus = t.kind === 'siege' && side === 'A' && e.role === 'garrison' ? KYO.SIEGE_IN : 0; return Math.max(KYO.LO, Math.min(KYO.HI, KYO.P0 + (k.int - unitInt(t, e)) / 100 + bonus)); }
+export const kyoUser = (t: Tactical, side: Side) => { const k = t.kyo?.[side]; return k?.who ? t.units.find((u) => u.side === side && !u.out && !u.routed && u.general === k.who) ?? null : null; };
+export const kyoReady = (t: Tactical, side: Side) => !!t.kyo && t.kyo[side].left > 0 && t.kyo[side].at !== t.turn && !!kyoUser(t, side) && !t.over;
+export const kyoExpect = (t: Tactical, side: Side) => kyoTargets(t, side).reduce((x, e) => x + kyoChance(t, side, e), 0);
+export const kyoName = (t: Tactical, side: Side) => (t.kind === 'siege' ? (side === 'A' ? '城内に内応の噂' : '後詰が来るという報せ') : '虚報');
+export function kyoho(t: Tactical, s: GameState, side: Side): string {
+  if (!kyoReady(t, side)) return '';
+  const k = t.kyo![side]; k.left--; k.at = t.turn;
+  const who = s.generals[k.who!]?.name ?? '';
+  const hit: string[] = [], moraleOnly = t.kind === 'siege' && side === 'D', ts = kyoTargets(t, side);
+  for (const e of ts) {
+    if (rand(s) >= kyoChance(t, side, e)) continue;
+    if (moraleOnly) e.morale = Math.max(0, e.morale - KYO.SIEGE_D_MORALE);
+    else { e.confused = 2; e.kby = true; e.morale = Math.max(0, e.morale - KYO.MORALE); }
+    if (!e.routed && e.morale < routAt(t, e)) rout(t, s, e);
+    hit.push(e.name);
+  }
+  const m = hit.length ? `${who}が${kyoName(t, side)}を流した。${hit.join('・')}が${moraleOnly ? '浮き足立った' : '乱れた'}（${hit.length}／${ts.length}部隊）。` : `${who}が${kyoName(t, side)}を流したが、誰も乗らなかった。`;
+  t.log.push(m); checkEnd(t, s); return m;
+}
+// 自動: 敵が近づいて（どこかの部隊から3ヘックス以内）、乱せる見込みが1.2部隊以上なら使う
+export function aiKyo(t: Tactical, s: GameState, side: Side) {
+  if (!kyoReady(t, side)) return;
+  const mine = t.units.filter((u) => u.side === side && !u.out), foes = t.units.filter((u) => u.side !== side && !u.out && !u.hidden);
+  if (foes.some((e) => mine.some((m) => tDist(t, m.tile, e.tile) <= KYO.AI_NEAR)) && kyoExpect(t, side) >= KYO.AI_EXPECT) kyoho(t, s, side);
+}
