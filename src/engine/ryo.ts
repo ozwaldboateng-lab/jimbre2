@@ -91,3 +91,5 @@ export function doSashi(s: GameState, ci: number, k: Sashi): { ok: boolean; text
   const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1;
   return { ok: true, text: `${c.name}に${SASHI_NAME[k]}を指図した（治安${Math.round(c.chian)}・開発${Math.round(c.dev * 100)}%・城兵${c.garrison}・蔵${kuraGold(s)}貫。この城の手数あと${teLeft(s, c)}）。` };
 }
+// 手数を一つ使う（大名の画面の内政の表から行った時）
+export function useTe(s: GameState, ci: number) { const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[ci] = (H.sashi.used[ci] ?? 0) + 1; }

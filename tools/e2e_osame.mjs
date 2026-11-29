@@ -1,4 +1,4 @@
-// 領主（大名の画面）の城の治め: 内政の表の治安の欄に「見回り・締める・施す・火元」が出て、押すと治安が上がり、同じ城は月に一度か
+// 領主（大名の画面）の城の治め: 内政の表の治安の欄に「見回り・締める・施す・火元」が出て、押すと治安が上がり、城の月の手数が尽きると押せなくなるか
 // 使い方: node tools/e2e_osame.mjs <領主の保存JSON> <画像の出力先>
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -25,6 +25,7 @@ await p.click('#modal [data-act="osame"][data-k="mimawari"]'); await p.waitForTi
 const c1 = await chian();
 console.log('見回りのあと', c1.join(','), '|', await p.$eval('#toast', (e) => e.textContent).catch(() => ''));
 if (!(c1[0] > c0[0])) errors.push('治安が上がらない');
+for (let k = 0; k < 4; k++) { const x = await p.$('#modal [data-act="osame"][data-k="mimawari"]:not([disabled])'); if (!x) break; await x.click(); await p.waitForTimeout(200); } // 城の手数（いる城3・城代2・いない1）が尽きるまで
 const again = await p.$eval('#modal [data-act="osame"][data-k="shimeru"]', (e) => e.disabled + ' ' + e.title).catch(() => '');
 console.log('同じ城で二度目', again);
 if (!again.startsWith('true')) errors.push('月に一度になっていない');

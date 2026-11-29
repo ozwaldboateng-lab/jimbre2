@@ -31,7 +31,8 @@ export const TABA = {
 export const fitOf = (k: ShoKind, g: General) => ({ fushin: g.lea, teisatsu: g.int, monomi: g.int, tsukaiban: (g.int + g.cha) / 2, choryaku: (g.int + g.cha) / 2, toyo: g.cha, chian: (g.lea + g.cha) / 2, chohei: (g.lea + g.cha) / 2 }[k]);
 
 // 物語の外の侍大将から（大名の画面の領主の間は、今のところ主家の評定のまま）
-export const tabaOn = (s: GameState) => { const H = X(s); if (!H || !freeHero(s) || H.mode === 'ryoshu') return false; const t = tierOf(s); return t >= 3 && t <= 7; };
+// 大名の画面（領主）の間は、主家の評定で受ける（ryohyojo.ts の hyojoEvent が tabaHyojo を呼ぶ）
+export const tabaOn = (s: GameState) => { const H = X(s); if (!H || !freeHero(s)) return false; const t = tierOf(s); return t >= 3 && t <= 7; };
 export const tabaOf = (s: GameState) => X(s)?.taba;
 // 振れる顔ぶれ: 寄子と家臣（城代・病・捕らわれ・亡くなった者を除く）
 export function crewOf(s: GameState): General[] {
@@ -187,7 +188,7 @@ export function tabaMonth(s: GameState): string[] {
   }
   // 代参: 主君の城下にいない（陣中・旅・よその城下）なら、家臣か寄子が代わりに出て、報告と次の月の束の受け取りを使いで済ませる
   const L = me.clan ? s.generals[s.clans[me.clan].leader ?? ''] : null;
-  const away = !L || H.field || (H.army !== null && H.army !== undefined) || H.leads !== undefined || H.town !== L.loc;
+  const away = (H.mode !== 'ryoshu' || (H as unknown as { out?: boolean }).out) && (!L || H.field || (H.army !== null && H.army !== undefined) || H.leads !== undefined || H.town !== L.loc);
   if (away && crewOf(s).length) {
     const rep = report(s, TABA.DAISAN);
     const fresh = issue(s); H.taba!.daisan = s.turn + 1; H.taba!.turn = s.turn + 1;

@@ -106,6 +106,8 @@ import { fame, hire, offerChance, refuse } from '../engine/ronin';
 import { attach, attachBlock, childrenOf, directOf, leaveArmy, levelOf, migrateCorps, staffOf, treeOf } from '../engine/corps';
 import { BIO } from '../data/bios';
 import { roleOf, bugyoCoef, bugyoOf, bugyoSlots, canBugyo, setBugyo, canTsukai, rankName, setTsukai, tsukaiLabel, tsukaiOf, tsukaiSlots, migrateRanks } from '../engine/ranks';
+import * as RYZ from '../engine/ryo';
+import * as TB from '../engine/taba';
 
 const SAVE_KEY = 'jinbure2:save'; // 保存先1（以前からの保存先）
 const slotKey = (n: number) => (n === 1 ? SAVE_KEY : `${SAVE_KEY}${n}`); // 保存先は3つ
@@ -303,6 +305,7 @@ let hyojoNext: (() => void) | null = null;
 function openRyoHyojo(st: GameState, next: () => void) {
   const ev = RY.isRyoshu(st) ? RH.hyojoEvent(st) : null;
   if (!ev) { next(); return; }
+  { const H = st.hero as unknown as { ryoTaba?: string; ryoTabaAt?: number }; if (H.ryoTabaAt !== st.turn) { H.ryoTabaAt = st.turn; H.ryoTaba = TB.tabaHyojo(st); } } // 命の束: 前の小役の報告と、この月の小役の受け取り（武将の画面の評定と同じ）
   hyojoNext = next;
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null;
   const who = (line: string) => `<div class="cutin-line" style="display:flex;gap:12px;align-items:center">${L ? face(L.id, 72) : ''}<div><b>${esc(L?.name ?? '')}</b><p style="margin:4px 0 0">「${esc(line)}」</p></div></div>`;
@@ -313,7 +316,8 @@ function openRyoHyojo(st: GameState, next: () => void) {
     const opts = ev.k.topic === 'target' ? ev.k.choices.map((c) => `<button class="act" data-act="rh-ken" data-id="${c ?? 'none'}">${c ? `${esc(clanName(st, c))}家を攻めるべき` : '今は攻めず、守りを固めるべき'}</button>`) : ev.k.choices.map((c) => `<button class="act" data-act="rh-ken" data-id="${c}">${c}に構えるべき</button>`);
     body = `${who(`${st.generals[st.hero!.id].name}、そなたの考えを聞きたい。${q}`)}<p class="hint">献策が通れば、6か月のあいだ主家の方針がそのようになる（覚え+3）。家中第一の臣ほど通りやすい。</p><div class="actions" style="flex-wrap:wrap">${opts.join('')}<button class="act" data-act="rh-ken" data-id="pass">意見を控える</button></div>`;
   } else body = `${who(ev.line)}<div class="actions"><button class="act primary" data-act="rh-close">退出する</button></div>`;
-  openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${body}`, false);
+  const tb = (st.hero as unknown as { ryoTaba?: string } | null)?.ryoTaba; // 命の束（小役の報告と受け取り）
+  openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${tb ? `<p class="hint">${esc(tb)}（割り振りは武将の画面の「小役」の行から）</p>` : ''}${body}`, false);
 }
 function hyojoResult(st: GameState, r: { text: string; line: string }) {
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null;
@@ -999,11 +1003,12 @@ function onPanelClick(e: Event) {
     nextOrRefresh();
     return;
   }
-  if (act === 'osame') { const c = st.castles[+(btn.dataset.id ?? -1)]; if (c) { toast(RY.osame(st, c, (btn.dataset.k ?? 'mimawari') as RY.Osame)); refresh(); if (menuShown) reopen(); } return; } // 領主: 城の治め（月に一度）
+  if (act === 'osame') { const c = st.castles[+(btn.dataset.id ?? -1)]; if (c) { const k = (btn.dataset.k ?? 'mimawari') as RY.Osame; if (RY.isRyoshu(st) && RYZ.hasKura(st) && k !== 'hodokosu') toast(RYZ.doSashi(st, c.i, k).text); else if (RY.isRyoshu(st) && RYZ.hasKura(st) && RYZ.teLeft(st, c) <= 0) toast('この城の今月の手数は尽きた'); else { const t = RY.osame(st, c, k); toast(t); if (RY.isRyoshu(st) && RYZ.hasKura(st) && !t.includes('月に一度') && !t.includes('要る') && !t.includes('だけ')) RYZ.useTe(st, c.i); } refresh(); if (menuShown) reopen(); } return; } // 領主: 城の治め（武将の画面と同じ指図・手数） // 領主: 城の治め（月に一度）
   if (act === 'inv-agri' || act === 'inv-com' || act === 'shinden' || act === 'fort') {
     const c = st.castles[+(btn.dataset.id ?? -1)];
     if (c) {
-      const why = RY.withFiefGold(st, () => (act === 'shinden' ? shindenBlock(st, st.player, c) : act === 'fort' ? fortBlock(st, st.player, c) : investBlock(st, st.player, c, act === 'inv-agri' ? 'agri' : 'com')));
+      const why = (RY.isRyoshu(st) && RYZ.hasKura(st) && RYZ.teLeft(st, c) <= 0 ? 'この城の今月の手数は尽きた' : null) ?? RY.withFiefGold(st, () => (act === 'shinden' ? shindenBlock(st, st.player, c) : act === 'fort' ? fortBlock(st, st.player, c) : investBlock(st, st.player, c, act === 'inv-agri' ? 'agri' : 'com')));
+      if (!why && RY.isRyoshu(st) && RYZ.hasKura(st)) RYZ.useTe(st, c.i); // 領主: 武将の画面と同じ手数
       if (why) toast(why);
       else if (act === 'shinden') { RY.withFiefGold(st, () => startShinden(st, st.player, c)); toast(`${c.name}で新田開発を始めた`); }
       else if (act === 'fort') { const nm = FORT_NAME[fortOf(c) + 1]; RY.withFiefGold(st, () => startFort(st, st.player, c)); toast(`${c.name}で${nm}の普請を始めた`); }
@@ -1013,7 +1018,7 @@ function onPanelClick(e: Event) {
     return;
   }
   if (act === 'open-fiefs') { openMenu('jinji', 'fronts'); return; }
-  if (act === 'rakuichi') { const c = st.castles[+(btn.dataset.id ?? -1)]; if (c) { const why = rakuichiBlock(st, c); if (why) toast(why); else { enactRakuichi(st, c); toast(`${c.name}に楽市楽座を布いた`); } refresh(); if (menuShown) reopen(); } return; }
+  if (act === 'rakuichi') { const c = st.castles[+(btn.dataset.id ?? -1)]; if (c) { const why = (RY.isRyoshu(st) && RYZ.hasKura(st) && RYZ.teLeft(st, c) <= 0 ? 'この城の今月の手数は尽きた' : null) ?? rakuichiBlock(st, c); if (why) toast(why); else { if (RY.isRyoshu(st) && RYZ.hasKura(st)) RYZ.useTe(st, c.i); enactRakuichi(st, c); toast(`${c.name}に楽市楽座を布いた`); } refresh(); if (menuShown) reopen(); } return; }
   if (act === 'focus-toggle') { const c = st.castles[+(btn.dataset.id ?? -1)], me = st.clans[st.player]; if (c && c.owner === st.player) { me.focus = me.focus === c.i ? null : c.i; toast(me.focus === c.i ? `${c.name}を予算の重点にした` : '重点の城を解いた'); refresh(); reopen(); } return; }
   if (act === 'cancel-order' && mode.kind === 'army') { cancelOrder(st, mode.id); select({ kind: 'army', id: mode.id }); return; }
   if (mode.kind === 'army') {
@@ -1104,7 +1109,7 @@ function doEndTurn() {
     if (ryo) await runClanAI(st, st.player); // 主家のこと（外交・直轄の軍勢・内政）は主君（AI）が決める
     await endTurn(st);
     if (ryo && !st.over) { // 領主: 俸禄・出世の節目・家族。城を失えば城下を歩く武将に戻る
-      const r = RY.ryoshuAfter(st);
+      const r = RY.ryoshuAfter(st); if (RY.isRyoshu(st)) r.lines.push(...TB.tabaMonth(st)); // 命の束: 小役の首尾（月の終わり）
       for (const x of r.lines) st.log.push({ turn: st.turn - 1, text: x, kind: 'info', mine: true } as GameState['log'][number]);
       if (r.back) { busy = false; $('btn-end').removeAttribute('disabled'); $('toast').hidden = true; store(AUTO_KEY, null); openHeroWith((id, w) => face(id, w), () => openTitle(), st, { text: r.lines.join('') || '城下を歩く身に戻った。' }); return; }
     }
@@ -1901,9 +1906,9 @@ const TABS: Record<string, (st: GameState) => string> = {
       return `${Math.round(cur * 100)}<span class="hint" style="margin:0">/${Math.round(cap * 100)}%</span> ${b(role === 'agri' ? 'inv-agri' : 'inv-com', c, `+${R.INVEST_STEP * 100}%（${fmt(investCost(c, role))}貫）`, RY.withFiefGold(st, () => investBlock(st, st.player, c, role)))}`;
     };
     const table = (xs: Castle[]) => `<div class="tbl-wrap"><table class="naisei-tbl"><thead><tr><th>城</th><th>城主</th><th class="n">石高</th><th class="n">治安</th><th class="n">治水</th><th>開発</th><th>商業</th><th>新田開発</th><th>普請</th><th>楽市楽座</th><th>重点</th></tr></thead><tbody>
-      ${xs.map((c) => `<tr><td><button class="mini" data-act="goto-castle" data-id="${c.i}" title="地図でこの城へ">${esc(c.name)}</button>${besieged(st, c) ? ' <span class="pill bad">包囲</span>' : ''}</td>
+      ${xs.map((c) => `<tr><td><button class="mini" data-act="goto-castle" data-id="${c.i}" title="地図でこの城へ">${esc(c.name)}</button>${besieged(st, c) ? ' <span class="pill bad">包囲</span>' : ''}${RY.isRyoshu(st) && RYZ.hasKura(st) ? `<div class="hint" style="margin:0">手数 ${RYZ.teLeft(st, c)}／${RYZ.teOf(st, c)}</div>` : ''}</td>
         <td>${c.governor ? nameLink(st.generals[c.governor]) : '<span class="warn">不在</span>'}</td>
-        <td class="n">${man(castleKoku(c))}</td><td class="n">${Math.round(c.chian)}${RY.isRyoshu(st) ? `<div class="osame">${(Object.keys(RY.OSAME) as RY.Osame[]).map((k) => b('osame', c, RY.OSAME[k].name, RY.osameBlock(st, c, k), RY.OSAME[k].note).replace('data-act="osame"', `data-act="osame" data-k="${k}"`)).join('')}</div>` : ''}</td><td class="n">${Math.round(c.chisui)}</td>
+        <td class="n">${man(castleKoku(c))}</td><td class="n">${Math.round(c.chian)}${RY.isRyoshu(st) ? `<div class="osame">${(Object.keys(RY.OSAME) as RY.Osame[]).map((k) => b('osame', c, RY.OSAME[k].name, RYZ.hasKura(st) ? (k === 'hodokosu' ? (RYZ.teLeft(st, c) <= 0 ? 'この城の今月の手数は尽きた' : RY.osameBlock(st, c, k)) : (RYZ.sashiView(st, c).find((x) => x.k === k)?.block ?? null)) : RY.osameBlock(st, c, k), RY.OSAME[k].note).replace('data-act="osame"', `data-act="osame" data-k="${k}"`)).join('')}</div>` : ''}</td><td class="n">${Math.round(c.chisui)}</td>
         <td>${cell(c, 'agri')}</td>
         <td>月${fmt(Math.round(castleCom(c)))}貫 ${cell(c, 'com')}</td>
         <td>${c.shinden ? `<span class="pill good">工事中</span> あと${c.shinden.until - st.turn}か月` : shindenDone(c) >= R.SHINDEN_MAX ? `${R.SHINDEN_MAX}度済み` : `${shindenDone(c)}/${R.SHINDEN_MAX} ${b('shinden', c, `始める（${fmt(shindenCost(c))}貫）`, RY.withFiefGold(st, () => shindenBlock(st, st.player, c)), `${R.SHINDEN_MONTHS}か月・成れば石高+${(c.baseKoku * R.SHINDEN_GAIN).toFixed(1)}万石`)}`}</td>
