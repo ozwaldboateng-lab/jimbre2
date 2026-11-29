@@ -358,7 +358,7 @@ export function tojo(s: GameState): Act {
   const H = s.hero!, me = heroOf(s)!, L = lordOf(s)!;
   const b = questBlock(s); if (b) return { ok: false, text: b };
   used(s);
-  if (rewardDue(s)) { H.jun--; return reward(s, L.id); } // 論功行賞（旬は使わない。続けて登城すれば評定や報告）
+  if (rewardDue(s)) { H.jun--; const r = reward(s, L.id); if (H.quest && H.quest.done >= H.quest.need) { const r2 = tojo(s); return { ...r2, text: `${r.text}　${r2.text}` }; } return r; } // 論功行賞（旬は使わない）。主命を果たしていれば、続けて報告まで
   const q = H.quest;
   if (q && q.done >= q.need) {
     // 報告

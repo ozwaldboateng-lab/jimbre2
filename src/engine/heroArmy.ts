@@ -76,6 +76,7 @@ export function advance(s: GameState, ci: number): Act {
   const a = leading(s);
   if (!a) return { ok: false, text: '軍勢を率いていない' };
   if (a.routed) return { ok: false, text: ROUTED };
+  const q = s.hero!.quest; if (q?.kind !== 'kouryaku' || q.done >= q.need) return { ok: false, text: '攻略の主命は果たした。軍勢を解いて、登城して報告せよ。' };
   const c = s.castles[ci];
   if (attackTargets(s, a).some((t) => t.hex === c.hex)) return commandHex(s, c.hex);
   const r = reachable(s, a);
@@ -110,7 +111,8 @@ export function disband(s: GameState): Act {
   endLead(s);
   H.jun++;
   if (sick && home) { H.town = home.i; H.hex = home.hex; H.field = false; H.dest = null; me.loc = home.i; } // 病なら、兵とともに城へ下がる
-  return { ok: true, text: `軍勢を解いた。兵は${home?.name ?? '城'}へ、手勢${shu}は家へ戻った。${sick ? `病の身は${home?.name ?? '城'}の城下で養生する。` : ''}` };
+  const fin = H.quest?.kind === 'kouryaku' && H.quest.done >= H.quest.need ? `主命は果たした。主君${s.generals[s.clans[me.clan!].leader ?? ""]?.name ?? ''}の城へ向かい、登城して報告せよ。` : '';
+  return { ok: true, text: `軍勢を解いた。兵は${home?.name ?? '城'}へ、手勢${shu}は家へ戻った。${sick ? `病の身は${home?.name ?? '城'}の城下で養生する。` : fin}` };
 }
 export function endLead(s: GameState) {
   const H = s.hero!, me = s.generals[H.id];
