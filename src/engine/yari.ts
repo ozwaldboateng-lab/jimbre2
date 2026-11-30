@@ -62,11 +62,11 @@ export function aftermath(s: GameState): { lines: string[]; duel: string | null;
 export const duelOf = (s: GameState) => { const d = X(s).duel; return d && d.turn === s.turn ? s.generals[d.foe] : null; };
 export const duelChance = (s: GameState, foeId: string) => { const me = s.generals[s.hero!.id], f = s.generals[foeId]; return Math.max(0.1, Math.min(0.9, 0.5 + (me.bra + lv(s, 'yari') * 4 - f.bra) / 60)); };
 // 一騎討ちを受ける: 勝てば首級・功績・名声（敵将は深手を負う）。負ければ深手（体力−40、病に伏すこともある）
-export function fightDuel(s: GameState): Act & { won?: boolean } {
+export function fightDuel(s: GameState, result?: boolean): Act & { won?: boolean } { // result: 一騎討ちの盤で決まった勝ち負け（なければ見込みで決める）
   const H = X(s), f = duelOf(s), me = s.generals[H.id];
   if (!f) return { ok: false, text: '挑んできた敵将はもういない' };
   H.duel = undefined;
-  const won = rand(s) < duelChance(s, f.id);
+  const won = result ?? rand(s) < duelChance(s, f.id);
   if (won) {
     const d = deedsOf(s); d.duel++; d.kubi++; H.kubi = (H.kubi ?? 0) + 1;
     const merit = YARI.DUEL_MERIT + Math.round(f.bra / 5);

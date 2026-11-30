@@ -814,7 +814,7 @@ async function advance() {
     if (am.ban) { const P = YR.banPendOf(st)!; say = { text: `${P.foeName}との合戦（${P.won ? '味方の勝ち戦' : '味方の負け戦'}）。隊を率いない身として、自分の槍働きをどうする。盤で戦えば一番槍・敵将との一騎討ち・${P.won ? '追い討ち' : '殿'}で手柄を立てられる。${P.mochi ? `持ち場は${BN.MOCHI_NAME[P.mochi]}（${BN.MOCHI_DESC[P.mochi]}）。ほかの持ち場を一度だけ願い出られる。` : ''}`, hold: true, offer: true }; }
     if (!am.duel && !say?.offer) { const pg = SK.pupilEvent(st, H.townsfolk(st, st.hero!.town), () => Math.random()); if (pg) { const pk = SK.pupilOf(st)!.k; say = { who: pg.id, line: `${H.heroOf(st)!.name}殿の${SK.SKILL_NAME[pk]}、聞き及んでおります。……どうか、教えを乞いたい`, text: `${pg.name}が${SK.SKILL_NAME[pk]}の弟子入りを願ってきた。教えれば親しくなり、謝礼も入る（1旬）。`, hold: true, offer: true }; } }
     if (!am.duel && !say?.offer) { const v = RAI.visitEvent(st, H.townsfolk(st, st.hero!.town), () => Math.random()); if (v) say = { who: v.gid, line: RAI.visitLine(st, v), text: RAI.visitText(st, v), hold: true, offer: true }; } // 来客（寄子・家臣・ほかの武将）
-    if (am.duel) { const f = st.generals[am.duel]; say = { who: f.id, line: `そこな武者、名のある者と見た。${f.name}、一騎討ちを所望する！`, text: `敵将${f.name}（武勇${f.bra}）が一騎討ちを挑んできた。勝つ見込み${Math.round(YR.duelChance(st, f.id) * 100)}%。`, hold: true, offer: true }; }
+    if (am.duel) { const f = st.generals[am.duel]; say = { who: f.id, line: `そこな武者、名のある者と見た。${f.name}、一騎討ちを所望する！`, text: `敵将${f.name}（武勇${f.bra}）が一騎討ちを挑んできた。受ければ二人だけの盤（道場破りと同じ一対一）で決着をつける（あなたの武勇${H.heroOf(st)!.bra}）。`, hold: true, offer: true }; }
   }
   const held = !!say?.hold;
   if (lines.length) { if (held) heldReport = [...new Set(lines)]; else report = [...new Set(lines)]; }
@@ -1082,8 +1082,12 @@ function onClick(e: Event) {
   if (h === 'wed') { void act(() => FA.proposeWed(s!, id), 'yashiki'); return; }
   if (h === 'myhyo') { pane = 'shiro'; void act(() => MH.hold(s!), 'tojo'); return; }
   if (h === 'yaku') { pane = 'shiro'; say = { text: MH.cycle(s, id) }; if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
-  if (h === 'duel-yes') { const me = H.heroOf(s)!, f = YR.duelOf(s); const r = YR.fightDuel(s); H.note(s, r.text); const st = s; const after = () => { say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); };
-    if (f && theater) { theater([{ kind: 'door', head: '一騎討ち', text: '一騎討ち', sub: `${me.name} 対 ${f.name}` }, { bg: 'jinmaku', text: `両軍の兵が退き、二人の間に間合いができた。${f.name}の槍が先に動いた。` }, { who: me.id, bg: 'jinmaku', text: r.won ? '……もらった！' : 'くっ……！' }, { bg: 'jinmaku', text: r.won ? `${me.name}の槍が、${f.name}の脇を深く払った。${f.name}は馬から落ち、郎党に担がれて退いた。` : `${f.name}の穂先が${me.name}の肩を裂いた。${me.name}は郎党に助けられ、陣へ引いた。` }], after, undefined, opt(st)); } else after(); return; }
+  if (h === 'duel-yes') { // 一騎討ちを受ける: 名乗りの幕のあと、二人だけの盤（道場破りと同じ決まり・騎馬）で決着をつける
+    const me = H.heroOf(s)!, f = YR.duelOf(s); if (!f) { say = { text: '挑んできた敵将はもういない' }; render(); return; }
+    const st = s;
+    const go = () => void openBan(BP.duelBan(st, f.id), `一騎討ち ― ${me.name} 対 ${f.name}`, banColors(st, f.id)).then((bn) => { const r = YR.fightDuel(st, BN.ikkiWon(bn)); H.note(st, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); });
+    if (theater) theater([{ kind: 'door', head: '一騎討ち', text: '一騎討ち', sub: `${me.name} 対 ${f.name}` }, { bg: 'jinmaku', text: `両軍の兵が退き、二人の間に間合いができた。${f.name}が槍を構えた。` }], go, undefined, opt(st)); else go();
+    return; }
   if (h === 'ryo-back') { save(); maybeRyoshu(s, true); return; }
   if (h === 'visit-ans') { const r = RAI.answerVisit(s, id, () => Math.random(), MB.owned(s).some((m) => m.kind === '茶器')); H.note(s, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); return; } // 来客に答える
   if (h === 'pupil-teach') { const r = SK.teachPupil(s, () => Math.random()); H.note(s, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); return; } // 月の報告は、この窓を閉じてから

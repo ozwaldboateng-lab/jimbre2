@@ -25,7 +25,7 @@ export interface Ban {
   kyoTegara?: number; // 虚報で乱した敵が討たれた手柄 // 名のない兵の腕を決める、その側の大将の統率
   w: number; h: number; terr: Terr[]; pieces: Piece[]; turn: number; maxTurn: number; phase: BSide;
   log: string[]; tegara: number; kills: number; rivalTegara: number; over?: 'win' | 'lose' | 'retreat' | 'time'; seed: number;
-  floor?: 'ita'; dojo?: boolean; // 道場破り: 板の間の一対一（局面の変わり目なし。時切れは体力の割合で判定）
+  floor?: 'ita'; dojo?: boolean; ikki?: boolean; // ikki: 一騎討ちの盤（道場と同じ決まり） // 道場破り: 板の間の一対一（局面の変わり目なし。時切れは体力の割合で判定）
   end: 'oiuchi' | 'shingari'; ichiban?: boolean; event?: string; // 終盤の形（勝ち戦なら追い討ち、負け戦なら殿）・一番槍が出たか・局面の変わり目の知らせ
   mid: BanSetup['foe']; late: BanSetup['foe']; // 中盤に現れる敵・殿で迫る敵
   duel?: Duel; duelWon?: string[]; duelLost?: number; // 一騎討ち（いま戦っている・勝った相手の名・負けた数）
@@ -40,9 +40,7 @@ export type Mochi = 'senjin' | 'waki' | 'teppo' | 'gozume';
 export const MOCHI_NAME: Record<Mochi, string> = { senjin: '先陣', waki: '脇備え', teppo: '鉄砲備え', gozume: '後詰め' };
 export const MOCHI_DESC: Record<Mochi, string> = { senjin: '敵が近くから始まる。一番槍の手柄は倍、敵の足軽が一駒多い', waki: '中盤から敵の横を突ける（傷+2）', teppo: 'モブが鉄砲になり、陣の前に柵が立つ', gozume: '盤の中ほどで崩れかけた味方の組を二つ救う（足が遅く傷も深い。生き残れば一組につき手柄+2）' };
 // 一騎討ち: 三合のうち二合を取れば勝ち。攻める・受ける・崩すの三すくみ（攻めは崩しに、崩しは受けに、受けは攻めに勝つ）
-export type Move = 'seme' | 'uke' | 'kuzushi';
-export const MOVE_NAME: Record<Move, string> = { seme: '攻める', uke: '受ける', kuzushi: '崩す' };
-export interface Duel { me: number; foe: number; round: number; myWins: number; foeWins: number; habit: Move; seen: boolean; log: string[]; over?: 'win' | 'lose' }
+export interface Duel { me: number; foe: number; sub: Ban } // 一騎討ち: 本盤の主人公と敵将の駒の番号と、二人だけの小さな盤
 export const KIND: Record<BKind, { name: string; ch: string; mov: number; rmin: number; rmax: number; hp: number; atk: number; def: number }> = {
   kiba: { name: '騎馬', ch: '騎', mov: 5, rmin: 1, rmax: 1, hp: 26, atk: 10, def: 4 },
   ashi: { name: '足軽', ch: '足', mov: 4, rmin: 1, rmax: 1, hp: 22, atk: 9, def: 4 },
@@ -50,10 +48,12 @@ export const KIND: Record<BKind, { name: string; ch: string; mov: number; rmin: 
   teppo: { name: '鉄砲', ch: '鉄', mov: 2, rmin: 2, rmax: 4, hp: 16, atk: 12, def: 2 },
 };
 export const TERR_NAME: Record<Terr, string> = { '.': '野', saku: '柵', mori: '林', tate: '矢盾', kawa: '川', oka: '丘' };
-export const DUEL = { YARI_SEEN: 2, HABIT: 0.5, READ: 0.25, BRA_K: 60, TEGARA: 3, LOSE_HP: 0.5 };
+export const DUEL = { TEGARA: 3 }; // 一騎討ちで討ち取った時の手柄（名のある将の手柄に足す）
+// 一騎討ちの盤（道場破りと同じ一対一。駒は騎馬の絵）: 6×6の野、二マスずつ動き、隣を打つ（打たれた方は打ち返す）。八手で決まらなければ残りの体力の割合で判定
+export const IKKI = { W: 6, H: 6, TURNS: 8, MOV: 2, HP: 1.6, LOSE_KEEP: 0.1, JUDGE_TEGARA: 4 };
 export const BAN = { W: 8, H: 10, TURNS: 8, OKA: 2, CRIT_BASE: 0.05, CRIT_YARI: 0.03, CRIT_MULT: 1.5, TEGARA_MOB: 1, TEGARA_SHO: 5, ICHIBAN: 3, OIUCHI: 1, SHINGARI: 6, NAKA: 4, SHU: 7, LOSE_KEEP: 0.5 };
 export const stageOf = (b: Ban) => (b.turn >= BAN.SHU ? 'shu' : b.turn >= BAN.NAKA ? 'naka' : 'jo');
-export const stageName = (b: Ban) => b.dojo ? '一本勝負' : b.goal ? b.goalLabel ?? GOAL_NAME[b.goal] : ({ jo: '序盤', naka: '中盤', shu: b.end === 'oiuchi' ? '終盤・追い討ち' : '終盤・殿' })[stageOf(b)];
+export const stageName = (b: Ban) => b.ikki ? '一騎討ち' : b.dojo ? '一本勝負' : b.goal ? b.goalLabel ?? GOAL_NAME[b.goal] : ({ jo: '序盤', naka: '中盤', shu: b.end === 'oiuchi' ? '終盤・追い討ち' : '終盤・殿' })[stageOf(b)];
 
 // ───────── 乱数（盤ごとの種） ─────────
 export function rnd(b: Ban): number { let t = (b.seed = (b.seed + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -341,35 +341,41 @@ export function runSide(b: Ban, side: BSide): string[] {
 }
 // ───────── 一騎討ち（主人公が名のある将の隣で名乗る） ─────────
 export const duelFoes = (b: Ban): Piece[] => { const h = hero(b); return h && h.alive && !h.acted && !h.confused && h.dazed !== b.turn && b.phase === 'me' && !b.over ? b.pieces.filter((p) => p.alive && p.sho && p.side === 'foe' && !p.flee && dist(h, p) === 1) : []; };
+// 二人だけの盤: 駒の値（攻め・守り・会心・武勇）はそのまま、今の体力のまま（数合続くよう、道場と同じく1.6倍に）。どちらも騎馬で二マスずつ
+function ikkiBoard(me: Piece, foe: Piece, seed: number): Ban {
+  const sub = newBan({ me: [], foe: [], seed, maxTurn: IKKI.TURNS, goalLabel: '一騎討ち' });
+  sub.w = IKKI.W; sub.h = IKKI.H; sub.terr = Array(IKKI.W * IKKI.H).fill('.'); sub.dojo = true; sub.ikki = true;
+  const cl = (p: Piece, id: number, side: BSide, x: number, y: number): Piece => ({ ...p, id, side, kind: 'kiba', rmin: 1, rmax: 1, mov: IKKI.MOV, x, y, moved: false, acted: false, alive: true, kyoho: 0, confused: 0, dazed: undefined, calm: undefined, kyoAt: undefined, confBy: undefined, flee: false, gone: false, noShootUntil: undefined, npc: false, rival: false, hero: side === 'me', sho: false, art: undefined, maxhp: Math.round(p.maxhp * IKKI.HP), hp: Math.max(1, Math.round(p.hp * IKKI.HP)) }); // 敵将は sho にしない（深手で逃げ回らない。道場の師範と同じ）
+  sub.pieces = [cl(me, 0, 'me', 3, IKKI.H - 1), cl(foe, 1, 'foe', 3, 0)];
+  return sub;
+}
 export function startDuel(b: Ban, foe: Piece): Duel | null {
   const h = hero(b); if (!h || !duelFoes(b).includes(foe)) return null;
-  const habits: Move[] = ['seme', 'uke', 'kuzushi'], habit = habits[Math.floor(rnd(b) * 3)];
-  b.duel = { me: h.id, foe: foe.id, round: 1, myWins: 0, foeWins: 0, habit, seen: (BRA_YARI(h)) >= DUEL.YARI_SEEN, log: [] };
+  b.duel = { me: h.id, foe: foe.id, sub: ikkiBoard(h, foe, Math.floor(rnd(b) * 1e9)) };
   b.log.push(`${h.name}が名乗りを上げ、${foe.name}と一騎討ちになった。`);
   return b.duel;
 }
-const BRA_YARI = (p: Piece) => Math.round((p.crit - BAN.CRIT_BASE) / BAN.CRIT_YARI); // 武芸の段（会心から戻す）
-const beats = (a: Move, c: Move) => (a === 'seme' && c === 'kuzushi') || (a === 'kuzushi' && c === 'uke') || (a === 'uke' && c === 'seme');
-export const duelChance = (b: Ban, read: 0 | 1 | -1) => { const d = b.duel!, me = b.pieces[d.me], f = b.pieces[d.foe]; return Math.max(0.05, Math.min(0.95, 0.5 + (me.bra - f.bra) / DUEL.BRA_K + read * DUEL.READ)); };
-// 一合: 自分の手を出す。相手は癖の手を半々で、ほかは等しく出す。読み勝てば見込み+25%、読み負ければ−25%。見込みで一合の勝ち負けが決まる
-export function duelRound(b: Ban, mv: Move): string {
-  const d = b.duel; if (!d || d.over) return '';
-  const others = (['seme', 'uke', 'kuzushi'] as Move[]).filter((m) => m !== d.habit);
-  const fm = rnd(b) < DUEL.HABIT ? d.habit : others[Math.floor(rnd(b) * 2)];
-  const read: 0 | 1 | -1 = beats(mv, fm) ? 1 : beats(fm, mv) ? -1 : 0;
-  const win = rnd(b) < duelChance(b, read);
-  const me = b.pieces[d.me], f = b.pieces[d.foe];
-  if (win) d.myWins++; else d.foeWins++;
-  const t = `第${d.round}合: ${me.name}は${MOVE_NAME[mv]}、${f.name}は${MOVE_NAME[fm]}。${read > 0 ? '読み勝ち、' : read < 0 ? '読み負け、' : ''}${win ? `${me.name}が取った` : `${f.name}が取った`}。`;
-  d.log.push(t); d.round++;
-  if (d.myWins >= 2 || d.foeWins >= 2) {
-    d.over = d.myWins >= 2 ? 'win' : 'lose';
-    if (d.over === 'win') { f.hp = 0; f.alive = false; b.kills++; b.tegara += BAN.TEGARA_SHO + DUEL.TEGARA; (b.duelWon ??= []).push(f.name); b.log.push(`一騎討ちで${f.name}を打ち負かした（手柄+${BAN.TEGARA_SHO + DUEL.TEGARA}）。`); }
-    else { me.hp = Math.max(0, me.hp - Math.round(me.maxhp * DUEL.LOSE_HP)); b.duelLost = (b.duelLost ?? 0) + 1; if (me.hp <= 0) me.alive = false; b.log.push(`一騎討ちで${f.name}に敗れ、深手を負った。`); }
-    me.acted = true; me.moved = true;
-    judge(b);
-  }
-  return t;
+// 武将の画面の一騎討ち（合戦の後に敵将が挑んでくる）: 本盤なしで二人だけの盤を立てる
+export function ikkiBan(me: Who, foe: Who, seed: number): Ban {
+  const tmp = newBan({ me: [{ kind: 'kiba', who: { ...me, hero: true } }], foe: [{ kind: 'kiba', who: { ...foe, sho: true } }], seed });
+  return ikkiBoard(tmp.pieces[0], tmp.pieces[1], seed);
+}
+// 一騎討ちの首尾: ko（討ち取った）・jwin（判定勝ち）・jlose（判定負け）・down（打ち倒された）・retreat（勝負を捨てて退いた）
+export type IkkiRes = 'ko' | 'jwin' | 'jlose' | 'down' | 'retreat';
+export function ikkiResult(sub: Ban): IkkiRes { const timed = sub.turn > sub.maxTurn; return sub.over === 'win' ? (timed ? 'jwin' : 'ko') : sub.over === 'retreat' ? 'retreat' : timed ? 'jlose' : 'down'; }
+export const ikkiWon = (sub: Ban) => ['ko', 'jwin'].includes(ikkiResult(sub));
+// 一騎討ちを終えて本盤へ: 傷を本盤の体に戻し、首尾を本盤に書く
+export function finishDuel(b: Ban): string {
+  const d = b.duel; if (!d || !d.sub.over) return '';
+  const sub = d.sub, me = b.pieces[d.me], f = b.pieces[d.foe], sm = sub.pieces[0], sf = sub.pieces[1], r = ikkiResult(sub);
+  me.hp = Math.min(me.maxhp, Math.round(Math.max(0, sm.hp) / IKKI.HP)); f.hp = Math.min(f.maxhp, Math.round(Math.max(0, sf.hp) / IKKI.HP));
+  let t: string;
+  if (r === 'ko') { f.hp = 0; f.alive = false; b.kills++; b.tegara += BAN.TEGARA_SHO + DUEL.TEGARA; (b.duelWon ??= []).push(f.name); t = `一騎討ちで${f.name}を討ち取った（手柄+${BAN.TEGARA_SHO + DUEL.TEGARA}）。`; }
+  else if (r === 'jwin') { f.hp = Math.max(1, f.hp); f.flee = true; b.tegara += IKKI.JUDGE_TEGARA; t = `一騎討ちは決着がつかなかったが、${f.name}の方が深く傷ついていた。${f.name}は退いていく（手柄+${IKKI.JUDGE_TEGARA}）。`; }
+  else if (r === 'down') { me.hp = Math.max(1, Math.round(me.maxhp * IKKI.LOSE_KEEP)); f.hp = Math.max(1, f.hp); b.duelLost = (b.duelLost ?? 0) + 1; t = `一騎討ちで${f.name}に打ち倒され、深手を負った。`; }
+  else { me.hp = Math.max(1, me.hp); f.hp = Math.max(1, f.hp); b.duelLost = (b.duelLost ?? 0) + 1; t = r === 'retreat' ? `一騎討ちの勝負を捨てて、${f.name}から退いた。` : `一騎討ちは決着がつかず、${me.name}の方が深く傷ついていた。`; }
+  me.acted = true; me.moved = true; b.duel = undefined;
+  b.log.push(t); judge(b); return t;
 }
 export function endDuel(b: Ban) { b.duel = undefined; }
 // オート: 終わるまで両方を動かす

@@ -28,6 +28,13 @@ for (let k = 0; k < 8 && !done; k++) {
   await p.screenshot({ path: `${out}/yr-1-duel.png` });
   await duel.click(); await p.waitForTimeout(200);
   const sc = []; for (let n = 0; n < 20 && await p.$('#story:not([hidden]) .st-scene'); n++) { sc.push((await p.$eval('#story .st-scene', (e) => e.textContent.replace(/\s+/g, ' '))).slice(0, 40)); const nx = await p.$('#story .st-fx') ?? await p.$('#story .hr-say button[data-s="next"]'); if (!nx) break; await nx.click(); await p.waitForTimeout(50); }
+  // 一騎討ちの盤（道場破りと同じ決まり）: おまかせで決着をつけて閉じる
+  for (let n = 0; n < 50 && !(await p.$('#ban:not([hidden]) .ban-grid')); n++) await p.waitForTimeout(100);
+  const ikki = await p.$eval('#ban .ban-head', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''); console.log('ikki board:', ikki.slice(0, 60)); if (!/一騎討ち/.test(ikki)) errors.push('一騎討ちの盤が出ない');
+  await p.screenshot({ path: `${out}/yr-1b-ikki.png` });
+  if (!(await p.$('#ban .ban-over'))) { await p.click('#ban [data-b="auto"]'); await p.waitForTimeout(400); }
+  console.log('ikki over:', await p.$eval('#ban .ban-over', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''));
+  await p.click('#ban [data-b="close"]'); await p.waitForTimeout(300);
   console.log('scenes:', sc.join(' / '));
   console.log('result:', (await say()).slice(0, 140));
   await p.click('#hero [data-h="say-close"]'); await p.waitForTimeout(150);

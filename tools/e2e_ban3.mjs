@@ -1,4 +1,4 @@
-// 槍働きの盤（第三段）: 隊を率いずに加わった合戦の月の終わりに「槍を取る（盤で戦う）」か「任せる」。盤で名のある将の隣に寄って名乗り、一騎討ち（三合）。終えると功績・名声・首級・体力に返る
+// 槍働きの盤（第三段）: 隊を率いずに加わった合戦の月の終わりに「槍を取る（盤で戦う）」か「任せる」。盤で名のある将の隣に寄って名乗り、一騎討ち（二人だけの盤）。終えると功績・名声・首級・体力に返る
 // 使い方: node tools/e2e_ban3.mjs <画像の出力先>
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -36,12 +36,14 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc', mode: 'go' }, { width: 
     await p.click('#ban .hero'); await p.waitForTimeout(100);
     const nb = await p.$('#ban [data-b="nanori"]'); console.log(vp.tag, '名乗るボタン', !!nb, nb ? await nb.textContent() : '');
     await nb.click(); await p.waitForTimeout(150);
-    console.log(vp.tag, '一騎討ち:', (await p.$eval('#ban .ban-dbox', (e) => e.textContent.replace(/\s+/g, ' '))).slice(0, 200));
+    const head = await p.$eval('#ban .ban-head', (e) => e.textContent.replace(/\s+/g, ' ')); console.log(vp.tag, '一騎討ちの盤:', head, '|', (await p.$eval('#ban .ban-last', (e) => e.textContent).catch(() => '')).slice(0, 80));
+    if (!/一騎討ち/.test(head)) errors.push(vp.tag + ' 一騎討ちの盤に移らない');
     await p.screenshot({ path: `${out}/b3-duel-${vp.tag}.png` });
-    for (let k = 0; k < 3 && !(await p.$('#ban [data-b="duel-end"]')); k++) { await p.click('#ban [data-b="duel"][data-id="seme"]'); await p.waitForTimeout(120); }
-    console.log(vp.tag, '一騎討ちの結果:', await p.$eval('#ban .ban-dres', (e) => e.textContent));
+    if (!(await p.$('#ban .ban-over'))) { await p.click('#ban [data-b="auto"]'); await p.waitForTimeout(300); }
+    console.log(vp.tag, '一騎討ちの結果:', await p.$eval('#ban .ban-over', (e) => e.textContent.replace(/\s+/g, ' ')));
     await p.screenshot({ path: `${out}/b3-duel2-${vp.tag}.png` });
     await p.click('#ban [data-b="duel-end"]'); await p.waitForTimeout(100);
+    console.log(vp.tag, '本盤へ戻った:', (await p.$eval('#ban .ban-head', (e) => e.textContent.replace(/\s+/g, ' '))).slice(0, 60), '|', (await p.$eval('#ban .ban-last', (e) => e.textContent).catch(() => '')).slice(0, 80));
     if (!(await p.$('#ban .ban-over'))) { await p.click('#ban [data-b="auto"]'); await p.waitForTimeout(300); }
     console.log(vp.tag, '盤:', await p.$eval('#ban .ban-over', (e) => e.textContent.replace(/\s+/g, ' ')));
     await p.click('#ban [data-b="close"]'); await p.waitForTimeout(300);

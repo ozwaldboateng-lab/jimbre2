@@ -54,11 +54,11 @@ for (const vp of [{ width: 390, height: 844, tag: 'sp' }, { width: 1360, height:
     // 一騎討ちの名乗り
     const sid = await p.evaluate(() => { const v = window.__ban, bn = v.b; const h = bn.pieces.find((q) => q.hero), f = bn.pieces.find((q) => q.side === 'foe' && q.alive); f.sho = true; f.x = h.x; f.y = h.y - 1; v.duel(f.id); return f.id; }); void sid;
     await p.waitForTimeout(200);
-    const nanori = await p.$$eval('#ban .ban-nanori', (es) => es.map((e) => e.textContent));
+    const nanori = await p.evaluate(() => window.__ban.b.log.filter((t) => /「/.test(t)).slice(0, 2)); // 名乗りは一騎討ちの盤の記録の先頭に
     console.log(vp.tag, '名乗り:', nanori.join(' ／ '));
     if (nanori.length < 2) errors.push(vp.tag + ' 名乗りが出ない');
     await shot('4-nanori');
-    for (let k = 0; k < 6 && !(await p.$('#ban [data-b="duel-end"]')); k++) { await p.click('#ban [data-b="duel"][data-id="seme"]').catch(() => {}); await p.waitForTimeout(100); }
+    if (!(await p.$('#ban .ban-over'))) { await p.click('#ban [data-b="auto"]').catch(() => {}); await p.waitForTimeout(300); }
     await p.click('#ban [data-b="duel-end"]').catch(() => {}); await p.waitForTimeout(150);
     if (!(await p.$('#ban .ban-over'))) { await p.click('#ban [data-b="auto"]').catch(() => {}); await p.waitForTimeout(300); }
     await p.click('#ban [data-b="close"]').catch(() => {}); await p.waitForTimeout(400);

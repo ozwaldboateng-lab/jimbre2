@@ -1,5 +1,5 @@
 // 槍働きの盤を、遊びの状態から組み立てる（主人公の駒・配下の駒・敵の駒）
-import { autoAll, BAN, BKind, hero as heroPiece, kindOf, MOCHI_NAME, newBan, type Ban, type BanSetup, type Mochi, type Who } from './ban';
+import { autoAll, BAN, BKind, ikkiBan, hero as heroPiece, kindOf, MOCHI_NAME, newBan, type Ban, type BanSetup, type Mochi, type Who } from './ban';
 import { banPendOf, clearBanPend, deedsOf, YARI } from './yari';
 import { retainersOf } from './kashin';
 import { pushKumi } from './kumiev';
@@ -20,6 +20,11 @@ export function myPieces(s: GameState): BanSetup['me'] {
   for (const g of rs.slice(0, n)) out.push({ kind: kindOf(g), who: whoOf(g) });
   for (let i = 0; out.length < n + 1; i++) out.push({ kind: BANP.MOB_ORDER[i % 3], who: null });
   return out;
+}
+// 武将の画面の一騎討ち（合戦の後に敵将が挑んでくる）: 二人だけの盤（道場破りと同じ決まり。駒は騎馬）。主人公は今の体力のまま
+export function duelBan(s: GameState, foeId: string): Ban {
+  const me = s.generals[s.hero!.id], f = s.generals[foeId];
+  return ikkiBan(whoOf(me, { yari: lv(s, 'yari'), hpRate: Math.max(0.2, hpOf(s) / hpMax(s)) }), whoOf(f), Math.floor(rand(s) * 1e9));
 }
 // 道場での稽古（盤を試す。手柄も傷も残らない）
 // 中盤には名のある将（師範代）が新手として現れ、終盤は追い討ちか殿のどちらか

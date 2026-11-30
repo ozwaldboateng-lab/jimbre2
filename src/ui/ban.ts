@@ -13,7 +13,7 @@ let last = ''; // いちばん新しい出来事（目立たせる）
 let aim = false; // 虚報の的を選んでいる
 export type BanColors = { me?: string; foe?: string }; // 駒の色（家の色）
 
-let duelOnly = false; // 道場破り: 一騎討ちだけ（終われば盤も終わる）
+let mainBan: Ban | null = null, mainTitle = ''; // 一騎討ちの間: 本盤（二人だけの盤を b に出し、終われば本盤へ戻る）
 // ───────── 盤の中の声（局面の変わり目の叫び・一番槍）。盤を描き直しても消えないよう、盤の外の札に出して、しばらくで消す ─────────
 let lastEvent: string | undefined, ichibanShown = false, goalShown = false, honjinWon = false, fx: HTMLElement | null = null;
 function shout(text: string, big = false) {
@@ -37,9 +37,21 @@ function voices() {
 // 一騎討ちの名乗り: 駒の武勇と知略から気性を見る（豪胆・理知・実直。魅力・統率は駒にないので実直に寄せる）
 const temperP = (p: Piece): 'bold' | 'wise' | 'steady' => (p.bra - p.int >= 10 ? 'bold' : p.int - p.bra >= 10 ? 'wise' : 'steady');
 const noFoe = (arr: string[]) => arr.filter((x) => !x.includes('{foe}'));
+// 名乗る: 本盤を置いて、二人だけの盤へ（名乗りの声を記録の先頭に）
+function beginDuel(id: number) {
+  if (!b || mainBan) return;
+  const f = b.pieces[id], h = B.hero(b); if (!f || !h || !B.startDuel(b, f)) { render(); return; }
+  mainBan = b; mainTitle = title; b = b.duel!.sub; sel = 0; aim = false; groundKey = '';
+  title = `一騎討ち ― ${h.name} 対 ${f.name}`;
+  b.log.push(`${f.name}「${pickV(noFoe(KV.FOE_NANORI[temperP(f)]), f.name).replace('{name}', f.name).replace('{me}', h.name)}」`, `${h.name}「${pickV(noFoe(KV.HERO_NANORI[temperP(h)]), h.name).replace('{me}', h.name).replace('{name}', h.name)}」`);
+  last = b.log[b.log.length - 1]; render();
+}
+function endDuelView() {
+  if (!mainBan) return;
+  const t = B.finishDuel(mainBan); b = mainBan; mainBan = null; title = mainTitle; groundKey = ''; last = t; sel = b.over ? null : nextIdle(); render();
+}
 export function openBan(ban: Ban, heading: string, colors: BanColors = {}, opt: { duelOnly?: boolean } = {}): Promise<Ban> {
-  b = ban; sel = null; busy = false; title = heading; last = ''; aim = false; groundKey = ''; duelOnly = !!opt.duelOnly; lastEvent = undefined; ichibanShown = !!ban.ichiban; goalShown = false; honjinWon = false;
-  if (duelOnly) { const f = ban.pieces.find((p) => p.side === 'foe'); if (f) B.startDuel(ban, f); }
+  b = ban; sel = null; busy = false; title = heading; last = ''; aim = false; groundKey = ''; mainBan = null; void opt; lastEvent = undefined; ichibanShown = !!ban.ichiban; goalShown = false; honjinWon = false;
   if (!root) {
     root = document.createElement('div'); root.id = 'ban'; root.className = 'ban';
     document.body.appendChild(root);
@@ -51,7 +63,7 @@ export function openBan(ban: Ban, heading: string, colors: BanColors = {}, opt: 
   const mc = colors.me ?? '#2d4a86'; let fc = colors.foe ?? '#c0483b';
   if (near(mc, fc)) fc = near(mc, '#c0483b') ? '#2b3f6e' : '#c0483b'; // 味方と敵の色が近ければ、敵を見分けやすい色に
   root.style.setProperty('--me', mc); root.style.setProperty('--foe', fc);
-  (window as unknown as { __ban: unknown }).__ban = { get b() { return b; }, render, duel: (id: number) => { if (b && B.startDuel(b, b.pieces[id])) render(); } }; // 試験用
+  (window as unknown as { __ban: unknown }).__ban = { get b() { return b; }, render, duel: (id: number) => { beginDuel(id); } }; // 試験用
   render();
   return new Promise((r) => { done = r; });
 }
@@ -90,17 +102,18 @@ function tagsHtml() {
   let h = '';
   for (const p of b!.pieces) {
     if (!p.alive || !artOf(p)) continue;
-    h += `<span class="tg ${pcls(p)}" style="grid-column:${p.x + 1};grid-row:${p.y + 1}">${p.hero || p.sho || p.gid || p.art ? `<em>${p.rival ? '同輩・' : p.npc ? '同僚・' : ''}${esc(p.art && p.side === 'foe' ? '師範' : p.name.slice(-3))}</em>` : ''}${p.confused ? '<u>乱</u>' : p.flee ? '<u class="fl">逃</u>' : ''}<i class="hpb" style="width:${Math.round((p.hp / p.maxhp) * 100)}%"></i></span>`;
+    h += `<span class="tg ${pcls(p)}" style="grid-column:${p.x + 1};grid-row:${p.y + 1}">${p.hero || p.sho || p.gid || p.art || b!.ikki ? `<em>${p.rival ? '同輩・' : p.npc ? '同僚・' : ''}${esc(p.art && p.side === 'foe' ? '師範' : p.name.slice(-3))}</em>` : ''}${p.confused ? '<u>乱</u>' : p.flee ? '<u class="fl">逃</u>' : ''}<i class="hpb" style="width:${Math.round((p.hp / p.maxhp) * 100)}%"></i></span>`;
   }
   return `<div class="ban-tags" aria-hidden="true" style="grid-template-columns:repeat(${b!.w},1fr);grid-template-rows:repeat(${b!.h},1fr)">${h}</div>`;
 }
 function infoHtml(p: Piece | null) {
+  if (!p && b!.ikki) return '<p class="ban-hint">一騎討ち。自分の騎馬を押して選び、青いマスへ動き、赤い敵将を押して打つ（打たれた方は打ち返す）。二マスずつしか動けない。先に三マスの間合いへ踏み込むと、先に打たれる。倒せば討ち取り、八手で決まらなければ残りの体力で判定（判定勝ちなら敵将は退く）。傷は本盤に戻る。</p>';
   if (!p && b!.dojo) return '<p class="ban-hint">一本勝負。自分の駒を押して選び、青いマスへ動き、赤い師範を押して打つ（打たれた方は打ち返す）。二マスずつしか動けない。先に三マスの間合いへ踏み込むと、先に打たれる。八手で決まらなければ、残りの体力で判定。</p>';
   if (!p) return '<p class="ban-hint">自分の駒を押して選ぶ。青いマスへ動き、赤い敵を押して攻める。攻めずに終える駒は「待機」。武将の駒は「虚報」で、3マス以内の敵を惑わせられる（知略で見込みが決まる）。</p>';
   const K = B.KIND[p.kind], t = B.terrAt(b!, p.x, p.y);
   return `<div class="ban-info"><b>${esc(p.name)}</b><span>${K.name}${p.hero ? '（あなた）' : p.sho ? '（名のある将）' : p.rival ? '（同輩。自分では動かせない。討ち取りは同輩の手柄）' : p.npc ? '（同僚。自分では動かせない。討ち取りはあなたの手柄にならない）' : p.gid ? '（配下）' : ''}・${B.TERR_NAME[t]}</span>
     <span>体 ${p.hp}/${p.maxhp}・攻 ${p.atk}・守 ${p.def}・足 ${p.mov}・間合い ${p.rmin === p.rmax ? p.rmax : `${p.rmin}〜${p.rmax}`}${p.kind === 'teppo' && !B.canShoot(b!, p) ? '・<em>弾込め中</em>' : ''}</span>
-    <span>知略 ${p.int}${p.kyoho ? `・虚報 あと${p.kyoho}回` : (p.gid || p.hero || p.sho) && p.int < B.KY.MIN ? `・虚報は使えない（知略${B.KY.MIN}から）` : p.gid || p.hero || p.sho ? '・虚報 使い切った' : ''}・武勇${p.bra}${p.dazed === b!.turn ? '・<em>乱れていて攻められない（動けはする）</em>' : p.confused ? `・<em>惑っている（あと${p.confused}手まで。手番のはじめに${Math.round(B.recoverChance(p) * 100)}%で我に返る）</em>` : ''}${p.flee ? '・<em>逃げている</em>' : ''}</span></div>`;
+    <span>知略 ${p.int}${b!.dojo ? '' : p.kyoho ? `・虚報 あと${p.kyoho}回` : (p.gid || p.hero || p.sho) && p.int < B.KY.MIN ? `・虚報は使えない（知略${B.KY.MIN}から）` : p.gid || p.hero || p.sho ? '・虚報 使い切った' : ''}・武勇${p.bra}${p.dazed === b!.turn ? '・<em>乱れていて攻められない（動けはする）</em>' : p.confused ? `・<em>惑っている（あと${p.confused}手まで。手番のはじめに${Math.round(B.recoverChance(p) * 100)}%で我に返る）</em>` : ''}${p.flee ? '・<em>逃げている</em>' : ''}</span></div>`;
 }
 function render() {
   if (!b || !root) return;
@@ -113,17 +126,17 @@ function render() {
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const p = B.at(b, x, y), cl = cellCls(x, y, reach, tg); cells += `<button class="${cl}" style="z-index:${(/\bfront\b/.test(cl) ? 100 : 10) + y}" data-x="${x}" data-y="${y}" aria-label="${x + 1}列${y + 1}行・${B.TERR_NAME[B.terrAt(b, x, y)]}${p ? ' ' + esc(p.name) : ''}">${terrHtml(x, y)}${p ? pieceHtml(p) : ''}</button>`; }
   const foes = b.pieces.filter((p) => p.side === 'foe' && p.alive).length, ours = b.pieces.filter((p) => p.side === 'me' && p.alive).length;
   const phase = `${b.mochi ? `持ち場 ${B.MOCHI_NAME[b.mochi]}・` : ''}${B.stageName(b)}・${b.over ? '終わり' : b.phase === 'me' ? 'あなたの手番' : '敵の手番'}`;
-  const over = b.over ? `<div class="ban-over"><b>${duelOnly ? (b.over === 'win' ? '師範を打ち負かした' : '師範に敗れた') : b.dojo && b.over !== 'retreat' ? (b.over === 'win' ? '一本！ 師範を打ち負かした' : '一本取られた') : b.breached ? '砦を破られた' : b.goal === 'reach' && b.over === 'win' ? '敵陣の端まで見届けた' : b.goal === 'hold' && b.over === 'time' ? '砦を持ちこたえた' : b.goal && b.over === 'time' ? '時が尽きた' : { win: '目の前の敵を討ち払った', lose: '手傷を負い、後ろへ運ばれた', retreat: b.dojo ? '参ったと告げた' : b.honjin ? '本陣を下げた' : '持ち場へ退いた', time: '合戦の流れが変わり、槍を収めた' }[b.over]}</b><span>${b.dojo ? (() => { const h = B.hero(b!), f = b!.pieces.find((q) => q.side === 'foe'); return `残りの体力 あなた${h ? Math.round(Math.max(0, h.hp) / h.maxhp * 100) : 0}%・師範${f ? Math.round(Math.max(0, f.hp) / f.maxhp * 100) : 0}%`; })() : `討ち取り${b.kills}・手柄${b.tegara}`}${b.pieces.some((q) => q.rival) ? `（同輩${b.rivalTegara}）` : ''}</span><button class="ban-btn main" data-b="close">閉じる</button></div>` : '';
+  const ik = b.ikki && b.over ? B.ikkiResult(b) : null;
+  const over = ik ? `<div class="ban-over"><b>${({ ko: '敵将を討ち取った！', jwin: '判定勝ち（敵将は退く）', jlose: '判定負け', down: '打ち倒された……', retreat: '勝負を捨てて退いた' } as Record<B.IkkiRes, string>)[ik]}</b><span>残りの体力 あなた${Math.round(Math.max(0, b.pieces[0].hp) / b.pieces[0].maxhp * 100)}%・${esc(b.pieces[1].name)}${Math.round(Math.max(0, b.pieces[1].hp) / b.pieces[1].maxhp * 100)}%</span><button class="ban-btn main" data-b="${mainBan ? 'duel-end' : 'close'}">${mainBan ? '本盤へ戻る' : '閉じる'}</button></div>` : b.over ? `<div class="ban-over"><b>${b.dojo && b.over !== 'retreat' ? (b.over === 'win' ? '一本！ 師範を打ち負かした' : '一本取られた') : b.breached ? '砦を破られた' : b.goal === 'reach' && b.over === 'win' ? '敵陣の端まで見届けた' : b.goal === 'hold' && b.over === 'time' ? '砦を持ちこたえた' : b.goal && b.over === 'time' ? '時が尽きた' : { win: '目の前の敵を討ち払った', lose: '手傷を負い、後ろへ運ばれた', retreat: b.dojo ? '参ったと告げた' : b.honjin ? '本陣を下げた' : '持ち場へ退いた', time: '合戦の流れが変わり、槍を収めた' }[b.over]}</b><span>${b.dojo ? (() => { const h = B.hero(b!), f = b!.pieces.find((q) => q.side === 'foe'); return `残りの体力 あなた${h ? Math.round(Math.max(0, h.hp) / h.maxhp * 100) : 0}%・師範${f ? Math.round(Math.max(0, f.hp) / f.maxhp * 100) : 0}%`; })() : `討ち取り${b.kills}・手柄${b.tegara}`}${b.pieces.some((q) => q.rival) ? `（同輩${b.rivalTegara}）` : ''}</span><button class="ban-btn main" data-b="close">閉じる</button></div>` : '';
   const btns = b.over ? '' : `<div class="ban-acts">
     <button class="ban-btn" data-b="wait" ${mine && !s!.acted ? '' : 'disabled'}>待機</button>
     ${B.duelFoes(b).length && s && s.hero ? `<button class="ban-btn duel" data-b="nanori" data-id="${B.duelFoes(b)[0].id}">名乗る（${esc(B.duelFoes(b)[0].name)}と一騎討ち）</button>` : ''}
     ${b.dojo ? '' : `<button class="ban-btn kyo" data-b="kyoho" ${mine && B.kyohoTargets(b, s!).length ? '' : 'disabled'} title="敵の駒すべてに、知略比べで掛かる（手番は使わない。一手に一度）">${`虚報${mine && s!.kyoho ? `（あと${s!.kyoho}${B.kyohoTargets(b, s!).length ? `・見込み${B.kyohoExpect(b, s!).toFixed(1)}駒` : s!.kyoAt === b.turn ? '・この手は使った' : ''}）` : ''}`}</button>`}
     <button class="ban-btn main" data-b="end" ${b.phase === 'me' && !busy ? '' : 'disabled'}>手番を終える</button>
     <button class="ban-btn" data-b="auto" ${busy ? 'disabled' : ''}>オート</button>
-    <button class="ban-btn dim" data-b="retreat" ${busy ? 'disabled' : ''}>${b.dojo ? '参った（降参する）' : b.honjin ? '本陣を下げる' : '持ち場へ退く'}</button></div>`;
-  const D = b.duel, duel = D ? duelHtml(D) : '';
-  root.innerHTML = `${duel}<div class="ban-wrap"><div class="ban-head"><b>${esc(title)}</b><span>第${Math.min(b.turn, b.maxTurn)}手／${b.maxTurn}・${phase}${b.dojo ? '' : `・味方${ours}・敵${foes}・手柄${b.tegara}`}</span></div>
-    <div class="ban-body"><div class="ban-grid${b.night ? ' night' : ''}" style="grid-template-columns:repeat(${b.w},1fr);grid-template-rows:repeat(${b.h},1fr);aspect-ratio:${b.w}/${b.h}${b.dojo ? ';width:min(400px,100%);margin-top:34px' : ''}">${cells}${tagsHtml()}</div>
+    <button class="ban-btn dim" data-b="retreat" ${busy ? 'disabled' : ''}>${b.ikki ? '退く（勝負を捨てる）' : b.dojo ? '参った（降参する）' : b.honjin ? '本陣を下げる' : '持ち場へ退く'}</button></div>`;
+  root.innerHTML = `<div class="ban-wrap"><div class="ban-head"><b>${esc(title)}</b><span>第${Math.min(b.turn, b.maxTurn)}手／${b.maxTurn}・${phase}${b.dojo ? '' : `・味方${ours}・敵${foes}・手柄${b.tegara}`}</span></div>
+    <div class="ban-body"><div class="ban-grid${b.night ? ' night' : ''}" style="grid-template-columns:repeat(${b.w},1fr);grid-template-rows:repeat(${b.h},1fr);aspect-ratio:${b.w}/${b.h}${b.dojo ? `;width:min(400px,100%);margin-top:${b.ikki ? 64 : 34}px` : ''}">${cells}${tagsHtml()}</div>
     <div class="ban-side">${over}${b.over ? '' : infoHtml(s)}${kyoList}${last && !b.over ? `<p class="ban-last">${esc(last)}</p>` : ''}${btns}<div class="ban-log">${b.log.slice(-6).reverse().map((t) => `<p>${esc(t)}</p>`).join('')}</div></div></div></div>`;
   drawGround();
   voices();
@@ -135,12 +148,10 @@ async function onClick(e: Event) {
   if (act === 'close') { root!.hidden = true; if (fx) fx.innerHTML = ''; // 盤の中の声は盤と一緒に消す
     const r = done; done = null; r?.(b); return; }
   if (busy) return;
-  if (b.duel && !['duel', 'duel-end'].includes(act ?? '')) return;
   if (act === 'wait') { if (sel !== null) B.wait(b.pieces[sel]); aim = false; sel = nextIdle(); render(); return; }
   if (act === 'kyoho') { const s = sel !== null ? b.pieces[sel] : null; if (s && me(s) && b.phase === 'me') last = B.kyoho(b, s); render(); return; }
-  if (act === 'nanori') { const f = b.pieces[+el.dataset.id!]; if (f && B.startDuel(b, f)) { sel = null; aim = false; } render(); return; }
-  if (act === 'duel') { B.duelRound(b, el.dataset.id as B.Move); render(); return; }
-  if (act === 'duel-end') { if (duelOnly && !b.over) b.over = b.duel?.over === 'win' ? 'win' : 'lose'; B.endDuel(b); last = b.log[b.log.length - 1] ?? ''; sel = b.over ? null : nextIdle(); render(); return; }
+  if (act === 'nanori') { beginDuel(+el.dataset.id!); return; }
+  if (act === 'duel-end') { endDuelView(); return; }
   if (act === 'end') { await foeTurn(); return; }
   if (act === 'auto') { busy = true; render(); B.autoAll(b); last = b.log[b.log.length - 1] ?? ''; busy = false; sel = null; render(); return; }
   if (act === 'retreat') { B.retreat(b); render(); return; }
@@ -150,19 +161,6 @@ async function onClick(e: Event) {
   if (s && me(s) && p && p.side !== s.side && B.targets(b, s).includes(p)) { last = B.attack(b, s, p); sel = b.over ? null : nextIdle(); render(); return; }
   if (s && me(s) && !p && B.reach(b, s).some((t) => t.x === x && t.y === y)) { B.move(b, s, x, y); if (!B.targets(b, s).length && s.kind !== 'kiba') { /* 攻める敵がなければ選んだまま。待機で終える */ } render(); return; }
   sel = p ? p.id : null; render();
-}
-function duelHtml(D: B.Duel) {
-  const me = b!.pieces[D.me], f = b!.pieces[D.foe];
-  const pct = (r: 0 | 1 | -1) => Math.round(B.duelChance(b!, r) * 100);
-  const moves = (['seme', 'uke', 'kuzushi'] as B.Move[]).map((m) => `<button class="ban-btn main" data-b="duel" data-id="${m}">${B.MOVE_NAME[m]}</button>`).join('');
-  const nanori = D.log.length ? '' : `<p class="ban-nanori"><b>${esc(f.name)}</b>「${esc(pickV(noFoe(KV.FOE_NANORI[temperP(f)]), f.name).replace('{name}', f.name))}」</p><p class="ban-nanori me"><b>${esc(me.name)}</b>「${esc(pickV(noFoe(KV.HERO_NANORI[temperP(me)]), me.name).replace('{me}', me.name))}」</p>`; // 名乗り（最初の一合の前だけ）
-  return `<div class="ban-duel"><div class="ban-dbox"><h3>一騎討ち ― ${esc(me.name)} 対 ${esc(f.name)}</h3>${nanori}
-    <p class="ban-dsub">三合のうち二合を取れば勝ち。攻めるは崩すに、崩すは受けるに、受けるは攻めるに勝つ。読み勝てば一合を取る見込み${pct(1)}%、相打ちなら${pct(0)}%、読み負ければ${pct(-1)}%（武勇${me.bra}対${f.bra}）。</p>
-    <p class="ban-dsub">${D.seen ? `${esc(f.name)}の癖: <b>${B.MOVE_NAME[D.habit]}</b>を好む（武芸の目で見抜いた）` : `${esc(f.name)}の癖は分からない（武芸二段から見抜ける）`}</p>
-    <p class="ban-dscore">${esc(me.name)} ${'●'.repeat(D.myWins)}${'○'.repeat(2 - D.myWins)}　${'●'.repeat(D.foeWins)}${'○'.repeat(2 - D.foeWins)} ${esc(f.name)}</p>
-    ${D.log.map((t) => `<p class="ban-dlog">${esc(t)}</p>`).join('')}
-    ${D.over ? `<p class="ban-dres">${D.over === 'win' ? `${esc(f.name)}を打ち負かした！` : `${esc(f.name)}に敗れ、深手を負った……`}</p><button class="ban-btn main" data-b="duel-end">盤へ戻る</button>` : `<div class="ban-dacts">${moves}</div>`}
-  </div></div>`;
 }
 // 次に動かせる自分の駒
 const nextIdle = () => { const p = b!.pieces.find((q) => q.side === 'me' && !q.npc && q.alive && !q.acted && (!q.confused || q.dazed === b!.turn)); return p ? p.id : null; };
