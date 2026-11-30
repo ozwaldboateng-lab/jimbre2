@@ -75,7 +75,8 @@ let leadOpt: HA.LeadOpt = {}; // 出陣の窓で選んでいる中身
 let machiB: Record<MC.Bld, string[]> | null = null;
 let tehKey: string | null = null, tehNew: string[] = []; // 手ほどき: いま押した行いの印・新しく済んだ目標の知らせ // 城下の町: 建物ごとの行動（描くたびに作り直す）
 let ronkoAlloc: Record<string, number> = {}; // 論功行賞で配る手柄 // 画面に立ち上げる窓（会う相手・道場・寺）
-let heldReport: string[] | null = null, heldBeats: Beat[] | null = null; // セリフの窓を閉じるまで待たせる、月の報告と出世の場面
+let heldReport: string[] | null = null, heldBeats: Beat[] | null = null; let queuedSay: { who?: string; line?: string; text: string; hold?: boolean; offer?: boolean; kake?: RK.Kake } | null = null; // queuedSay: 下旬の行いの結果を先に見せる間、待たせる翌月の知らせ（論功行賞・弟子入り・槍働きの誘いなど）
+ // セリフの窓を閉じるまで待たせる、月の報告と出世の場面
 let busy = false;
 let report: string[] | null = null;
 let mapCanvas: HTMLCanvasElement | null = null;
@@ -100,7 +101,7 @@ export function openHeroAt(f: Face, quit: () => void, scen: string, back: () => 
 export function openHero(f: Face, quit: () => void) {
   face = withStory(f); onQuit = quit;
   mount();
-  s = null; pane = 'spots'; say = null; report = null; heldReport = null; heldBeats = null;
+  s = null; pane = 'spots'; say = null; report = null; heldReport = null; heldBeats = null; queuedSay = null;
   renderPick();
 }
 // 続きから（タイトルの「続きから」からも）
@@ -153,7 +154,7 @@ function renderPick() {
 export function openHeroWith(f: Face, quit: () => void, st: GameState, first: { who?: string; line?: string; text: string }) {
   face = withStory(f); onQuit = quit;
   mount();
-  s = st; pane = 'spots'; bg = 'town'; report = null; heldReport = null; heldBeats = null; recenter = true; say = first; cmdDefault(st);
+  s = st; pane = 'spots'; bg = 'town'; report = null; heldReport = null; heldBeats = null; queuedSay = null; recenter = true; say = first; cmdDefault(st);
   save(); render();
   runStory();
 }
@@ -750,6 +751,7 @@ function closeSay() {
   if (!say) return;
   say = { text: say.text };
   if (heldReport) { report = heldReport; heldReport = null; }
+  if (!report && queuedSay) { say = queuedSay; queuedSay = null; render(); return; }
   render();
   if (!report) playHeld();
 }
@@ -796,6 +798,7 @@ async function advance() {
   const st = s!;
   const lines: string[] = [];
   const monthPassed = st.hero!.jun >= H.HERO.JUN;
+  const prior = monthPassed && say && !say.offer && say.text ? say : null; // 下旬の行いの結果: 翌月の知らせより先に見せる
   if (st.hero!.jun >= H.HERO.JUN) {
     busy = true; render();
     const end = await monthStep(st, lines);
@@ -816,6 +819,7 @@ async function advance() {
     if (!am.duel && !say?.offer) { const v = RAI.visitEvent(st, H.townsfolk(st, st.hero!.town), () => Math.random()); if (v) say = { who: v.gid, line: RAI.visitLine(st, v), text: RAI.visitText(st, v), hold: true, offer: true }; } // 来客（寄子・家臣・ほかの武将）
     if (am.duel) { const f = st.generals[am.duel]; say = { who: f.id, line: `そこな武者、名のある者と見た。${f.name}、一騎討ちを所望する！`, text: `敵将${f.name}（武勇${f.bra}）が一騎討ちを挑んできた。受ければ二人だけの盤（道場破りと同じ一対一）で決着をつける（あなたの武勇${H.heroOf(st)!.bra}）。`, hold: true, offer: true }; }
   }
+  if (prior) { if (say !== prior && say) queuedSay = say; say = { ...prior, hold: true }; } // 結果を閉じてから、月の報告、そのあと翌月の知らせ
   const held = !!say?.hold;
   if (lines.length) { if (held) heldReport = [...new Set(lines)]; else report = [...new Set(lines)]; }
   // 城下に着いたら、城下の画面へ戻る
@@ -1007,7 +1011,7 @@ function onClick(e: Event) {
   if (h === 'machi') { MC.machiSet(id === 'machi'); dlg = null; render(); return; }
   if (h === 'ban-keiko') { const bn = BP.keikoBan(s); void openBan(bn, `${s.castles[s.hero!.town].name}の道場 ― 盤の稽古`, banColors(s)).then((r) => { dlg = null; say = { text: `盤の稽古を終えた（${{ win: '勝ち', lose: '負け', retreat: '退いた', time: '時切れ' }[r.over ?? 'time']}・討ち取り${r.kills}）。` }; render(); }); return; }
   if (h === 'train') { void act(() => H.train(s!, id as 'dojo' | 'tera'), id); return; }
-  if (h === 'report-ok') { report = null; render(); playHeld(); return; }
+  if (h === 'report-ok') { report = null; if (queuedSay) { say = queuedSay; queuedSay = null; render(); return; } render(); playHeld(); return; }
   if (h === 'say-close') { closeSay(); return; }
   if (h === 'scene-close') { bg = 'town'; if (say?.hold) closeSay(); else { say = null; render(); } return; } // 場面の絵つきの知らせを閉じて町へ
   if (h === 'q-accept') { if (say) say.text = say.text.replace('主命を申し付けられた。', '主命を承った。'); closeSay(); return; }

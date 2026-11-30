@@ -15,7 +15,7 @@ await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
 const vis = async (sel) => { for (const x of await p.$$(sel)) if (await x.isVisible().catch(() => false)) return x; return null; };
 const say = () => p.$eval('#hero .hr-say', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => '');
 // 家臣を二人（来客の顔ぶれ）
-await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id]; const rs = Object.values(s.generals).filter((g) => g.status === 'ronin').slice(0, 2); for (const g of rs) { g.clan = me.clan; g.status = 'kashin'; g.liege = me.id; g.loc = s.hero.town; } s.hero.retainers = rs.map((g) => g.id); s.hero.gold = 5000; });
+await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id]; const rs = Object.values(s.generals).filter((g) => g.status === 'ronin').slice(0, 2); for (const g of rs) { g.clan = me.clan; g.status = 'kashin'; g.liege = me.id; g.loc = s.hero.town; } s.hero.retainers = rs.map((g) => g.id); s.hero.gold = 5000; s.hero.quest = null; me.merit = Math.min(me.merit, 50); }); // 試しの間に城を預かって領主の画面へ移らないよう、主命を外し功績を抑える
 let found = null;
 for (let i = 0; i < 24 && !found; i++) {
   const va = await vis('#hero [data-h="visit-ans"]'); if (va) { found = await say(); break; }
@@ -28,7 +28,7 @@ if (!found) { // 見込み（三割）で来なかった: 家臣を来客に置�
   console.log('（自然には来なかったので、家臣を来客に置く）');
   for (let k = 0; k < 20; k++) { let hit = false; for (const sel of ['#story [data-s="ask"]', '#story .st-fx', '#story .hr-say[data-s="next"]', '#hero [data-h="q-pick"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#hero [data-h="pupil-no"]', '#hero [data-h="dlg-close"]', '#modal:not([hidden]) .actions button']) { const x = await vis(sel); if (x) { await x.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(80); hit = true; } } if (!hit) break; } // 上に残った場面・報告を片づける
   await p.evaluate(() => { const s = window.__hero; s.hero.visit = { kind: 'ks-hobi', gid: s.hero.retainers[0], turn: s.turn }; });
-  await p.click('#hero [data-h="pane"][data-id="spots"]', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('#hero [data-h="pane"][data-id="spots"]')?.click()); await p.waitForTimeout(300); // 描き直す（狭い画面では札が隠れて押せないことがあるので、直に押す）
   if (await vis('#hero [data-h="visit-ans"]')) found = await say();
 }
 console.log('来客:', found?.slice(0, 200) ?? '(来なかった)');
