@@ -111,6 +111,7 @@ function sidePower(t: Tactical, side: Side) {
 // auto: 伝令が届かない部隊（その場を固め、隣の敵にだけ応戦する）
 export function aiUnit(t: Tactical, s: GameState, u: TUnit, forceAuto = false): { from: number; to: number; msg?: string } | null {
   if (u.out || u.acted || u.routed || u.confused > 0) { u.acted = true; return null; }
+  if (u.cho === 'idle') { u.acted = true; return null; } // 日和見: 動かず攻めない（攻められれば応戦）
   const auto = forceAuto || !takeCommand(t, u);
   const from = u.tile;
   const enemySide: Side = u.side === 'A' ? 'D' : 'A';

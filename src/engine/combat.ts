@@ -7,7 +7,8 @@ import { hasProduct, loseGuns } from './money';
 import { ikkiCasualty } from './ikki';
 import * as R from './rules';
 import { captureCastle, captureGeneral, killGeneral, naioActive, removeArmy } from './ops';
-import { membersOf } from './corps';
+import { leaveArmy, membersOf } from './corps';
+import { initOn } from './on';
 import { TRAITS } from '../data/traits';
 import { castleDef, addLog, chron, pstats, learnCastle, allied, armyCombat, armyStats, castleAt, clanName, gen, hexOwner, hostile, noteClash, occupancy, rand } from './state';
 import type { Army, BattleReport, Castle, GameState } from './types';
@@ -357,12 +358,26 @@ export function applyTactical(s: GameState, t: Tactical): BattleReport {
   for (const id of t.deaths) { const g = s.generals[id]; if (g.status !== 'dead') { killGeneral(s, g, '討死'); events.push(`${g.name}討死`); } }
   for (const c of t.captures) { const g = s.generals[c.general]; if (g.status === 'army' || g.status === 'free') { captureGeneral(s, g, c.by); events.push(`${g.name}捕縛`); } }
 
+  // 合戦の前の調略で寝返った武将: 合戦の後、寝返った先の家に仕える（率いていた兵は散る）
+  for (const u of t.units) {
+    if (!u.turned || !u.general) continue;
+    const g = s.generals[u.general], to = u.turned === 'A' ? t.attackerClan : t.defenderClan;
+    if (!to || g.status !== 'army' || g.clan === to) continue;
+    const from = g.clan;
+    leaveArmy(s, g);
+    g.formerClan = from; g.clan = to; g.status = 'free';
+    const home = Object.values(s.castles).filter((c) => c.owner === to).sort((a, b) => hexDist(a.hex, t.hex) - hexDist(b.hex, t.hex))[0];
+    if (home) g.loc = home.i;
+    initOn(s, g, true);
+    events.push(`${g.name}は${clanName(s, to)}家に寝返った`);
+    addLog(s, `${g.name}が合戦の最中に寝返り、${clanName(s, to)}家に仕えた。`, 'battle', from === s.player || to === s.player);
+  }
   // 軍団の兵・士気・指揮官
   for (const id of [...t.armiesA, ...t.armiesD]) {
     const army = s.armies[id];
     if (!army) continue;
     army.fought = s.turn;
-    const units = t.units.filter((u) => u.army === id);
+    const units = t.units.filter((u) => u.army === id && !u.turned); // 寝返った隊の兵は元の軍団に戻らない
     const troops = units.reduce((x, u) => x + u.troops, 0);
     ikkiCasualty(s, army, units.reduce((x, u) => x + (t.start[u.id] ?? 0), 0) - troops);
     const alive = units.filter((u) => u.troops > 0);

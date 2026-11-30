@@ -10,6 +10,9 @@ import { defenderSupports, supportArmies } from './combat';
 import { tsukaiLabel, tsukaiOf } from './ranks';
 import type { Army, GameState, General } from './types';
 import { TRAITS } from '../data/traits';
+import { onOf } from './on';
+import { goodBondOf } from './bushi';
+import { presOf } from './court';
 import { armyHas, CHIKUJO_GATE, govTrait, GUNSHI_COURIER, GUNSHI_RANGE, HOJUTSU_GUN, traitOf } from './traits';
 
 export type TTerrain = 'P' | 'F' | 'H' | 'R' | 'S' | 'C' | 'K' | 'W' | 'G';
@@ -75,12 +78,14 @@ export interface TUnit {
   cmd?: boolean; // この手番に指揮下にある（本陣の近く、または伝令を受けた）
   hidden?: boolean; // 伏兵（敵から見えない。動くか仕掛けると現れる）
   ninja?: boolean; sneaked?: boolean; // 忍びの部隊と、忍び込みを使ったか（合戦に一度）
+  cho?: 'turn' | 'idle'; choSide?: Side; turned?: Side; // 合戦の前の調略: 寝返りの約束（3手目に choSide へ）・日和見。turned: 寝返って移った側
   kcalm?: number; kby?: boolean; // 虚報: 我に返った直後の手番（掛からない）・虚報で乱れている
   cha?: number; morale0?: number; cheers?: number; // 鼓舞: 率いる武将の魅力、合戦が始まった時の士気（鼓舞で戻せる上限）、使った回数
 }
 // 伝令: 本陣から range 以内は自由に指揮、外の部隊は伝令（手番ごとに couriers 回）で指揮する
 export interface Command { clan: string; range: number; couriers: number; left: number; label: string; tsukai: string[]; }
 export interface Tactical {
+  choLeft?: Record<Side, number>; // 合戦の前の調略の残り回数
   kyo?: Record<Side, { who: string | null; int: number; left: number; at: number }>; // 虚報（総大将・軍師の大計略）: 使う者・知略・残り回数・使った刻
   kind: 'field' | 'siege';
   w: number; h: number; tiles: TTerrain[]; gates: Record<number, number>; gateMax: number;
@@ -342,7 +347,7 @@ export function createTactical(s: GameState, a: Army, target: Target, playerSide
     t.log.push('内応者が城門を開いた！城兵は動揺している。');
   }
   t.horse = [t.attackerClan, t.defenderClan].filter((c): c is string => !!c && hasProduct(s, c, 'horse'));
-  setupKyo(t, s); return t;
+  setupKyo(t, s); setupCho(t, s); return t;
 }
 
 // 包囲の続き: 先月の盤面（門の傷・部隊の位置）から始める。兵と士気は今の軍団・城兵に合わせる
@@ -399,7 +404,7 @@ function resumeSiege(s: GameState, save: NonNullable<GameState['sieges']>[number
   const store = castle.store ?? 0;
   t.log = [`${castle.name}攻め、包囲${save.months + 1}か月目。先月の続きから（門の傷はそのまま）。城兵${Math.round(castle.garrison)}${store <= 0 ? '・城の兵糧は尽きている' : ''}。`];
   t.horse = [t.attackerClan, t.defenderClan].filter((c): c is string => !!c && hasProduct(s, c, 'horse'));
-  setupKyo(t, s); return t;
+  setupKyo(t, s); setupCho(t, s); return t;
 }
 
 function moveOffGate(t: Tactical, u: TUnit) {
@@ -485,7 +490,7 @@ export function routAt(t: Tactical, u: TUnit): number {
 
 export function unitReach(t: Tactical, u: TUnit): Map<number, number> {
   const cost = new Map<number, number>([[u.tile, 0]]);
-  if (u.out || u.moved || u.acted || u.confused > 0) return new Map();
+  if (u.out || u.moved || u.acted || u.confused > 0 || u.cho === 'idle') return new Map(); // 日和見の隊は動かない
   const zoc = new Set<number>();
   for (const e of t.units) if (!e.out && e.side !== u.side && !e.routed && !e.hidden) for (const j of tNeighbors(t, e.tile)) zoc.add(j);
   const occ = new Set(t.units.filter((x) => !x.out && x.id !== u.id).map((x) => x.tile));
@@ -525,7 +530,7 @@ export function canBow(t: Tactical, u: TUnit) {
 }
 
 export function unitActions(t: Tactical, u: TUnit): TAction[] {
-  if (u.out || u.acted || u.routed || u.confused > 0) return [];
+  if (u.out || u.acted || u.routed || u.confused > 0 || u.cho === 'idle') return [];
   const out: TAction[] = [];
   const adj = tNeighbors(t, u.tile);
   for (const e of t.units) {
@@ -848,6 +853,7 @@ function burn(t: Tactical, s: GameState) {
 // ───────── 手番 ─────────
 function startPhase(t: Tactical, side: Side, s?: GameState) {
   t.phase = side;
+  if (side === 'A' && t.turn === CHO.TURN_AT) for (const u of t.units) if (u.cho === 'turn' && !u.out && !u.routed) { u.side = u.choSide!; u.turned = u.choSide; u.cho = undefined; u.hq = false; u.hidden = false; t.log.push(`${u.name}が寝返った！`); } // 寝返りの約束: 3手目のはじめに相手の側へ
   // 大筒: 攻め手の手番ごとに、残りの最も少ない城門を撃つ
   if (side === 'A' && t.cannon && t.turn > 1) {
     const g = Object.keys(t.gates).map(Number).filter((x) => t.gates[x] > 0).sort((x, y) => t.gates[x] - t.gates[y])[0];
@@ -1034,4 +1040,60 @@ export function aiKyo(t: Tactical, s: GameState, side: Side) {
   if (!kyoReady(t, side)) return;
   const mine = t.units.filter((u) => u.side === side && !u.out), foes = t.units.filter((u) => u.side !== side && !u.out && !u.hidden);
   if (foes.some((e) => mine.some((m) => tDist(t, m.tile, e.tile) <= KYO.AI_NEAR)) && kyoExpect(t, side) >= KYO.AI_EXPECT) kyoho(t, s, side);
+}
+
+// ───────── 合戦の前の調略 DESIGN: 城の調略（内応）と同じ見込みの式を、合戦の部隊に ─────────
+// 使うのは虚報と同じ者（総大将か軍師のうち知略の最も高い者。知略60から）。回数は1回、知略80以上で2回。合戦の始め（1手目）にだけ使える
+// 的: 敵の武将の隊（総大将・当主・一門・主人公・武将のいない隊は除く）
+// 見込み＝0.15＋(知略差)÷100＋相手の恩の低さ（恩0で+20%）＋外様（他家から来た・外の官）+10%＋縁+15%＋威信差÷200＋兵力が1.5倍以上で+10%（5%〜60%）
+// 見込みの前半で寝返り（3手目に味方へ。合戦の後、その武将は自家に仕える）、後半で日和見（合戦の間、動かず攻めない）。外れれば1割で露見し、その隊の士気+0.1
+export const CHO = { MIN: 60, TWO: 80, P0: 0.15, LO: 0.05, HI: 0.6, OUTER: 0.1, WIN: 0.1, WIN_RATIO: 1.5, TURN_AT: 3, EXPOSE: 0.1, EXPOSE_MORALE: 0.1, WARN: 0.25 };
+const sideClan = (t: Tactical, side: Side) => (side === 'A' ? t.attackerClan : t.defenderClan);
+export function choChance(t: Tactical, s: GameState, side: Side, e: TUnit): number {
+  const k = t.kyo?.[side]; if (!k?.who || !e.general) return 0;
+  const me = s.generals[k.who], g = s.generals[e.general];
+  const myClan = sideClan(t, side), their = sideClan(t, side === 'A' ? 'D' : 'A');
+  const pw = (sd: Side) => t.units.filter((u) => u.side === sd && !u.out).reduce((x, u) => x + power(t, u), 0);
+  const win = pw(side) >= CHO.WIN_RATIO * pw(side === 'A' ? 'D' : 'A') ? CHO.WIN : 0;
+  const pres = myClan && their ? (presOf(s, myClan) - presOf(s, their)) / 200 : 0;
+  const outer = g.formerClan || g.tozama || g.outer ? CHO.OUTER : 0;
+  return Math.max(CHO.LO, Math.min(CHO.HI, CHO.P0 + (me.int - g.int) / 100 + R.onPlot(onOf(g)) + outer + (goodBondOf(me, g) ? R.BOND_PLOT : 0) + pres + win));
+}
+export function choTargets(t: Tactical, s: GameState, side: Side): TUnit[] {
+  return t.units.filter((u) => u.side !== side && !u.out && !u.routed && u.general && !u.hq && (u.role === 'main' || u.role === 'deputy') && !u.cho && !u.turned && (() => { const g = s.generals[u.general!]; return !g.kin && g.id !== s.hero?.id && !Object.values(s.clans).some((c) => c.leader === g.id); })());
+}
+export const choReady = (t: Tactical, side: Side) => !!t.choLeft && t.choLeft[side] > 0 && t.turn === 1 && !t.over && !!kyoUser(t, side);
+export function setupCho(t: Tactical, s: GameState) {
+  if (t.choLeft) return;
+  const n = (side: Side) => { const k = t.kyo?.[side]; return k?.who && k.int >= CHO.MIN ? (k.int >= CHO.TWO ? 2 : 1) : 0; };
+  t.choLeft = { A: n('A'), D: n('D') };
+  for (const side of ['A', 'D'] as Side[]) if (side !== t.playerSide) aiCho(t, s, side); // 自動の側は合戦の始めに掛ける
+}
+export function doCho(t: Tactical, s: GameState, side: Side, e: TUnit): string {
+  if (!choReady(t, side) || !choTargets(t, s, side).includes(e)) return '';
+  t.choLeft![side]--;
+  const p = choChance(t, s, side, e), r = rand(s), who = s.generals[t.kyo![side].who!]?.name ?? '';
+  let m: string;
+  if (r < p / 2) { e.cho = 'turn'; e.choSide = side; m = `${who}の調略に${e.name}が応じ、内通を約した（${CHO.TURN_AT}手目に寝返る）。`; }
+  else if (r < p) { e.cho = 'idle'; m = `${who}の調略に${e.name}は日和見を約した（合戦の間、動かない）。`; }
+  else if (rand(s) < CHO.EXPOSE) { e.morale += CHO.EXPOSE_MORALE; m = `${who}の調略は露見した。${e.name}は見くびられたと奮い立った。`; }
+  else m = `${who}の調略に${e.name}は応じなかった。`;
+  if (side === t.playerSide || e.side === t.playerSide) t.log.push(side === t.playerSide ? m : e.cho ? m.replace(/（.*?）/, '') : ''); // 相手の調略は、こちらには知らされない（寝返った時に分かる）
+  t.log = t.log.filter(Boolean);
+  return m;
+}
+// 自動の側: 見込み×兵の多い隊から掛ける
+export function aiCho(t: Tactical, s: GameState, side: Side) {
+  while (choReady(t, side)) {
+    const c = choTargets(t, s, side).map((u) => ({ u, p: choChance(t, s, side, u) })).sort((a, b) => b.p * b.u.troops - a.p * a.u.troops)[0];
+    if (!c) break;
+    const silent = t.log.length; doCho(t, s, side, c.u); t.log.length = silent; // 自動の側の調略は記録に出さない（寝返り・日和見は、合戦の中で分かる）
+  }
+}
+// 遊び手の隊の怪しさ（相手が調略を掛けられる時、見込みが25%以上の隊）
+export function choWarnings(t: Tactical, s: GameState): { u: TUnit; p: number }[] {
+  const side = t.playerSide; if (!side) return [];
+  const foe: Side = side === 'A' ? 'D' : 'A';
+  if (!t.choLeft || !(t.kyo?.[foe].who && t.kyo[foe].int >= CHO.MIN)) return [];
+  return choTargets(t, s, foe).map((u) => ({ u, p: choChance(t, s, foe, u) })).filter((x) => x.p >= CHO.WARN).sort((a, b) => b.p - a.p);
 }
