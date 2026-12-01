@@ -434,7 +434,7 @@ function spotsHtml(st: GameState) {
 function tobatsuBtns(st: GameState): string {
   const ronin = !H.heroOf(st)!.clan, out: string[] = [];
   const c = st.castles[st.hero!.town];
-  if (MS.nozokuHere(st)) { const w = MS.nozokuBlock(st); out.push(`<button class="hr-spot" data-h="nozoku" ${w ? 'disabled' : ''}><b>野盗退治</b><span>${esc(w ?? `治安の悪い村から頼まれる。${ronin ? '配下と牢人衆' : '家臣と兵'}を連れ、槍働きの盤で野盗を討ち払う（${ronin ? `礼金${MS.MEI.NOZOKU_GOLD}貫・治安の名` : `治安+5・功績+${MS.MEI.NOZOKU_MERIT}・覚え+${MS.MEI.NOZOKU_FAVOR}`}・1旬）`)}</span></button>`); }
+  if (MS.nozokuHere(st)) { const w = MS.nozokuBlock(st); out.push(`<button class="hr-spot" data-h="nozoku" ${w ? 'disabled' : ''}><b>野盗退治</b><span>${esc(w ?? `治安の悪い村から頼まれる。${ronin ? '配下と牢人衆' : MS.tobatsuYoriko(st).length ? '家臣・寄子と兵' : '家臣と兵'}を連れ、槍働きの盤で野盗を討ち払う（${ronin ? `礼金${MS.MEI.NOZOKU_GOLD}貫・治安の名` : `治安+5・功績+${MS.MEI.NOZOKU_MERIT}・覚え+${MS.MEI.NOZOKU_FAVOR}`}・1旬）`)}</span></button>`); }
   if (MS.nobushiHere(st)) { const w = MS.nobushiBlock(st); out.push(`<button class="hr-spot" data-h="nobushi" ${w ? 'disabled' : ''}><b>野武士退治</b><span>${esc(w ?? `残り火${Math.round(c.ember ?? 0)}。${MS.nobushiName(st)}が野武士になって村を荒らしている。討ち払えば残り火−${MS.MEI.NOBUSHI_EMBER}・治安+${MS.MEI.NOBUSHI_CHIAN}（${ronin ? `礼金${MS.MEI.NOBUSHI_GOLD}貫・名声+${MS.MEI.NOBUSHI_FAME}` : `功績+${MS.MEI.NOBUSHI_MERIT}・覚え+${MS.MEI.NOBUSHI_FAVOR}`}・1旬）。負ければ残り火+${MS.MEI.NOBUSHI_LOSE}。残り火が高いほど手強い`)}</span></button>`); }
   return out.join('');
 }

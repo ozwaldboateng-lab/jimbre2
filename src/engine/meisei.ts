@@ -4,6 +4,7 @@
 import { addFame, followersOf, isRonin, noteSeen, renown, RONIN, type Kei } from './roninplay';
 import { kindOf, newBan, type Ban, type BanSetup, type BKind, type Who } from './ban';
 import { retainersOf } from './kashin';
+import { yorikoOf } from './yorioya';
 import { hexDist } from './map';
 import { hpMax, hpOf, lv, spendHp } from './skill';
 import * as R from './rules';
@@ -14,7 +15,7 @@ export type { Kei };
 export { renown, noteSeen };
 export const KEI_NAME: Record<Kei, string> = { bu: '武', sen: '戦', gun: '軍略', fu: '普請', chi: '治安', bun: '文', cho: '諜報' };
 export const FUDA: Record<Kei, string> = { bu: '槍の名手', sen: '戦上手', gun: '軍略家', fu: '築城の達者', chi: '野盗狩り', bun: '風流人', cho: '目利きの忍び' };
-export const MEI = { FUDA_AT: 8, FUDA_MAX: 2, FORGET_AFTER: 2, SPOT_KEEP: 36, DOJO_GOLD: 100, DOJO_FAME: 4, DOJO_HP: 15, NOZOKU_GOLD: 120, NOZOKU_FAME: 3, NOZOKU_MERIT: 6, NOZOKU_FAVOR: 1, NOBUSHI_AT: 30, NOBUSHI_EMBER: 20, NOBUSHI_CHIAN: 5, NOBUSHI_LOSE: 5, NOBUSHI_GOLD: 200, NOBUSHI_FAME: 5, NOBUSHI_MERIT: 15, NOBUSHI_FAVOR: 2, FUSHIN_GOLD: 150, FUSHIN_FAME: 2, RENGA_COST: 50, RENGA_FAME: 2, RENGA_REL: 4, INFO_GOLD: 150, INFO_FAME: 2, INFO_REL: 5, KENSAKU_FAME: 3, KENSAKU_REL: 6 };
+export const MEI = { FUDA_AT: 8, FUDA_MAX: 2, FORGET_AFTER: 2, SPOT_KEEP: 36, DOJO_GOLD: 100, DOJO_FAME: 4, DOJO_HP: 15, NOZOKU_GOLD: 120, NOZOKU_FAME: 3, NOZOKU_MERIT: 6, NOZOKU_FAVOR: 1, NOBUSHI_AT: 30, NOBUSHI_EMBER: 20, NOBUSHI_CHIAN: 5, NOBUSHI_LOSE: 5, NOBUSHI_GOLD: 200, NOBUSHI_FAME: 5, NOBUSHI_MERIT: 15, NOBUSHI_FAVOR: 2, YK_REL: 2, YK_MERIT: 3, FUSHIN_GOLD: 150, FUSHIN_FAME: 2, RENGA_COST: 50, RENGA_FAME: 2, RENGA_REL: 4, INFO_GOLD: 150, INFO_FAME: 2, INFO_REL: 5, KENSAKU_FAME: 3, KENSAKU_REL: 6 };
 type MX = { renown?: Partial<Record<Kei, number>>; fameAt?: Record<number, { n: number; t: number }>; fameTurn?: number; dojoWon?: Record<number, number>; nozoku?: Record<number, number>; nobushi?: Record<number, number>; fuUke?: Record<number, number>; renga?: number; infoSold?: Record<string, number>; kensaku?: number; seen?: Record<number, number> };
 const X = (s: GameState) => s.hero! as NonNullable<GameState['hero']> & MX;
 const used = (s: GameState) => { s.hero!.jun++; };
@@ -77,11 +78,17 @@ export function roninPieces(s: GameState): BanSetup['me'] {
   for (let i = 0; i < mobs; i++) out.push({ kind: (['ashi', 'yumi', 'ashi'] as BKind[])[i], who: null });
   return out;
 }
-// 仕官した後の駒: 主人公（騎馬）・家臣（病・役目のない者、四人まで）・足りなければ兵で四駒まで
+// 連れて行ける寄子: 同じ城下にいて、病・捕らわれ・城主などの役目・軍勢・小役の務め中でない者
+export function tobatsuYoriko(s: GameState): General[] {
+  const H = s.hero!, busy = new Set(((H as { taba?: { items: { who?: string; ok?: boolean }[] } }).taba?.items ?? []).filter((x) => x.ok === undefined && x.who).map((x) => x.who!));
+  return yorikoOf(s).filter((y) => y.loc === H.town && !y.sick && y.status === 'free' && y.army === null && !busy.has(y.id));
+}
+// 仕官した後の駒: 主人公（騎馬）・家臣と寄子（病・役目のない者。家臣を先に、合わせて四人まで）・足りなければ兵で四駒まで
 function servedPieces(s: GameState): BanSetup['me'] {
   const g = me(s);
   const out: BanSetup['me'] = [{ kind: 'kiba', who: { name: g.name, bra: g.bra, int: g.int, lea: g.lea, gid: g.id, hero: true, yari: lv(s, 'yari'), hpRate: Math.max(0.2, hpOf(s) / hpMax(s)) } }];
-  for (const k of retainersOf(s).filter((x) => !x.sick && ['free', 'kashin'].includes(x.status)).slice(0, 4)) out.push({ kind: kindOf(k), who: { name: k.name, bra: k.bra, int: k.int, lea: k.lea, gid: k.id } });
+  const named = [...retainersOf(s).filter((x) => !x.sick && ['free', 'kashin'].includes(x.status)), ...tobatsuYoriko(s)].filter((x, i, a) => a.indexOf(x) === i).slice(0, 4);
+  for (const k of named) out.push({ kind: kindOf(k), who: { name: k.name, bra: k.bra, int: k.int, lea: k.lea, gid: k.id } });
   for (let i = 0; out.length < 4; i++) out.push({ kind: (['ashi', 'yumi', 'ashi'] as BKind[])[i % 3], who: null });
   return out;
 }
@@ -93,13 +100,20 @@ export function nozokuBan(s: GameState): Ban {
   for (const p of b.pieces) if (p.side === 'foe') p.name = `野盗の${p.name.replace(/^敵の/, '')}`;
   return b;
 }
+// 勝った時、連れて行った寄子は親しさ+2・功績+3
+function ykReward(s: GameState, b: Ban): string {
+  const ids = new Set(yorikoOf(s).map((y) => y.id)), H = s.hero! as { rel: Record<string, number> };
+  const ys = b.pieces.filter((p) => p.gid && ids.has(p.gid) && !p.hero).map((p) => s.generals[p.gid!]);
+  for (const y of ys) { H.rel[y.id] = Math.min(100, (H.rel[y.id] ?? 0) + MEI.YK_REL); y.merit += MEI.YK_MERIT; }
+  return ys.length ? `寄子の${ys.map((y) => y.name).join('・')}も手柄を立てた（親しさ+${MEI.YK_REL}・功績+${MEI.YK_MERIT}）。` : '';
+}
 export function applyNozoku(s: GameState, b: Ban): Act {
   used(s);
   const H = X(s), c = town(s);
   (H.nozoku ??= {})[H.town] = s.turn;
   const hp = b.pieces.find((p) => p.hero);
   if (hp && hp.hp < hp.maxhp) spendHp(s, Math.round((1 - Math.max(0, hp.hp) / hp.maxhp) * 30));
-  if (b.over === 'win' && !isRonin(s)) { c.chian = clamp(c.chian + 5); me(s).merit += MEI.NOZOKU_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOZOKU_FAVOR); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・治安+5・功績+${MEI.NOZOKU_MERIT}・主君の覚え+${MEI.NOZOKU_FAVOR}）。` }; } // 仕官した後: 礼金の代わりに功績と覚え
+  if (b.over === 'win' && !isRonin(s)) { c.chian = clamp(c.chian + 5); me(s).merit += MEI.NOZOKU_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOZOKU_FAVOR); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・治安+5・功績+${MEI.NOZOKU_MERIT}・主君の覚え+${MEI.NOZOKU_FAVOR}）。${ykReward(s, b)}` }; } // 仕官した後: 礼金の代わりに功績と覚え
   if (b.over === 'win') { s.hero!.gold += MEI.NOZOKU_GOLD; c.chian = clamp(c.chian + 5); renown(s, 'chi', MEI.NOZOKU_FAME); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・礼金${MEI.NOZOKU_GOLD}貫・名声+${MEI.NOZOKU_FAME}・治安）。村の治安が上がった。` }; }
   return { ok: true, text: `野盗を討ち払えなかった（討ち取り${b.kills}）。村人は落胆している。` };
 }
@@ -128,7 +142,7 @@ export function applyNobushi(s: GameState, b: Ban): Act {
     const head = `${c.name}の村を荒らす野武士（${nobushiName(s)}）を討ち払った（討ち取り${b.kills}・残り火−${MEI.NOBUSHI_EMBER}・治安+${MEI.NOBUSHI_CHIAN}`;
     if (isRonin(s)) { s.hero!.gold += MEI.NOBUSHI_GOLD; renown(s, 'chi', MEI.NOBUSHI_FAME); return { ok: true, text: `${head}・礼金${MEI.NOBUSHI_GOLD}貫・名声+${MEI.NOBUSHI_FAME}）。` }; }
     me(s).merit += MEI.NOBUSHI_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOBUSHI_FAVOR);
-    return { ok: true, text: `${head}・功績+${MEI.NOBUSHI_MERIT}・主君の覚え+${MEI.NOBUSHI_FAVOR}）。` };
+    return { ok: true, text: `${head}・功績+${MEI.NOBUSHI_MERIT}・主君の覚え+${MEI.NOBUSHI_FAVOR}）。${ykReward(s, b)}` };
   }
   c.ember = clamp((c.ember ?? 0) + MEI.NOBUSHI_LOSE);
   return { ok: true, text: `野武士を討ち払えなかった（討ち取り${b.kills}）。残党は勢いづいている（残り火+${MEI.NOBUSHI_LOSE}）。` };
