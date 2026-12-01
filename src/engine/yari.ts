@@ -1,10 +1,11 @@
 // 武将で遊ぶ（物語の外）: 槍働きと論功行賞。
 // 主人公の加わった軍勢（率いる軍勢も）が戦った月の終わりに、主人公自身の働き（首級）が決まり、名のある敵将が一騎討ちを挑んでくることがある。
 // 働きは「手柄」として積もり、次に主君の城へ登城した時の論功行賞で、感状・金・名物・覚えになって返ってくる
+import { takeHead } from './kubi';
 import type { Act } from './hero';
 import { MEIBUTSU } from './meibutsu';
 import { lv, spendHp } from './skill';
-import { addLog, rand } from './state';
+import { rand } from './state';
 import type { Army, BattleReport, GameState } from './types';
 import type { Target } from './move';
 import { ronkoStart } from './yorioya';
@@ -69,11 +70,8 @@ export function fightDuel(s: GameState, result?: boolean): Act & { won?: boolean
   const won = result ?? rand(s) < duelChance(s, f.id);
   if (won) {
     const d = deedsOf(s); d.duel++; d.kubi++; H.kubi = (H.kubi ?? 0) + 1;
-    const merit = YARI.DUEL_MERIT + Math.round(f.bra / 5);
-    me.merit += merit; H.fame = Math.min(100, (H.fame ?? 0) + YARI.DUEL_FAME);
-    f.sick = Math.max(f.sick ?? 0, 2);
-    addLog(s, `${me.name}が一騎討ちで${f.name}を打ち負かした。`, 'battle', true);
-    return { ok: true, won, who: f.id, line: '……見事。この傷、忘れぬぞ', text: `一騎討ちで${f.name}を打ち負かした。${f.name}は深手を負って退いた。功績+${merit}・名声+${YARI.DUEL_FAME}。` };
+    const t = takeHead(s, f, 'duel', '一騎討ち'); // 首: 相手の格で討ち死にの見込みと報いが決まる
+    return { ok: true, won, who: f.id, line: f.status === 'dead' ? undefined : '……見事。この傷、忘れぬぞ', text: `一騎討ちで${f.name}を打ち負かした。${t}` };
   }
   spendHp(s, YARI.DUEL_HP);
   if (rand(s) < 0.4) me.sick = Math.max(me.sick ?? 0, 1);

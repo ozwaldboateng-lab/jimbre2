@@ -12,6 +12,7 @@ import * as M from '../engine/maeda';
 import * as T from '../engine/trade';
 import * as CR from '../engine/career';
 import * as HS from '../engine/homenshin';
+import * as KB from '../engine/kubi';
 import * as RP from '../engine/roninplay';
 import * as KS from '../engine/kashin';
 import * as HC from '../engine/heroCastle';
@@ -256,6 +257,7 @@ function meInfo(st: GameState) {
     ...(L && L.id !== me.id ? [['主君の覚え', `${Hh.favor}${bar(Hh.favor, 100)}`] as [string, string]] : []),
     ...([['名声', `${Hh.fame ?? 0}${fd.length ? `・札${fd.map((x) => `「${esc(x.name)}」`).join('')}` : ''}`] as [string, string]]),
     ...(sks ? [['技能', sks] as [string, string]] : []),
+    ...(KB.kubichoOf(st).length ? [['首帳', KB.kubichoOf(st).slice(-4).reverse().map((k) => `${esc(k.name)}（${KB.KUBI_NAME[k.grade]}）`).join('・') + (KB.kubichoOf(st).length > 4 ? `ほか${KB.kubichoOf(st).length - 4}` : '')] as [string, string]] : []), // 討ち取った名のある将
   ];
   return `<h4 class="hr-sub">わが身</h4><div class="hr-me">${myFace(st, 72)}<div><b>${esc(me.name)}</b><span>${me.clan ? `${esc(clanName(st, me.clan))}家・${CR.freeHero(st) ? LD.tierName(st) : R.RANK_NAME[me.rank]}` : '浪人'}${Hh.title ? `・${esc(Hh.title)}` : ''}${age ? `・${age}` : ''}</span><span>武${me.bra}・知${me.int}・統${me.lea}・魅${me.cha}</span><span>手元${Hh.gold.toLocaleString('ja-JP')}貫・進物${Hh.goods}</span></div></div><dl class="hr-kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 }

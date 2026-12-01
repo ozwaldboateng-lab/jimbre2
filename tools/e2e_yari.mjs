@@ -20,6 +20,7 @@ for (let k = 0; k < 8 && !done; k++) {
   await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(300);
   await p.click('#hero [data-h="rest"]'); await p.waitForFunction(() => !document.querySelector('#hero .hr-busy'), null, { timeout: 120000 }); await p.waitForTimeout(300);
   const say = () => p.$eval('#hero .hr-say', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => '');
+  for (let n = 0; n < 6 && !(await p.$('#hero [data-h="duel-yes"]')); n++) { const c = (await p.$('#hero [data-h="say-close"]')) ?? (await p.$('#hero [data-h="report-ok"]')); if (!c) break; await c.click(); await p.waitForTimeout(150); } // 休んだ結果・月の報告を閉じると、翌月の知らせ（一騎討ちの挑み）が出る
   const duel = await p.$('#hero [data-h="duel-yes"]');
   console.log(k, 'duel offered', !!duel, '| report visible', !!(await p.$('#hero [data-h="report-ok"]')));
   if (!duel) { await p.close(); continue; }

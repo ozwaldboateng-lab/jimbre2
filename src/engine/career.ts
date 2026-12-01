@@ -218,7 +218,8 @@ export function lifeSummary(s: GameState, how: 'retire' | 'death' | 'fall' | 'te
   const verdict = top === '家中第一の臣' ? '主家の柱として名を残した。' : top === '国持ち' ? '国を持たせた大名として名を残した。' : top === '一城の主' ? '一城を預かる身として、家を後へつないだ。' : top === '一家の主' ? '侍大将として家を立て、後へつないだ。' : '槍一筋に生き、名を残した。';
   const serve = (H.career?.served ?? []).length ? `仕えた家: ${[...(H.career!.served ?? [])].join('・')}。` : '';
   const how0 = how === 'tenka' ? `主家の${clanName(s, me.clan ?? s.player)}家が天下を一つにした。${me.name}はその世を見届けた` : how === 'retire' ? `${me.name}は家督を譲って隠居した` : how === 'death' ? `${me.name}は世を去った` : `${clanName(s, me.clan ?? s.player)}家は滅んだ`;
-  return [`${how0}（${s.year}年・${ageOf(s)}歳、${years}年を生きた）。到達: ${top}。${verdict}${serve}`,
+  const kc = ((H as { kubicho?: { name: string }[] }).kubicho ?? []), kubi = kc.length ? `討ち取った名のある将: ${kc.map((k) => k.name).join('・')}。` : ''; // 首帳
+  return [`${how0}（${s.year}年・${ageOf(s)}歳、${years}年を生きた）。到達: ${top}。${verdict}${serve}${kubi}`,
     `功績${Math.round(me.merit)}・主君の覚え${H.favor}・果たした主命${H.done}${H.ie ? `・家中${H.ie.kachu}・手勢${H.ie.shu}` : ''}${chian !== null ? `・治めた城の治安${chian}` : ''}・友${friends}人`];
 }
 export const canRetire = (s: GameState) => freeHero(s) && !s.hero!.over && (ageOf(s) >= CAREER.RETIRE_AGE || hasStep(s, 'kuni'));

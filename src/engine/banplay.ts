@@ -2,9 +2,10 @@
 import { autoAll, BAN, BKind, ikkiBan, hero as heroPiece, kindOf, MOCHI_NAME, newBan, type Ban, type BanSetup, type Mochi, type Who } from './ban';
 import { banPendOf, clearBanPend, deedsOf, YARI } from './yari';
 import { retainersOf } from './kashin';
+import { retainerFall, takeHead } from './kubi';
 import { pushKumi } from './kumiev';
 import { hpMax, hpOf, lv, spendHp } from './skill';
-import { addLog, rand } from './state';
+import { rand } from './state';
 import { rivalOf, yoriBan } from './yorioya';
 import type { GameState, General } from './types';
 
@@ -80,10 +81,11 @@ export function applyBan(s: GameState, b: Ban): string[] {
   d.kubi += kubi; d.duel += duels; Hh.kubi = (Hh.kubi ?? 0) + kubi;
   const merit = Math.round(b.tegara * BANW.MERIT * (P?.yori ? BANW.SEEN : 1)); me.merit += merit; // 寄親が同じ軍勢にいれば1.5倍
   const fame = Math.floor(b.tegara / BANW.FAME_PER) + duels * YARI.DUEL_FAME; Hh.fame = Math.min(100, (Hh.fame ?? 0) + fame);
-  for (const p of shoDown) { const g = p.gid ? s.generals[p.gid] : null; if (g && g.status !== 'dead') { g.sick = Math.max(g.sick ?? 0, BANW.SHO_SICK); addLog(s, `${me.name}が${g.name}に深手を負わせた。`, 'battle', true); } }
+  const heads: string[] = []; // 実在の敵将の首: 相手の格で討ち死にの見込みと報いが決まる（kubi.ts）。一騎討ちで勝った相手は見込みが高い
+  for (const p of shoDown) { const g = p.gid ? s.generals[p.gid] : null; if (g && g.status !== 'dead') heads.push(takeHead(s, g, (b.duelWon ?? []).includes(p.name) ? 'duel' : 'ban', `${P?.foeName ?? '敵'}との合戦`)); }
   const how = { win: '目の前の敵を討ち払った', lose: '手傷を負って後ろへ運ばれた', retreat: '持ち場へ退いた', time: b.end === 'shingari' ? '殿を務めた' : '槍を収めた' }[b.over ?? 'time'];
   out.push(`槍働き（${P?.foeName ?? '敵'}との合戦）: ${how}。討ち取り${b.kills}${b.log.some((t) => t.startsWith('一番槍')) ? '・一番槍' : ''}${duels ? `・一騎討ちの勝ち${duels}` : ''}${b.duelLost ? `・一騎討ちの負け${b.duelLost}` : ''}。手柄${b.tegara}（功績+${merit}${fame ? `・名声+${fame}` : ''}${kubi ? `・首級${kubi}` : ''}）。`);
-  for (const p of shoDown) if (p.gid) out.push(`${p.name}は深手を負って退いた。`);
+  out.push(...heads.filter(Boolean));
   out.push(...yoriBan(s, b.tegara, b.rivalTegara, !!P?.yori));
   settle(s, b, out);
   return out;
@@ -103,8 +105,9 @@ function settle(s: GameState, b: Ban, out: string[]) {
   }
   // 配下の成長: 盤で戦った配下は経験を積み（加わって1・討ち取りごとに2・傷を10以上与えて1）、8（その能力が70を超えると、超えた分の半分を足す）たまるごとに、乗った駒の能力が1上がる（足軽は武勇、弓は知略、鉄砲は低いほう。95まで）
   const KX = Hh as typeof Hh & { kexp?: Record<string, number> };
+  if (!b.dojo) for (const p of b.pieces) if (p.side === 'me' && p.gid && !p.hero && !p.npc && !p.alive && !p.gone) { const g = s.generals[p.gid]; const t = g ? retainerFall(s, g, '槍働き') : ''; if (t) out.push(t); } // 家臣も敵将と同じ決まりで討ち死にがある
   for (const p of b.pieces) if (p.side === 'me' && p.gid && !p.hero && !p.npc) {
-    const g = s.generals[p.gid]; if (!g) continue;
+    const g = s.generals[p.gid]; if (!g || g.status === 'dead') continue;
     const ex = ((KX.kexp ??= {})[g.id] ?? 0) + 1 + (p.kills ?? 0) * 2 + ((p.dealt ?? 0) >= 10 ? 1 : 0);
     let left = ex;
     for (;;) {

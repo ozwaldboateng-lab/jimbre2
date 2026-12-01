@@ -32,7 +32,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc', mode: 'go' }, { width: 
   } else {
     await p.click('[data-h="ban-go"]'); await p.waitForTimeout(400);
     // 試しに、敵の一駒を名のある将にして主人公の隣へ置く
-    await p.evaluate(() => { const bn = window.__ban.b; const h = bn.pieces.find((x) => x.hero); const f = bn.pieces.find((x) => x.side === 'foe' && x.alive); f.sho = true; f.name = '試しの将'; f.bra = 70; h.x = 3; h.y = 5; f.x = 3; f.y = 4; window.__ban.render(); });
+    await p.evaluate(() => { const bn = window.__ban.b; const h = bn.pieces.find((x) => x.hero); const f = bn.pieces.find((x) => x.side === 'foe' && x.alive); f.sho = true; f.name = '岡部元信'; f.gid = 'okabe_motonobu'; f.bra = 70; h.x = 3; h.y = 5; f.x = 3; f.y = 4; window.__ban.render(); });
     await p.click('#ban .hero'); await p.waitForTimeout(100);
     const nb = await p.$('#ban [data-b="nanori"]'); console.log(vp.tag, '名乗るボタン', !!nb, nb ? await nb.textContent() : '');
     await nb.click(); await p.waitForTimeout(150);
@@ -49,6 +49,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc', mode: 'go' }, { width: 
     await p.click('#ban [data-b="close"]'); await p.waitForTimeout(300);
   }
   console.log(vp.tag, '結果:', await p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => ''));
+  { const t = await p.$eval('#hero', (e) => e.textContent).catch(() => ''); const head = /討ち取った（功績|深手を負わせたが/.test(t) || /首/.test(t); console.log(vp.tag, '首の知らせ:', (t.match(/[^。]*(首！|深手を負わせたが)[^。]*。/) ?? ['（見えない）'])[0].slice(0, 100)); }
   const m1 = await p.evaluate(() => { const s = window.__hero; return { merit: s.generals[s.hero.id].merit, fame: s.hero.fame ?? 0, deeds: s.hero.deeds, pend: !!s.hero.banPend }; });
   console.log(vp.tag, 'のち', JSON.stringify(m1));
   await p.screenshot({ path: `${out}/b3-after-${vp.tag}.png` });
