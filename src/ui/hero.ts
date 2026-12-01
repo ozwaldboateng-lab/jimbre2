@@ -425,10 +425,19 @@ function spotsHtml(st: GameState) {
   const hf = ryoOut ? null : CR.homenOf(st);
   const homen = ryoOut ? '' : hf ? `<button class="hr-spot main" data-h="pane" data-id="homen"><b>方面と主家との縁</b><span>${hf.castles.length}城・${FR.frontArmies(st, hf).length}軍勢。方面の目標を見る。謀反・出奔もここで</span></button>` : CR.freeHero(st) && H.heroOf(st)!.clan && !st.hero!.field && !H.inArmy(st) ? `<button class="hr-spot dim" data-h="pane" data-id="homen"><b>主家との縁</b><span>${CR.canRebel(st) === null ? '謀反を起こす・' : ''}出奔して浪人になる（他家に仕官し直せる）</span></button>` : '';
   const rk = YO.ronkoOf(st) ? `<button class="hr-spot main" data-h="ronko"><b>論功行賞を行う</b><span>${esc(YO.ronkoOf(st)!.foe)}との合戦の手柄${YO.ronkoOf(st)!.pool}を、寄子・家臣に配る（来月まで）</span></button>` : '';
-  return `${rk}${ryo}${shikan}${work}${prx}${ldb}${homen}${gov}${ask}${join}${adv}${sick}${trade}${mei}${secret}${spots.map((k) => `<button class="hr-spot" data-h="spot" data-id="${k}"><b>${H.SPOT_NAME[k]}</b><span>${desc[k]}</span></button>`).join('')}
+  const tob = CR.freeHero(st) && H.heroOf(st)!.clan ? tobatsuBtns(st) : ''; // 仕官した後の野盗・野武士退治（主家の城下）
+  return `${rk}${ryo}${shikan}${work}${prx}${ldb}${homen}${gov}${ask}${join}${adv}${sick}${trade}${mei}${secret}${tob}${spots.map((k) => `<button class="hr-spot" data-h="spot" data-id="${k}"><b>${H.SPOT_NAME[k]}</b><span>${desc[k]}</span></button>`).join('')}
     <button class="hr-spot dim" data-h="rest"><b>休む</b><span>1旬を過ごす</span></button>${ret}${(() => { const n = nextStory(st); return n ? `<button class="hr-spot" data-h="skip"><b>月日を送る</b><span>次の物語（${esc(n.when)}）まで時を跳ぶ。世の中の動きはそのまま、俸禄はまとめて</span></button>` : ''; })()}`;
 }
 // 浪人の城下: 陣借り・用心棒・指南・牢人衆・国衆の城（探る・旗揚げ）・仕官
+// 野盗退治・野武士退治の札（浪人はどこでも、仕官した後は主家の城下だけ）
+function tobatsuBtns(st: GameState): string {
+  const ronin = !H.heroOf(st)!.clan, out: string[] = [];
+  const c = st.castles[st.hero!.town];
+  if (MS.nozokuHere(st)) { const w = MS.nozokuBlock(st); out.push(`<button class="hr-spot" data-h="nozoku" ${w ? 'disabled' : ''}><b>野盗退治</b><span>${esc(w ?? `治安の悪い村から頼まれる。${ronin ? '配下と牢人衆' : '家臣と兵'}を連れ、槍働きの盤で野盗を討ち払う（${ronin ? `礼金${MS.MEI.NOZOKU_GOLD}貫・治安の名` : `治安+5・功績+${MS.MEI.NOZOKU_MERIT}・覚え+${MS.MEI.NOZOKU_FAVOR}`}・1旬）`)}</span></button>`); }
+  if (MS.nobushiHere(st)) { const w = MS.nobushiBlock(st); out.push(`<button class="hr-spot" data-h="nobushi" ${w ? 'disabled' : ''}><b>野武士退治</b><span>${esc(w ?? `残り火${Math.round(c.ember ?? 0)}。${MS.nobushiName(st)}が野武士になって村を荒らしている。討ち払えば残り火−${MS.MEI.NOBUSHI_EMBER}・治安+${MS.MEI.NOBUSHI_CHIAN}（${ronin ? `礼金${MS.MEI.NOBUSHI_GOLD}貫・名声+${MS.MEI.NOBUSHI_FAME}` : `功績+${MS.MEI.NOBUSHI_MERIT}・覚え+${MS.MEI.NOBUSHI_FAVOR}`}・1旬）。負ければ残り火+${MS.MEI.NOBUSHI_LOSE}。残り火が高いほど手強い`)}</span></button>`); }
+  return out.join('');
+}
 function roninSpots(st: GameState): string | null {
   if (!RP.isRonin(st)) return null;
   const Hh = st.hero!;
@@ -450,7 +459,7 @@ function roninSpots(st: GameState): string | null {
   }
   const c0 = st.castles[Hh.town], sp0 = H.spotsOf(st, c0);
   if (sp0.includes('dojo')) { const w = MS.dojoBlock(st), f = MS.dojoFoe(st); out.push(btn('dojoyaburi', '道場破り', w ?? `道場の師範（武勇${f.bra}）に他流試合を挑む。板の間で木刀の一本勝負、勝てば看板料${MS.MEI.DOJO_GOLD}貫と武の名（1旬）`, '', '', !!w)); }
-  if (MS.nozokuHere(st)) { const w = MS.nozokuBlock(st); out.push(btn('nozoku', '野盗退治', w ?? `治安の悪い村から頼まれる。配下と牢人衆を連れ、槍働きの盤で野盗を討ち払う（礼金${MS.MEI.NOZOKU_GOLD}貫・治安の名・1旬）`, '', '', !!w)); }
+  { const tb = tobatsuBtns(st); if (tb) out.push(tb); }
   if (MS.fushinHere(st)) { const w = MS.fushinBlock(st); out.push(btn('fuuke', '普請を請け負う', w ?? `国衆の城の石垣と堀を差配する（築城の段で稼ぎと名が増える・1旬）`, '', '', !!w)); }
   if (MS.rengaHere(st)) { const w = MS.rengaBlock(st); out.push(btn('renga', `連歌会に出る（${MS.MEI.RENGA_COST}貫）`, w ?? '魅力・茶道・弁舌で句を競い、文の名を上げる。城下の武将とも親しくなる（1旬・月に一度）', '', '', !!w)); }
   if (lh) { const w = MS.infoBlock(st); out.push(btn('info', '報せを売る', w ?? `探った敵の城の兵と守りの報せを、${esc(clanName(st, lh))}家に売る（金${MS.MEI.INFO_GOLD}貫・当主と親しく・諜報の名・1旬）`, '', '', !!w)); }
@@ -1057,13 +1066,14 @@ function onClick(e: Event) {
   if (h === 'fuuke') { void act(() => MS.fushinUke(s!), 'town', false, () => RK.fushinKake(s!, SK.lv(s!, 'chikujo'))); return; }
   if (h === 'renga') { const w = MS.rengaBlock(s); if (w) { say = { text: w }; render(); return; } ronScene(RK.rengaBeats(s), 'yashiki'); return; } // 連歌会: 宗匠の上の句に、下の句を選んで付ける
   if (h === 'info') { void act(() => MS.sellInfo(s!), 'tojo', false, (r) => RK.infoKake(s!, r.who, r.line)); return; }
-  if (h === 'dojoyaburi' || h === 'nozoku') {
+  if (h === 'dojoyaburi' || h === 'nozoku' || h === 'nobushi') {
     if (busy) return;
     const st = s;
     if (SK.isSick(st)) { say = { text: '病に伏していて、動けない。休んで治すしかない。' }; render(); return; }
     dlg = null;
     const intro = (beats: Beat[], go: () => void) => { if (kakeOn() && theater) theater(beats, go, undefined, opt(st)); else go(); }; // 盤の前の掛け合い（省く設定なら、すぐ盤へ）
     if (h === 'dojoyaburi') { const w = MS.dojoBlock(st); if (w) { say = { text: w }; render(); return; } intro(RK.dojoIntro(st), () => void openBan(MS.dojoBan(st), `${st.castles[st.hero!.town].name}の道場 ― 道場破り`, banColors(st)).then(async (r) => { const won = r.over === 'win', res = MS.applyDojo(st, won); H.note(st, res.text); say = { text: res.text, hold: true, kake: kakeOn() ? RK.dojoOutro(st, won) : undefined }; save(); render(); await advance(); })); return; }
+    if (h === 'nobushi') { const w = MS.nobushiBlock(st); if (w) { say = { text: w }; render(); return; } void openBan(MS.nobushiBan(st), `${st.castles[st.hero!.town].name}の村 ― 野武士退治`, banColors(st)).then(async (r) => { const res = MS.applyNobushi(st, r); H.note(st, res.text); say = { text: res.text, hold: true }; save(); render(); await advance(); }); return; }
     const w = MS.nozokuBlock(st); if (w) { say = { text: w }; render(); return; }
     intro(RK.nozokuIntro(st), () => void openBan(MS.nozokuBan(st), `${st.castles[st.hero!.town].name}の村 ― 野盗退治`, banColors(st)).then(async (r) => { const res = MS.applyNozoku(st, r); H.note(st, res.text); say = { text: res.text, hold: true, kake: kakeOn() ? RK.nozokuOutro(st, r.over === 'win') : undefined }; save(); render(); await advance(); }));
     return;

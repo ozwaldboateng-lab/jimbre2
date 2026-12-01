@@ -2,7 +2,8 @@
 // 名を売る手段: 武（道場破り）・戦（陣借り）・軍略（陣借りの軍議で献策）・普請（国衆の城の普請を請け負う）・治安（用心棒・野盗退治）・文（連歌会）・諜報（他家の城の報せを売る）
 // 何もしなければ名声は忘れられていく（浪人の間、二か月名を上げなければ毎月−1）
 import { addFame, followersOf, isRonin, noteSeen, renown, RONIN, type Kei } from './roninplay';
-import { newBan, type Ban, type BanSetup, type BKind, type Who } from './ban';
+import { kindOf, newBan, type Ban, type BanSetup, type BKind, type Who } from './ban';
+import { retainersOf } from './kashin';
 import { hexDist } from './map';
 import { hpMax, hpOf, lv, spendHp } from './skill';
 import * as R from './rules';
@@ -13,8 +14,8 @@ export type { Kei };
 export { renown, noteSeen };
 export const KEI_NAME: Record<Kei, string> = { bu: '武', sen: '戦', gun: '軍略', fu: '普請', chi: '治安', bun: '文', cho: '諜報' };
 export const FUDA: Record<Kei, string> = { bu: '槍の名手', sen: '戦上手', gun: '軍略家', fu: '築城の達者', chi: '野盗狩り', bun: '風流人', cho: '目利きの忍び' };
-export const MEI = { FUDA_AT: 8, FUDA_MAX: 2, FORGET_AFTER: 2, SPOT_KEEP: 36, DOJO_GOLD: 100, DOJO_FAME: 4, DOJO_HP: 15, NOZOKU_GOLD: 120, NOZOKU_FAME: 3, FUSHIN_GOLD: 150, FUSHIN_FAME: 2, RENGA_COST: 50, RENGA_FAME: 2, RENGA_REL: 4, INFO_GOLD: 150, INFO_FAME: 2, INFO_REL: 5, KENSAKU_FAME: 3, KENSAKU_REL: 6 };
-type MX = { renown?: Partial<Record<Kei, number>>; fameAt?: Record<number, { n: number; t: number }>; fameTurn?: number; dojoWon?: Record<number, number>; nozoku?: Record<number, number>; fuUke?: Record<number, number>; renga?: number; infoSold?: Record<string, number>; kensaku?: number; seen?: Record<number, number> };
+export const MEI = { FUDA_AT: 8, FUDA_MAX: 2, FORGET_AFTER: 2, SPOT_KEEP: 36, DOJO_GOLD: 100, DOJO_FAME: 4, DOJO_HP: 15, NOZOKU_GOLD: 120, NOZOKU_FAME: 3, NOZOKU_MERIT: 6, NOZOKU_FAVOR: 1, NOBUSHI_AT: 30, NOBUSHI_EMBER: 20, NOBUSHI_CHIAN: 5, NOBUSHI_LOSE: 5, NOBUSHI_GOLD: 200, NOBUSHI_FAME: 5, NOBUSHI_MERIT: 15, NOBUSHI_FAVOR: 2, FUSHIN_GOLD: 150, FUSHIN_FAME: 2, RENGA_COST: 50, RENGA_FAME: 2, RENGA_REL: 4, INFO_GOLD: 150, INFO_FAME: 2, INFO_REL: 5, KENSAKU_FAME: 3, KENSAKU_REL: 6 };
+type MX = { renown?: Partial<Record<Kei, number>>; fameAt?: Record<number, { n: number; t: number }>; fameTurn?: number; dojoWon?: Record<number, number>; nozoku?: Record<number, number>; nobushi?: Record<number, number>; fuUke?: Record<number, number>; renga?: number; infoSold?: Record<string, number>; kensaku?: number; seen?: Record<number, number> };
 const X = (s: GameState) => s.hero! as NonNullable<GameState['hero']> & MX;
 const used = (s: GameState) => { s.hero!.jun++; };
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
@@ -63,7 +64,9 @@ export function applyDojo(s: GameState, won: boolean): Act {
 }
 
 // ───────── 治安: 野盗退治（治安の悪い城下の村から頼まれる。槍働きの盤で、配下と牢人衆を連れて。城下ごとに月に一度） ─────────
-export const nozokuHere = (s: GameState) => { const c = town(s); return isRonin(s) && !s.hero!.field && c.chian < 55; };
+// 仕官した後も（物語の外の武将で）、主家の城下でなら討てる（他家の城下で勝手に兵は動かせない）。軍勢を率いている・陣中の間はできない
+const canTobatsu = (s: GameState) => { const H = s.hero!, c = town(s), g = me(s); if (H.field || (H as { army?: number | null }).army != null || (H as { leads?: number }).leads !== undefined) return false; return isRonin(s) || (!!g.clan && H.story !== 'toshiie' && c.owner === g.clan); };
+export const nozokuHere = (s: GameState) => canTobatsu(s) && town(s).chian < 55;
 export const nozokuBlock = (s: GameState) => (X(s).nozoku?.[s.hero!.town] === s.turn ? '今月はこの村の野盗はもう退治した' : null);
 // 浪人の駒: 主人公（騎馬）・配下（型で駒）・牢人衆（50人ごとにモブ一つ、三つまで）
 export function roninPieces(s: GameState): BanSetup['me'] {
@@ -74,8 +77,17 @@ export function roninPieces(s: GameState): BanSetup['me'] {
   for (let i = 0; i < mobs; i++) out.push({ kind: (['ashi', 'yumi', 'ashi'] as BKind[])[i], who: null });
   return out;
 }
+// 仕官した後の駒: 主人公（騎馬）・家臣（病・役目のない者、四人まで）・足りなければ兵で四駒まで
+function servedPieces(s: GameState): BanSetup['me'] {
+  const g = me(s);
+  const out: BanSetup['me'] = [{ kind: 'kiba', who: { name: g.name, bra: g.bra, int: g.int, lea: g.lea, gid: g.id, hero: true, yari: lv(s, 'yari'), hpRate: Math.max(0.2, hpOf(s) / hpMax(s)) } }];
+  for (const k of retainersOf(s).filter((x) => !x.sick && ['free', 'kashin'].includes(x.status)).slice(0, 4)) out.push({ kind: kindOf(k), who: { name: k.name, bra: k.bra, int: k.int, lea: k.lea, gid: k.id } });
+  for (let i = 0; out.length < 4; i++) out.push({ kind: (['ashi', 'yumi', 'ashi'] as BKind[])[i % 3], who: null });
+  return out;
+}
+export const partyPieces = (s: GameState) => (isRonin(s) ? roninPieces(s) : servedPieces(s));
 export function nozokuBan(s: GameState): Ban {
-  const mine = roninPieces(s), n = Math.max(2, Math.min(5, mine.length + 1));
+  const mine = partyPieces(s), n = Math.max(2, Math.min(5, mine.length + 1));
   const foe = (['ashi', 'ashi', 'yumi', 'ashi', 'kiba'] as BKind[]).slice(0, n).map((kind) => ({ kind, who: null }));
   const b = newBan({ me: mine, foe, seed: Math.floor(rand(s) * 1e9), maxTurn: 6, goal: 'rout', goalLabel: '野盗退治（野盗を討ち払う）' });
   for (const p of b.pieces) if (p.side === 'foe') p.name = `野盗の${p.name.replace(/^敵の/, '')}`;
@@ -87,8 +99,39 @@ export function applyNozoku(s: GameState, b: Ban): Act {
   (H.nozoku ??= {})[H.town] = s.turn;
   const hp = b.pieces.find((p) => p.hero);
   if (hp && hp.hp < hp.maxhp) spendHp(s, Math.round((1 - Math.max(0, hp.hp) / hp.maxhp) * 30));
+  if (b.over === 'win' && !isRonin(s)) { c.chian = clamp(c.chian + 5); me(s).merit += MEI.NOZOKU_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOZOKU_FAVOR); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・治安+5・功績+${MEI.NOZOKU_MERIT}・主君の覚え+${MEI.NOZOKU_FAVOR}）。` }; } // 仕官した後: 礼金の代わりに功績と覚え
   if (b.over === 'win') { s.hero!.gold += MEI.NOZOKU_GOLD; c.chian = clamp(c.chian + 5); renown(s, 'chi', MEI.NOZOKU_FAME); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・礼金${MEI.NOZOKU_GOLD}貫・名声+${MEI.NOZOKU_FAME}・治安）。村の治安が上がった。` }; }
   return { ok: true, text: `野盗を討ち払えなかった（討ち取り${b.kills}）。村人は落胆している。` };
+}
+
+// ───────── 治安: 野武士退治（残り火30以上の城下。旧主の残党が野武士になって村を荒らす。城下ごとに月に一度・1旬） ─────────
+// 敵: 名のある残党の将（武勇60＋残り火÷4）と兵（3＋残り火÷25、七つまで）。8手のうちに討ち払えば勝ち: 残り火−20・治安+5。負ければ残り火+5
+export const nobushiHere = (s: GameState) => canTobatsu(s) && (town(s).ember ?? 0) >= MEI.NOBUSHI_AT;
+export const nobushiBlock = (s: GameState) => (X(s).nobushi?.[s.hero!.town] === s.turn ? '今月はこの村の野武士はもう討った' : null);
+export const nobushiName = (s: GameState) => { const c = town(s), o = c.oldOwner; return o && s.clans[o] ? `旧${clanName(s, o)}家の残党` : '残党の頭'; };
+export function nobushiBan(s: GameState): Ban {
+  const c = town(s), e = Math.round(c.ember ?? 0), n = Math.min(7, 3 + Math.floor(e / 25));
+  const lead: Who = { name: nobushiName(s), bra: Math.min(90, Math.round(60 + e / 4)), int: 50, lea: 55, sho: true };
+  const foe: BanSetup['foe'] = [{ kind: 'kiba', who: lead }, ...(['ashi', 'yumi', 'ashi', 'teppo', 'kiba', 'ashi', 'yumi'] as BKind[]).slice(0, n).map((kind) => ({ kind, who: null }))];
+  const b = newBan({ me: partyPieces(s), foe, seed: Math.floor(rand(s) * 1e9), maxTurn: 8, goal: 'rout', goalLabel: '野武士退治（残党を討ち払う）' });
+  for (const p of b.pieces) if (p.side === 'foe' && !p.sho) p.name = `野武士の${p.name.replace(/^敵の/, '')}`;
+  return b;
+}
+export function applyNobushi(s: GameState, b: Ban): Act {
+  used(s);
+  const H = X(s), c = town(s);
+  (H.nobushi ??= {})[H.town] = s.turn;
+  const hp = b.pieces.find((p) => p.hero);
+  if (hp && hp.hp < hp.maxhp) spendHp(s, Math.round((1 - Math.max(0, hp.hp) / hp.maxhp) * 30));
+  if (b.over === 'win') {
+    c.ember = clamp((c.ember ?? 0) - MEI.NOBUSHI_EMBER); c.chian = clamp(c.chian + MEI.NOBUSHI_CHIAN);
+    const head = `${c.name}の村を荒らす野武士（${nobushiName(s)}）を討ち払った（討ち取り${b.kills}・残り火−${MEI.NOBUSHI_EMBER}・治安+${MEI.NOBUSHI_CHIAN}`;
+    if (isRonin(s)) { s.hero!.gold += MEI.NOBUSHI_GOLD; renown(s, 'chi', MEI.NOBUSHI_FAME); return { ok: true, text: `${head}・礼金${MEI.NOBUSHI_GOLD}貫・名声+${MEI.NOBUSHI_FAME}）。` }; }
+    me(s).merit += MEI.NOBUSHI_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOBUSHI_FAVOR);
+    return { ok: true, text: `${head}・功績+${MEI.NOBUSHI_MERIT}・主君の覚え+${MEI.NOBUSHI_FAVOR}）。` };
+  }
+  c.ember = clamp((c.ember ?? 0) + MEI.NOBUSHI_LOSE);
+  return { ok: true, text: `野武士を討ち払えなかった（討ち取り${b.kills}）。残党は勢いづいている（残り火+${MEI.NOBUSHI_LOSE}）。` };
 }
 
 // ───────── 普請: 国衆の城の普請を請け負う（築城一段から。城ごとに三か月に一度） ─────────
