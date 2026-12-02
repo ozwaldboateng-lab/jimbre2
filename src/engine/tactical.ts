@@ -9,6 +9,7 @@ import { hasProduct } from './money';
 import { defenderSupports, supportArmies } from './combat';
 import { tsukaiLabel, tsukaiOf } from './ranks';
 import type { Army, GameState, General } from './types';
+import { pledgeOf } from './rihan';
 import { TRAITS } from '../data/traits';
 import { onOf } from './on';
 import { goodBondOf } from './bushi';
@@ -1067,6 +1068,7 @@ export function setupCho(t: Tactical, s: GameState) {
   if (t.choLeft) return;
   const n = (side: Side) => { const k = t.kyo?.[side]; return k?.who && k.int >= CHO.MIN ? (k.int >= CHO.TWO ? 2 : 1) : 0; };
   t.choLeft = { A: n('A'), D: n('D') };
+  for (const u of t.units) { const g = u.general ? s.generals[u.general] : null; const pl = g ? pledgeOf(s, g) : null; if (!pl) continue; const side: Side | null = pl.clan === t.attackerClan && u.side === 'D' ? 'A' : pl.clan === t.defenderClan && u.side === 'A' ? 'D' : null; if (side && !u.hq) { u.cho = 'turn'; u.choSide = side; (g as typeof g & { pledge?: unknown }).pledge = undefined; } } // 離反工作で内通を約した将: 合戦の始めに寝返りの約束
   for (const side of ['A', 'D'] as Side[]) if (side !== t.playerSide) aiCho(t, s, side); // 自動の側は合戦の始めに掛ける
 }
 export function doCho(t: Tactical, s: GameState, side: Side, e: TUnit): string {

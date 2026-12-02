@@ -1,4 +1,5 @@
 // 勢力AI（SPEC: 攻勢/均衡/守勢、包囲・側面・城確保の評価、不利戦闘の回避、70%ローテーション）
+import { aiRihan } from './rihan';
 import { atWar, coalitionFoes, coalitionTarget } from './coalition';
 import { meibun, shogunClan } from './bakufu';
 import { aiNinja } from './traits';
@@ -52,6 +53,7 @@ function organize(s: GameState, clan: string) {
   aiBudget(s, c);
   aiCourt(s, clan);
   aiPlot(s, clan);
+  aiRihan(s, clan); // 離反工作
   aiNinja(s, clan);
   // 在野武将の登用
   for (const g of Object.values(s.generals)) {

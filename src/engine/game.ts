@@ -1,4 +1,5 @@
 // ターン進行
+import { rihanMonth, shadows } from './rihan';
 import { monthlyCoalitions } from './coalition';
 import { monthlyBakufu } from './bakufu';
 import { monthlyBushi } from './bushi';
@@ -22,7 +23,7 @@ import { ikkiOrders } from './ikki';
 import { monthCamps } from './jinbure';
 import { checkVictory } from './ops';
 import { roninSpawnMonth } from './hitode';
-import { rand } from './state';
+import { addLog, clanName, rand } from './state';
 import type { GameState } from './types';
 
 export async function endTurn(s: GameState) {
@@ -56,6 +57,8 @@ export async function endTurn(s: GameState) {
   monthlyEmber(s);
   monthlyRanks(s);
   monthlyOn(s);
+  for (const t of rihanMonth(s, (clan) => (gold) => { const C = s.clans[clan]; if (!C || C.gold < gold) return false; C.gold -= gold; return true; })) addLog(s, t, 'info', true); // 離反工作（担い手の工作が進む・誼が冷める）
+  for (const x of shadows(s, s.player)) { const k = x.g as typeof x.g & { shadowAt?: number }; if (k.shadowAt === undefined || s.turn - k.shadowAt >= 6) { k.shadowAt = s.turn; addLog(s, `${x.g.name}に、${clanName(s, x.to)}家の誘いの影がある（恩${Math.round(x.g.on ?? 0)}）。恩賞で報いるか、目付を置いて備えたい。`, 'info', true); } } // 誘いの影
   monthlyBushi(s);
   monthlyBakufu(s);
   cleanShugodai(s); // 守護でなくなった国の守護代を外す

@@ -139,7 +139,7 @@ function betrayTarget(s: GameState, c: Castle, clan: string): string | null {
   const pow = (id: string) => clanCastles(s, id).reduce((t, k) => t + castleKoku(k), 0);
   return near.sort((a, b) => pow(b) - pow(a))[0];
 }
-function betray(s: GameState, c: Castle, g: General, to: string) {
+export function betray(s: GameState, c: Castle, g: General, to: string) {
   const from = c.owner!;
   if (from === s.player) pushScene(s, g, 'betray', { castle: c.name, foe: clanName(s, to) });
   for (const f of s.fronts ?? []) f.castles = f.castles.filter((i) => i !== c.i);

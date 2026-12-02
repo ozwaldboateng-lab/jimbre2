@@ -109,6 +109,7 @@ import { roleOf, bugyoCoef, bugyoOf, bugyoSlots, canBugyo, setBugyo, canTsukai, 
 import * as RYZ from '../engine/ryo';
 import * as TB from '../engine/taba';
 import * as YOR from '../engine/yorioya';
+import * as RHN from '../engine/rihan';
 
 const SAVE_KEY = 'jinbure2:save'; // 保存先1（以前からの保存先）
 const slotKey = (n: number) => (n === 1 ? SAVE_KEY : `${SAVE_KEY}${n}`); // 保存先は3つ
@@ -196,6 +197,7 @@ export function boot(saved?: { state?: GameState }) {
     if (t0.id === 'sel-ninja-act') { ninjaSel.act = t0.value as NinjaAct; ninjaSel.target = ''; openMenu(); return; }
     if (t0.id === 'sel-ninja-target') { ninjaSel.target = t0.value; openMenu(); return; }
     if (t0.id === 'sel-tea-host') { teaHost = t0.value; openMenu(); return; }
+    if (t0.id === 'sel-metsuke' && s) { RHN.setMetsuke(s, s.player, t0.value || null); toast(t0.value ? `${s.generals[t0.value].name}を目付に置いた` : '目付を外した'); openMenu(); return; }
     if (t0.dataset.sho && shoDraft) { shoDraft[+t0.dataset.sho] = t0.value; shoMsg = ''; openMenu(); return; }
     const el = e.target as HTMLSelectElement;
     if (el.id === 'sel-gift') { dipGift = el.value || null; openMenu(); }
@@ -1505,7 +1507,7 @@ type MenuKey = 'naisei' | 'gunji' | 'jinji' | 'gaiko' | 'akinai' | 'kiroku';
 // やりたいことでまとめたメニュー（いくつかのタブは旧タブを束ねたもの: COMPOSITE）
 const MENUS: { key: MenuKey; name: string; tabs: [string, string][] }[] = [
   { key: 'naisei', name: '内政', tabs: [['shiro', '領内'], ['yosan', '予算と動員'], ['deleg', '委任']] },
-  { key: 'gunji', name: '軍事', tabs: [['jindate', '陣立て'], ['butai', '部隊']] },
+  { key: 'gunji', name: '軍事', tabs: [['jindate', '陣立て'], ['butai', '部隊'], ['rihan', '調略']] },
   { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役']] },
   { key: 'gaiko', name: '外交', tabs: [['gaike', '諸大名'], ['rengo', '連合'], ['shinobi', '忍び'], ['bakufu', '幕府'], ['court', '朝廷'], ['mission', '布教']] },
   { key: 'akinai', name: '商い', tabs: [['ichiba', '市場']] },
@@ -1536,7 +1538,7 @@ let yorikiFor: number | null = null; // 知行: 与力を選ぶ一覧を開い�
 let castFilter = 'all', armyFilter = 'all'; const regOpen = new Map<string, boolean>(); // 城・部隊の一覧: 絞り込みと、地方ごとの開閉 // 軍団: 空きのない隊も出すか／開いている隊
 const lastTab = Object.fromEntries(MENUS.map((m) => [m.key, m.tabs[0][0]])) as Record<MenuKey, string>;
 
-const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'vassals', 'jinzai', 'shoyaku', 'log', 'save', 'help']);
+const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'rihan', 'vassals', 'jinzai', 'shoyaku', 'log', 'save', 'help']);
 const shoOn = (st: GameState) => RY.isRyoshu(st) && TB.tabaOn(st); // 人事の「小役」: 領主（大名の画面）が主君から受けた小役を寄子・家臣に割り当てる
 let shoDraft: Record<number, string> | null = null, shoMsg = '';
 function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
@@ -1840,6 +1842,32 @@ function openGeneral(id: string, back: boolean) {
 }
 
 const TABS: Record<string, (st: GameState) => string> = {
+  rihan: (st) => { // 離反工作（DESIGN_rihan.md）: 敵の武将の心を主家から離す。熟したら寝返りを持ちかける
+    const clan = st.player, mine = (g: General) => g.clan === clan && (!RY.isRyoshu(st) || RY.canUse(st, g));
+    const workers = Object.values(st.generals).filter((g) => mine(g) && !['dead', 'captive', 'young', 'ronin'].includes(g.status) && !g.sick && g.id !== st.clans[clan].leader && g.id !== st.hero?.id).sort((a, b) => b.int - a.int);
+    const free = workers.filter((g) => !RHN.workOf(g));
+    const busy = workers.filter((g) => RHN.workOf(g));
+    const ts = RHN.rihanTargets(st, clan).sort((a, b) => Number(RHN.ripe(b, clan)) - Number(RHN.ripe(a, clan)) || (a.on ?? 60) - (b.on ?? 60)).slice(0, 30);
+    const where = (g: General) => (g.status === 'governor' ? `${st.castles.find((c) => c.governor === g.id)?.name ?? ''}の城主` : g.army !== null && st.armies[g.army] ? '部隊' : st.castles[g.loc]?.name ?? '');
+    const onShow = (g: General) => (st.revealed.includes(g.id) ? `${Math.round(g.on ?? 60)}` : onLabel(g.on ?? 60)); // 探るまではおおよそ
+    const w0 = free[0];
+    const rows = ts.map((t) => {
+      const taken = busy.find((g) => RHN.workOf(g)!.target === t.id);
+      const acts = RHN.ripe(t, clan) ? `<button class="mini" data-act="rh-tempt" data-id="${t.id}">寝返りを持ちかける（${Math.round(RHN.temptChance(t, clan) * 100)}%）</button>`
+        : taken ? `<small>${esc(taken.name)}が${RHN.RIHAN_NAME[RHN.workOf(taken)!.how]}で工作中</small>`
+        : w0 ? (['ryugen', 'okuri', 'kyuen'] as RHN.RihanHow[]).map((h) => `<button class="mini" data-act="rh-set" data-id="${t.id}:${h}" title="${esc(w0.name)}が担う（${RHN.RIHAN.COST[h]}貫／月）">${RHN.RIHAN_NAME[h]} ${Math.round(RHN.rihanChance(st, w0, t, h, clan) * 100)}%</button>`).join('') : '<small>担い手がいない</small>';
+      return `<tr><td>${esc(t.name)}<br><small>${esc(clanName(st, t.clan))}家・${esc(where(t))}</small></td><td class="n">${t.int}</td><td>${onShow(t)}</td><td class="n">${RHN.yoshimiOf(t, clan)}${RHN.ripe(t, clan) ? ' <span class="pill good">熟</span>' : ''}</td><td>${acts}</td></tr>`;
+    }).join('');
+    const mt = RHN.metsuke(st, clan);
+    const mtOpts = ['<option value="">なし</option>', ...Object.values(st.generals).filter((g) => mine(g) && !['dead', 'captive', 'young'].includes(g.status) && g.id !== st.hero?.id && g.id !== st.clans[clan].leader).sort((a, b) => b.int - a.int).slice(0, 20).map((g) => `<option value="${g.id}" ${mt?.id === g.id ? 'selected' : ''}>${esc(g.name)}（知略${g.int}）</option>`)].join('');
+    const sh = RHN.shadows(st, clan);
+    return `<h3 style="margin-top:4px">離反工作</h3>
+      <p class="hint" style="margin-top:0">知略の高い家臣を担い手にして（使者を通じるので、出陣中・城主のままでも進む）、敵の武将の心を主家から離す（月に一度進む。費えは家の金）。流言は恩を大きく下げ、贈り物は誼を大きく上げ、旧縁は縁か同じ旧主のある相手に両方効く。恩30未満・誼50以上で「熟」し、寝返りを持ちかけられる（城主なら城ごと・城の将なら内応・部隊の将なら次の合戦で寝返り・待機の将なら仕官）。外れれば一割で露見する。見込みの数字は、いちばん知略の高い空いた担い手（${w0 ? esc(w0.name) : 'なし'}）の場合。</p>
+      ${busy.length ? `<h4>担い手（${busy.length}）</h4><div class="tbl-wrap"><table><tbody>${busy.map((g) => { const w = RHN.workOf(g)!, t = st.generals[w.target]; return `<tr><td>${esc(g.name)}（知略${g.int}）</td><td>${t ? esc(t.name) : '？'}に${RHN.RIHAN_NAME[w.how]}</td><td>${t ? `恩${onShow(t)}・誼${RHN.yoshimiOf(t, clan)}` : ''}</td><td><button class="mini" data-act="rh-stop" data-id="${g.id}">やめる</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}
+      <h4>狙える敵の武将（自家の城・部隊から6ヘックスほど）</h4>${ts.length ? `<div class="tbl-wrap"><table><thead><tr><th>武将</th><th>知略</th><th>主家への恩</th><th>こちらへの誼</th><th>手</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">近くに狙える敵の武将がいない。</p>'}
+      <h4>家を守る</h4><p class="hint" style="margin-top:0">目付（知略の高い者）を置くと、他家からの工作が効きにくく、露見しやすくなる。</p><p>目付: <select id="sel-metsuke">${mtOpts}</select></p>
+      ${sh.length ? `<p class="hint" style="border-left:3px solid #c9a227;padding-left:8px"><b>誘いの影</b>: ${sh.map((x) => `${esc(x.g.name)}（${esc(clanName(st, x.to))}家へ誼${x.yo}・恩${Math.round(x.g.on ?? 0)}）`).join('・')}。恩賞で報いて繋ぎとめたい。</p>` : '<p class="hint">いま自家に、他家の誘いの影はない。</p>'}`;
+  },
   shoyaku: (st) => { // 小役の割り当て（武将の画面の「割り当ての評定」と同じ。命ごとに担当を選び、決定で決める）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YOR.yorikoOf(st);
     const items = (T?.items ?? []).filter((x) => x.ok === undefined);
@@ -3296,6 +3324,9 @@ function onModalClick(e: Event) {
   }
   if (act === 'mtab') { openMenu(id as MenuKey); return; }
   if (act === 'stab') { openMenu(curMenu, id); return; }
+  if (act === 'rh-set' && s) { const [tid, how] = id.split(':'); const st = s, clan = st.player; const t = st.generals[tid]; const w = Object.values(st.generals).filter((g) => g.clan === clan && (!RY.isRyoshu(st) || RY.canUse(st, g)) && !['dead', 'captive', 'young', 'ronin'].includes(g.status) && !g.sick && !RHN.workOf(g) && g.id !== st.clans[clan].leader && g.id !== st.hero?.id).sort((a, b) => b.int - a.int)[0]; if (t && w) { RHN.assignRihan(st, w, t, how as RHN.RihanHow, clan); toast(`${w.name}に、${t.name}への${RHN.RIHAN_NAME[how as RHN.RihanHow]}を命じた（来月から月に一度進む）`); } openMenu(); return; }
+  if (act === 'rh-stop' && s) { const g = s.generals[id]; if (g) RHN.assignRihan(s, g, null, 'ryugen', s.player); openMenu(); return; }
+  if (act === 'rh-tempt' && s) { const t = s.generals[id]; if (t) { const r = RHN.tempt(s, t, s.player); toast(r.text); refresh(); } openMenu(); return; }
   if (act === 'sho-vol') { shoDraft = TB.volDraft(s!); shoMsg = '志願のとおりに埋めた（まだ決めていない。「決定」で決まる）。'; openMenu(); return; }
   if (act === 'sho-fix') { const r = TB.decideTaba(s!, shoDraft ?? {}); shoMsg = r.text; if (r.ok) shoDraft = null; refresh(); openMenu(); return; }
 
