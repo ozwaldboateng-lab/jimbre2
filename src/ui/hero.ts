@@ -11,6 +11,7 @@ import { calendarStep, frozen } from '../engine/story5';
 import * as M from '../engine/maeda';
 import * as T from '../engine/trade';
 import * as CR from '../engine/career';
+import * as SN from '../engine/shunin';
 import * as HS from '../engine/homenshin';
 import * as KB from '../engine/kubi';
 import * as RHN from '../engine/rihan';
@@ -171,6 +172,7 @@ function begin(id: string) {
   if (ronin) { s.hero!.career = { steps: [], ronin: s.turn }; s.hero!.title = '浪人'; s.hero!.favor = 0; } // 浪人から始める
   const start = CR.startCareer(s, gov);
   for (const x of start) H.note(s, x);
+  if (!ronin) for (const x of SN.shuninStart(s, s.hero!.fuchu)) H.note(s, x); // 城を持って始めた: 始まりの場面（主君・同輩・入城）と一年の目当て
   bg = 'town'; pane = 'spots';
   const me = H.heroOf(s)!, L = H.lordOf(s), town = s.castles[s.hero!.town].name;
   const line = !L ? '' : me.rank === 0 ? `${me.name}。そなたを頼りにしておる。主命は登城して受けよ。` : me.rank === 1 ? `${me.name}か。${town}の城下で励め。主命は登城して受けよ。` : `${me.name}か。この${town}の城下で励め。主命は登城して受けよ。`;
@@ -831,6 +833,7 @@ async function advance() {
   const cev = monthPassed && CR.careerMonth(st);
   if (cev && !hadShiro && CR.hasStep(st, 'shiro')) pendRyo = true; // 城を預かった: 場面と報告のあと領主の画面へ
   if (cev) { lines.push(...cev.lines); for (const x of cev.lines) H.note(st, x); }
+  if (monthPassed && st.hero!.mode !== 'ryoshu') { const mk = SN.shuninMonth(st); lines.push(...mk); for (const x of mk) H.note(st, x); } // 一年の目当て（領主の画面の月は ryoshuAfter で）
   if (monthPassed && CR.heroPlay(st)) { // 槍働き（主人公の軍勢が戦った月）。一騎討ちを挑まれたら、受けるか退くかを先に
     if (YR.banPendOf(st) || (st.hero as { banPend?: unknown }).banPend) { const ob = BP.autoBan(st); if (ob) { const t2 = BP.applyBan(st, ob); lines.push(...t2); for (const x of t2) H.note(st, x); } else YR.clearBanPend(st); } // 前の月の槍働きを放っておいた: 任せたことにする
     const am = YR.aftermath(st); lines.push(...am.lines); for (const x of am.lines) H.note(st, x);

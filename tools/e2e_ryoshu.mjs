@@ -12,7 +12,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
   await p.click('[data-act="t-hero"]'); await p.waitForTimeout(300);
   await p.click('#title [data-act="pick-scen"][data-id="1560"]'); await p.waitForTimeout(400); await p.click('[data-h="pclan"][data-id="oda"]'); await p.waitForTimeout(200);
-  await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800);
+  await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800); for (let n = 0; n < 8; n++) { const fx = await p.$('#story:not([hidden]) .st-fx'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(100); continue; } const sk = await p.$('#story:not([hidden]) [data-s="skip"]'); if (sk) { await sk.click().catch(() => {}); await p.waitForTimeout(150); continue; } break; } // 城持ちで始めた時の始まりの場面をとばす
   const heroHidden = await p.evaluate(() => document.querySelector('#hero')?.hidden);
   const stats = await p.$eval('#stats', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
   const gaiko = await p.evaluate(() => document.getElementById('btn-gaiko')?.hidden);
@@ -39,7 +39,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.click('#btn-end'); await p.waitForTimeout(500);
   await p.waitForFunction(() => !document.getElementById('btn-end')?.hasAttribute('disabled'), null, { timeout: 120000 });
   await p.waitForTimeout(500);
-  for (let k = 0; k < 8; k++) { const rh = await p.$('#modal-body [data-act="rh-ken"][data-id="pass"]') ?? await p.$('#modal-body [data-act="rh-decline"]') ?? await p.$('#modal-body [data-act="rh-close"]'); if (rh) { await rh.click(); await p.waitForTimeout(150); continue; } const c = await p.$('#modal:not([hidden]) #modal-close'); if (c && await c.isVisible()) { await c.click().catch(() => {}); await p.waitForTimeout(150); } } // 評定（月のはじめ）に答えてから
+  for (let k = 0; k < 8; k++) { const rh = await p.$('#modal-body [data-act="rh-ken"][data-id="pass"]') ?? await p.$('#modal-body [data-act="rh-decline"]') ?? await p.$('#modal-body [data-act="rh-close"]'); if (rh) { await rh.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(150); continue; } { const fx = await p.$('#story:not([hidden]) .st-fx') ?? await p.$('#story:not([hidden]) [data-s="skip"]'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(150); continue; } } const c = await p.$('#modal:not([hidden]) #modal-close'); if (c && await c.isVisible()) { await c.click().catch(() => {}); await p.waitForTimeout(150); } } // 評定（月のはじめ）に答えてから
   console.log(vp.tag, 'after month:', await p.$eval('#date', (e) => e.textContent), '|', await p.$eval('#stats', (e) => e.textContent.replace(/\s+/g, ' ')));
   await p.screenshot({ path: `${out}/ry-${vp.tag}-3-month.png` });
   // 城下へ出る → 武将の画面 → 領へ戻る

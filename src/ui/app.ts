@@ -301,7 +301,7 @@ function mapMood(st: GameState) {
 // 武将で遊ぶで旗揚げしたら、その家の当主として大名プレイへ
 setDaimyo((st) => { startWith(st); store(AUTO_KEY, JSON.stringify(st)); toast(`${st.clans[st.player].name}家の当主として、大名プレイを始める`); openRyoScenes(st, () => {}); }); // 家を立てた日の場面
 // 武将で遊ぶで城を預かったら、領主として大名の画面へ（自分の領だけを動かす）
-setRyoshu((st) => { startWith(st); store(AUTO_KEY, JSON.stringify(st)); const f = RY.ryoshuOf(st); toast(`${st.generals[st.hero!.id].name}、${f ? f.castles.map((i) => st.castles[i].name).join('・') : ''}の領主として領を治める`); });
+setRyoshu((st) => { startWith(st); store(AUTO_KEY, JSON.stringify(st)); const f = RY.ryoshuOf(st); toast(`${st.generals[st.hero!.id].name}、${f ? f.castles.map((i) => st.castles[i].name).join('・') : ''}の領主として領を治める`); openRyoScenes(st, () => {}); }); // 溜まった場面（城を持って始めた時の始まりの場面など）
 // その月（ターン）の年月: 期日の表示に
 const turnDate = (st: GameState, turn: number) => { const m0 = st.month - 1 + (turn - st.turn); return `${st.year + Math.floor(m0 / 12)}年${((m0 % 12) + 12) % 12 + 1}月`; };
 // 領主の評定（月のはじめ）: 主君から命を受けるか、献策を求められる。閉じたら next

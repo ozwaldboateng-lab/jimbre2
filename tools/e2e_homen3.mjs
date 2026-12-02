@@ -11,7 +11,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
   await p.click('[data-act="t-hero"]'); await p.waitForTimeout(300);
   await p.click('#title [data-act="pick-scen"][data-id="1560"]'); await p.waitForTimeout(400); await p.click('[data-h="pclan"][data-id="oda"]'); await p.waitForTimeout(200);
-  await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800);
+  await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800); for (let n = 0; n < 8; n++) { const fx = await p.$('#story:not([hidden]) .st-fx'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(100); continue; } const sk = await p.$('#story:not([hidden]) [data-s="skip"]'); if (sk) { await sk.click().catch(() => {}); await p.waitForTimeout(150); continue; } break; } // 城持ちで始めた時の始まりの場面をとばす
   // 方面軍団長にする（城を一つ足し、目標を言い渡す）
   const info = await p.evaluate(() => { const s = window.__sengoku.state, H = s.hero, f = s.fronts.find((x) => x.manual && x.leader === H.id);
     (H.career ??= { steps: [] }); for (const k of ['ie', 'shiro', 'kuni', 'homen']) if (!H.career.steps.includes(k)) H.career.steps.push(k);

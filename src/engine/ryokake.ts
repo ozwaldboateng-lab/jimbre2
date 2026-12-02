@@ -10,6 +10,7 @@ import { answerOffer, NE } from './ryoplot';
 import { follows, goalOf, HOMEN, yorikiOf } from './homenshin';
 import { addUtagai, benmeiChance, kitsumonGo, kitsumonRefuse } from './ryoshin';
 import { clanName } from './state';
+import { shuninBeats } from './shunin';
 import type { GameState, General } from './types';
 
 function hash(str: string) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
@@ -21,12 +22,13 @@ const lordOf = (s: GameState) => { const me = heroOf(s); return me?.clan ? gen(s
 const vars = (s: GameState, extra: Record<string, string> = {}) => ({ me: heroOf(s)!.name, lord: lordOf(s)?.name ?? '主君', ...extra });
 type RX = { yk?: { kumi?: boolean }; zanAt?: number; gon?: { asked?: number; inkyo?: number; letter?: number } };
 const X = (s: GameState) => s.hero as unknown as RX & NonNullable<GameState['hero']>;
-export const RYO_KINDS: KumiEv['k'][] = ['kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'inkyo', 'letter', 'homenGoal', 'homenRemind', 'homenReview', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo'];
+export const RYO_KINDS: KumiEv['k'][] = ['kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'inkyo', 'letter', 'homenGoal', 'homenRemind', 'homenReview', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo', 'shunin', 'mokuOk', 'mokuNg'];
 
 // ───────── 月の出来事 → 場面 ─────────
 export function evBeats(s: GameState, e: KumiEv): Beat[] {
   const me = heroOf(s)!, L = lordOf(s), k = `${e.k}|${e.id ?? ''}|${e.c ?? ''}|${s.turn}`, rx = retainersOf(s);
   const c = e.c !== undefined ? s.castles[e.c] : null;
+  if (e.k === 'shunin' || e.k === 'mokuOk' || e.k === 'mokuNg') return shuninBeats(s, e); // 城を持って始めた時の場面・一年の目当て（shunin.ts）
   if (e.k === 'kazo' && c) return headed('加増', [
     { bg: 'zashiki_day', text: fill(K.KAZO_NARR, { castle: c.name }) },
     ...(L ? [{ who: L.id, text: fill(pick(K.KAZO_LORD[temperOf(L)], k), vars(s, { castle: c.name })) }] : []),
