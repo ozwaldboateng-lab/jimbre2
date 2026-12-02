@@ -109,6 +109,7 @@ import { roleOf, bugyoCoef, bugyoOf, bugyoSlots, canBugyo, setBugyo, canTsukai, 
 import * as RYZ from '../engine/ryo';
 import * as TB from '../engine/taba';
 import * as YOR from '../engine/yorioya';
+import * as FKS from '../engine/fukushin';
 import * as RHN from '../engine/rihan';
 
 const SAVE_KEY = 'jinbure2:save'; // 保存先1（以前からの保存先）
@@ -1508,7 +1509,7 @@ type MenuKey = 'naisei' | 'gunji' | 'jinji' | 'gaiko' | 'akinai' | 'kiroku';
 const MENUS: { key: MenuKey; name: string; tabs: [string, string][] }[] = [
   { key: 'naisei', name: '内政', tabs: [['shiro', '領内'], ['yosan', '予算と動員'], ['deleg', '委任']] },
   { key: 'gunji', name: '軍事', tabs: [['jindate', '陣立て'], ['butai', '部隊'], ['rihan', '調略']] },
-  { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役']] },
+  { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役'], ['fukushin', '腹心']] },
   { key: 'gaiko', name: '外交', tabs: [['gaike', '諸大名'], ['rengo', '連合'], ['shinobi', '忍び'], ['bakufu', '幕府'], ['court', '朝廷'], ['mission', '布教']] },
   { key: 'akinai', name: '商い', tabs: [['ichiba', '市場']] },
   { key: 'kiroku', name: '記録', tabs: [['log', '全記録'], ['save', '保存と設定'], ['help', '遊び方']] },
@@ -1538,7 +1539,8 @@ let yorikiFor: number | null = null; // 知行: 与力を選ぶ一覧を開い�
 let castFilter = 'all', armyFilter = 'all'; const regOpen = new Map<string, boolean>(); // 城・部隊の一覧: 絞り込みと、地方ごとの開閉 // 軍団: 空きのない隊も出すか／開いている隊
 const lastTab = Object.fromEntries(MENUS.map((m) => [m.key, m.tabs[0][0]])) as Record<MenuKey, string>;
 
-const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'rihan', 'vassals', 'jinzai', 'shoyaku', 'log', 'save', 'help']);
+const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'rihan', 'vassals', 'jinzai', 'shoyaku', 'fukushin', 'log', 'save', 'help']);
+const fkTab = (st: GameState) => RY.isRyoshu(st) && FKS.fkOn(st); // 人事の「腹心」: 宿老の領主が登用・直参に推す・城主に推す（engine/fukushin.ts）
 const shoOn = (st: GameState) => RY.isRyoshu(st) && TB.tabaOn(st); // 人事の「小役」: 領主（大名の画面）が主君から受けた小役を寄子・家臣に割り当てる
 let shoDraft: Record<number, string> | null = null, shoMsg = '';
 function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
@@ -1550,6 +1552,7 @@ function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   if (owner && owner !== m) m = owner;
   const def = MENUS.find((x) => x.key === m)!;
   if (!def.tabs.some(([k]) => k === tab)) tab = def.tabs[0][0];
+  if (tab === 'fukushin' && !fkTab(st)) tab = def.tabs.find(([k]) => (!RY.isRyoshu(st) || RYO_TABS.has(k)) && k !== 'fukushin' && k !== 'shoyaku')![0];
   if (tab === 'shoyaku' && !shoOn(st)) tab = def.tabs.find(([k]) => !RY.isRyoshu(st) || RYO_TABS.has(k))![0];
   curMenu = m; lastTab[m] = tab;
   const caps = Object.values(st.generals).filter((g) => g.status === 'captive' && g.captor === st.player).length;
@@ -1565,7 +1568,7 @@ function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   const body = dk && !RY.isRyoshu(st) ? `${delegBar(st, dk)}${delegateOf(st)[dk] && !DELEG_NOLOCK.has(dk) ? `<div class="deleg-lock">${body0}</div>` : body0}` : body0; // 領主は自分の領を自分で治める（主家の委任の鍵はかけない）
   openModal(`<h2 id="modal-title">${def.name}</h2><p class="lede">${esc(dateLabel(st))}　金 ${fmt(me.gold)}貫（月+${fmt(clanIncome(st, st.player))}${clanMine(st, st.player) ? `、うち鉱山${fmt(clanMine(st, st.player))}` : ''}）・兵糧 ${fmt(me.food)}石・城${clanCastles(st, st.player).length}・兵${fmt(clanTroops(st, st.player))}</p>
     <div class="tabs menu-tabs" role="tablist" aria-label="主メニュー">${MENUS.map((x, k) => `<button role="tab" data-act="mtab" data-id="${x.key}" aria-selected="${x.key === m}" title="${x.name} (${k + 1})">${x.name}</button>`).join('')}</div>
-    <div class="tabs" role="tablist" aria-label="${def.name}">${def.tabs.filter(([k]) => (!RY.isRyoshu(st) || RYO_TABS.has(k)) && (k !== 'shoyaku' || shoOn(st))).map(([k, l]) => `<button role="tab" data-act="stab" data-id="${k}" aria-selected="${k === tab}">${tabName(k, l)}</button>`).join('')}</div>${body}`);
+    <div class="tabs" role="tablist" aria-label="${def.name}">${def.tabs.filter(([k]) => (!RY.isRyoshu(st) || RYO_TABS.has(k)) && (k !== 'shoyaku' || shoOn(st)) && (k !== 'fukushin' || fkTab(st))).map(([k, l]) => `<button role="tab" data-act="stab" data-id="${k}" aria-selected="${k === tab}">${tabName(k, l)}</button>`).join('')}</div>${body}`);
   menuShown = true; genShown = null;
   $('modal-body').querySelectorAll<HTMLSelectElement>('select[data-move]').forEach((sel) => sel.addEventListener('change', () => {
     const g = st.generals[sel.dataset.move!]; g.loc = +sel.value; toast(`${g.name}を${st.castles[g.loc].name}へ移した`);
@@ -1867,6 +1870,27 @@ const TABS: Record<string, (st: GameState) => string> = {
       <h4>狙える敵の武将（自家の城・部隊から6ヘックスほど）</h4>${ts.length ? `<div class="tbl-wrap"><table><thead><tr><th>武将</th><th>知略</th><th>主家への恩</th><th>こちらへの誼</th><th>手</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">近くに狙える敵の武将がいない。</p>'}
       <h4>家を守る</h4><p class="hint" style="margin-top:0">目付（知略の高い者）を置くと、他家からの工作が効きにくく、露見しやすくなる。</p><p>目付: <select id="sel-metsuke">${mtOpts}</select></p>
       ${sh.length ? `<p class="hint" style="border-left:3px solid #c9a227;padding-left:8px"><b>誘いの影</b>: ${sh.map((x) => `${esc(x.g.name)}（${esc(clanName(st, x.to))}家へ誼${x.yo}・恩${Math.round(x.g.on ?? 0)}）`).join('・')}。恩賞で報いて繋ぎとめたい。</p>` : '<p class="hint">いま自家に、他家の誘いの影はない。</p>'}`;
+  },
+  fukushin: (st) => { // 宿老の領主: 登用（主家の城の浪人・主家の捕虜を自分の家臣に）・家臣を直参に推す・腹心を城主に推す
+    const Hh = st.hero!, rel = (g: General) => Hh.rel[g.id] ?? 0;
+    const b = (a: string, id: string, label: string, why: string | null) => `<button class="mini" data-act="${a}" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${label}</button>${why ? ` <span class="hint" style="margin:0">${esc(why)}</span>` : ''}`;
+    const s4 = (g: General) => `<td class="n">${g.bra}</td><td class="n">${g.int}</td><td class="n">${g.lea}</td><td class="n">${g.cha}</td>`;
+    const head = (x: string) => `<div class="tbl-wrap"><table><thead><tr><th>武将</th><th>${x}</th><th class="n">武</th><th class="n">知</th><th class="n">統</th><th class="n">魅</th><th></th></tr></thead><tbody>`;
+    const ronins = FKS.toyoRonins(st).sort((a, c) => c.lea + c.bra + c.int - a.lea - a.bra - a.int).slice(0, 15), caps = FKS.toyoCaptives(st);
+    const toyo = [...caps.map((g) => `<tr><td>${nameLink(g)}</td><td>捕虜（もと${esc(clanName(st, g.formerClan))}家）</td>${s4(g)}<td>${b('fk-toyo', g.id, `登用 ${Math.round(FKS.captiveP(st, g) * 100)}%`, FKS.toyoBlock(st, g))}</td></tr>`),
+      ...ronins.map((g) => `<tr><td>${nameLink(g)}</td><td>浪人・${esc(st.castles[g.loc].name)}</td>${s4(g)}<td>${b('fk-toyo', g.id, `召し抱え ${Math.round(FKS.roninP(st, g) * 100)}%（${FKS.FK.RONIN_GOLD}貫）`, FKS.toyoBlock(st, g))}</td></tr>`)].join('');
+    const rs = KS.retainersOf(st).map((g) => `<tr><td>${nameLink(g)}</td><td>家臣・親しさ${rel(g)}</td>${s4(g)}<td>${b('fk-sui', g.id, '直参に推す', FKS.suiBlock(st, g))}</td></tr>`).join('');
+    const post = (g: General) => g.status === 'governor' ? `${esc(st.castles.find((c) => c.governor === g.id)?.name ?? '')}の城主` : g.status === 'army' ? '部隊' : g.status === 'bugyo' ? '奉行' : '待機';
+    const fs = FKS.fukushinOf(st).map((g) => {
+      const jb = FKS.joBlock(st, g), ts = jb ? [] : FKS.joTargets(st, g);
+      const sel = ts.length ? `<select id="fkjo-${g.id}">${ts.map((c) => `<option value="${c.i}">${esc(c.name)}（${c.governor ? `城主 ${esc(st.generals[c.governor].name)}・統${st.generals[c.governor].lea}` : '城主なし'}・${Math.round(FKS.joP(st, g, c.i) * 100)}%）</option>`).join('')}</select> ` : '';
+      return `<tr><td>${nameLink(g)}</td><td>${esc(rankName(st, g))}・${post(g)}・親しさ${rel(g)}・恩${Math.round(g.on ?? 50)}・ついて来る見込み${Math.round(FKS.followP(st, g) * 100)}%</td>${s4(g)}<td>${sel}${b('fk-jo', g.id, '城主に推す', jb)}</td></tr>`;
+    }).join('');
+    return `<p class="lede">家臣${KS.retainersOf(st).length}／${KS.capOf(st)}人・腹心${FKS.fukushinOf(st).length}人・要職に就いた腹心${FKS.postsOf(st).length}人（${FKS.FK.POSTS_FREE}人を超えると主君の疑いが積もる）</p>
+      <h3>登用（自分の家臣に）</h3>${toyo ? head('身の上') + toyo + '</tbody></table></div>' : '<p class="lede">主家の城に浪人も、主家の捕虜もいない。</p>'}
+      <h3>家臣（直参に推すと枠が空き、腹心になる）</h3>${rs ? head('いま') + rs + '</tbody></table></div>' : '<p class="lede">家臣がいない。</p>'}
+      <h3>腹心（直参に推した者）</h3>${fs ? head('主家での役目') + fs + '</tbody></table></div>' : '<p class="lede">まだいない。</p>'}
+      ${hints([`登用: 浪人は 0.35＋（自分の魅力−50）÷100＋名声÷300＋親しさ÷200（支度金${FKS.FK.RONIN_GOLD}貫）。捕虜は大名の登用率の当主の魅力を、自分の魅力に置き換えたもの。一人に月に一度。`, `直参に推す: 家臣の枠が一つ空き、主君の覚え+${FKS.FK.SUI_FAVOR}・功績+${FKS.FK.SUI_MERIT}・その者との親しさ+${FKS.FK.SUI_REL}。腹心が取り立てられるたびに覚え+${FKS.FK.UP_FAVOR}・功績+${FKS.FK.UP_MERIT}、城主になれば覚え+${FKS.FK.GOV_FAVOR}、城主でいる間は毎月功績+${FKS.FK.GOV_MERIT_MONTH}（${FKS.FK.GOV_MERIT_CAP}人分まで）。`, `城主に推す: 空いた城か統率の劣る城主の城へ。見込み＝0.25＋（覚え−50）÷100＋（統率の差）÷100。退けられれば覚え−${FKS.FK.JO_FAIL_FAVOR}。月に一度。`, `謀反の時: 親しさ${FKS.FK.FOLLOW_ALL}からは必ず、${FKS.FK.FOLLOW_MIN}未満はついて来ない。その間は（親しさ−40）÷40＋（50−主家への恩）÷100。城主なら城ごと、部隊の将なら軍勢ごと（主君の居城は除く）。`])}`;
   },
   shoyaku: (st) => { // 小役の割り当て（武将の画面の「割り当ての評定」と同じ。命ごとに担当を選び、決定で決める）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YOR.yorikoOf(st);
@@ -3324,6 +3348,7 @@ function onModalClick(e: Event) {
   }
   if (act === 'mtab') { openMenu(id as MenuKey); return; }
   if (act === 'stab') { openMenu(curMenu, id); return; }
+  if ((act === 'fk-toyo' || act === 'fk-sui' || act === 'fk-jo') && s) { const st = s; const r = act === 'fk-toyo' ? FKS.toyo(st, id) : act === 'fk-sui' ? FKS.suikyo(st, id) : FKS.joSuikyo(st, id, +((document.getElementById(`fkjo-${id}`) as HTMLSelectElement | null)?.value ?? -1)); toast(r.text); refresh(); openMenu(); return; }
   if (act === 'rh-set' && s) { const [tid, how] = id.split(':'); const st = s, clan = st.player; const t = st.generals[tid]; const w = Object.values(st.generals).filter((g) => g.clan === clan && (!RY.isRyoshu(st) || RY.canUse(st, g)) && !['dead', 'captive', 'young', 'ronin'].includes(g.status) && !g.sick && !RHN.workOf(g) && g.id !== st.clans[clan].leader && g.id !== st.hero?.id).sort((a, b) => b.int - a.int)[0]; if (t && w) { RHN.assignRihan(st, w, t, how as RHN.RihanHow, clan); toast(`${w.name}に、${t.name}への${RHN.RIHAN_NAME[how as RHN.RihanHow]}を命じた（来月から月に一度進む）`); } openMenu(); return; }
   if (act === 'rh-stop' && s) { const g = s.generals[id]; if (g) RHN.assignRihan(s, g, null, 'ryugen', s.player); openMenu(); return; }
   if (act === 'rh-tempt' && s) { const t = s.generals[id]; if (t) { const r = RHN.tempt(s, t, s.player); toast(r.text); refresh(); } openMenu(); return; }

@@ -1,6 +1,7 @@
 // 武将で遊ぶ: 出世の階段（物語の外の遊び）。節目を越えるたびに、持つもの・治めるものが増え、最後は隠居か死で一生を締める
 // 節目: 家を立てる（侍大将）→ 城を預かる（城持ち）→ 国持ち（二城目・宿老）→ 家中第一の臣（覚えが極まる）
 // 物語（前田利家 ― 残り火）の間は使わない（物語が同じものを場面として持っている）
+import { fukushinRebel } from './fukushin';
 import type { Beat } from '../data/story_toshiie';
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
@@ -371,6 +372,7 @@ export function rebel(s: GameState): { ok: boolean; text: string; clan?: string;
   if (why) return { ok: false, text: why };
   const H = s.hero!, me = s.generals[H.id], from = me.clan!;
   const f = homenOf(s);
+  const fk = fukushinRebel(s); // 腹心（直参に推した者）: 親しさと主家への恩で、城・軍勢ごとついて来る
   const cold = (gid: string | null | undefined) => { const g = gid ? s.generals[gid] : null; return !!g && g.yoriki === H.id && (H.rel[g.id] ?? 0) < 60; }; // 親しくない与力（ついて来ない）
   const castles = [...new Set([...(f?.castles ?? []).filter((i) => !cold(s.castles[i].governor)), ...domain(s).filter((c) => c.owner === from).map((c) => c.i), ...pactCastles(s)])]; // 約束した味方の城も。親しい与力（親しさ60から）の城もついて来る
   const armies = [...new Set([...Object.values(s.armies).filter((a) => a.clan === from && (a.heroLed || (f && a.front === f.id)) && !cold(a.main)), ...pactArmies(s)])];
@@ -393,6 +395,7 @@ export function rebel(s: GameState): { ok: boolean; text: string; clan?: string;
   const home = domain(s)[0]?.i ?? castles[0];
   for (const c of s.castles) if (c.governor === me.id) c.governor = null; // 当主になる（城主の欄は空ける）
   const notes = afterRebel(s, id, from, home);
+  if (fk.stay.length) notes.push(`${fk.stay.map((g) => g.name).join('・')}は主家に残った。`);
   return { ok: true, clan: id, notes, text: `${clanName(s, from)}家（${lordName}）に背き、${castles.filter((i) => s.castles[i].owner === id).length}城を率いて${s.clans[id].name}家を立てた。${notes.join('')}` };
 }
 // 出奔: 主家に暇を乞い、家臣を連れて浪人になる（治める城は返す）
