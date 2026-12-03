@@ -276,6 +276,7 @@ export function boot(saved?: { state?: GameState }) {
   (window as unknown as { __sengoku: unknown }).__sengoku = {
     get state() { return s; }, view, center: centerOf,
     renderSound: (what: string, sec: number) => renderPreview(what as Parameters<typeof renderPreview>[0], sec), // 試聴用の書き出し
+    homen: () => { if (s?.hero) { const H = s.hero as unknown as { career?: { steps: string[] } }; const f = CR.makeHomen(s); if (f) { (H.career ??= { steps: [] }).steps.push('homen'); refresh(); } return f?.castles.map((i) => s!.castles[i].name) ?? null; } return null; }, // テスト用: 方面軍団長にする
     kill: (id: string) => { if (s) { killGeneral(s, s.generals[id], 'テスト'); refresh(); } }, // テスト用: 武将を討ち死にさせる
     rebel: (fid: number) => { if (s) { const f = frontById(s, fid); if (f) rebelFront(s, f); refresh(); } }, // テスト用: 領の謀反
     capture: (cid: string) => { if (s) { const c = s.castles.find((x) => x.id === cid); if (c) captureCastle(s, c, s.player); refresh(); } }, // テスト用: 城を落としたことにする

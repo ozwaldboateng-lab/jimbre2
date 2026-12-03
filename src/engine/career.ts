@@ -318,7 +318,7 @@ export function syncGovernor(s: GameState) {
 }
 // ───────── 方面軍団長（本体の方面軍団＝知行の仕組みを使う） ─────────
 export const homenOf = (s: GameState): Front | undefined => (s.fronts ?? []).find((f) => f.leader === s.hero?.id && !f.vacant);
-function makeHomen(s: GameState): Front | null {
+export function makeHomen(s: GameState): Front | null {
   const H = s.hero!, me = s.generals[H.id], clan = me.clan!;
   const ex = homenOf(s);
   if (ex && !ex.manual) return ex;
