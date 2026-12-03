@@ -28,7 +28,22 @@ export function capOf(s: GameState): number {
 }
 export const retainersOf = (s: GameState): General[] => (s.hero?.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead');
 export const freeRetainers = (s: GameState) => retainersOf(s).filter((g) => !Object.values(s.hero!.daikan ?? {}).includes(g.id) && s.hero!.quest?.proxy !== g.id);
-const domain = (s: GameState) => { const H = s.hero!; return [...(H.fuchu !== undefined ? [H.fuchu] : []), ...(H.ryo ?? [])]; };
+const domain = (s: GameState) => { const H = s.hero!; const hm = (H.career?.steps ?? []).includes('homen') ? (s.fronts ?? []).find((f) => f.leader === H.id && !f.vacant)?.castles ?? [] : []; return [...new Set([...(H.fuchu !== undefined ? [H.fuchu] : []), ...(H.ryo ?? []), ...hm])]; }; // 府中・預かった城・方面の城
+export const daikanCastles = (s: GameState) => domain(s).filter((i) => s.castles[i]?.owner === s.generals[s.hero!.id]?.clan);
+// 城代に置ける者: 家臣と、手の空いた寄子・与力（同じ家・待機中）。一人一城
+export function daikanCands(s: GameState): General[] {
+  const H = s.hero! as unknown as { id: string; yoriko?: string[] }, me = s.generals[H.id];
+  const ext = Object.values(s.generals).filter((g) => g.clan === me.clan && g.id !== me.id && g.status === 'free' && !g.sick && ((H.yoriko ?? []).includes(g.id) || g.yoriki === me.id));
+  return [...retainersOf(s), ...ext].filter((g, i, a) => a.indexOf(g) === i && g.status !== 'captive');
+}
+// 城代を押すたびに: 今の者の次の、まだどこの城代でもない者へ。尽きたら外す
+export function cycleDaikan(s: GameState, ci: number): General | null {
+  const cs = daikanCands(s), cur = s.hero!.daikan?.[ci], used = new Set(Object.entries(s.hero!.daikan ?? {}).filter(([k]) => +k !== ci).map(([, v]) => v));
+  const i = cur ? cs.findIndex((g) => g.id === cur) : -1;
+  const nx = cs.slice(i + 1).find((g) => !used.has(g.id)) ?? null;
+  setDaikan(s, ci, nx ? nx.id : null);
+  return nx;
+}
 const home = (s: GameState) => { const d = domain(s); return d.length ? d[0] : s.hero!.town; };
 export const canRecruit = (s: GameState, g: General) => { const H = s.hero!, me = s.generals[H.id]; return !!me.clan && g.status === 'ronin' && g.loc === H.town && !H.followers?.includes(g.id); };
 
@@ -122,7 +137,7 @@ export function kashinMonth(s: GameState): string[] {
   // 城代の治め（主人公がその城下にいない月）
   for (const [k, gid] of Object.entries(H.daikan ?? {})) {
     const c = s.castles[+k], g = s.generals[gid];
-    if (!c || !g || g.status === 'dead' || c.owner !== me.clan || !domain(s).includes(c.i)) { delete H.daikan![+k]; continue; }
+    if (!c || !g || g.status === 'dead' || c.owner !== me.clan || !domain(s).includes(c.i) || (!(H.retainers ?? []).includes(gid) && (g.status !== 'free' || g.clan !== me.clan))) { delete H.daikan![+k]; continue; } // 寄子・与力の城代は、出陣・城主などで手がふさがれば外れる
     g.loc = c.i;
     if (H.town === c.i) continue;
     const f = g.lea / 60;
