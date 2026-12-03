@@ -290,7 +290,7 @@ function catWhy(st: GameState, k: Cat): string | null {
   if (Hh.over) return k === 'kiroku' ? null : 'この一生は終わった。';
   if (k === 'naisei') return (RYK.hasKura(st) && RYK.domainCastles(st).length) || (M.canGovern(st) && !isRyoOut(st)) ? null : isRyoOut(st) ? '城の政は大名の画面（領）で行う。' : '城を預かると使える。';
   if (k === 'gunji') return ronin ? '浪人には率いる軍勢がない。' : me.rank <= 1 || CR.homenOf(st) ? null : '侍大将になると使える（総大将として軍勢を率いる）。';
-  if (k === 'jinji') return KS.retainersOf(st).length || YO.yorikoOf(st).length || RP.followersOf(st).length || KS.azukeOf(st).length ? null : '家臣・寄子・配下ができると使える。';
+  if (k === 'jinji') return KS.retainersOf(st).length || YO.yorikoOf(st).length || RP.followersOf(st).length || KS.azukeOf(st).length || FKS.fkOn(st) ? null : '家臣・寄子・配下ができると使える。';
   if (k === 'gaiko') return ronin ? '浪人には主家がない。' : !CR.freeHero(st) ? '物語の中では使えない。' : me.rank <= 2 ? null : '足軽大将になると使える（主家との縁・謀反の支度）。';
   if (k === 'akinai') return !Hh.field && !H.inArmy(st) && T.canTrade(st, st.castles[Hh.town]) ? null : '商いのできる町にいる時に使える。';
   return null;
@@ -348,7 +348,9 @@ function catWin(st: GameState, k: Cat) {
   } else {
     const ps = [...KS.retainersOf(st), ...YO.yorikoOf(st), ...RP.followersOf(st)].filter((g, i, a) => a.indexOf(g) === i);
     const role = (g: General) => KS.retainersOf(st).includes(g) ? '家臣' : YO.yorikoOf(st).includes(g) ? '寄子' : '配下';
-    body = ps.map((g) => `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${role(g)}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}・親しさ${st.hero!.rel[g.id] ?? 0}</span></div></button>`).join('') + azukeHtml(st);
+    const fkW = FKS.fkOn(st) ? (st.hero!.field || H.inArmy(st) ? '陣中・旅の間は登用できない' : null) : null;
+    const fkB = FKS.fkOn(st) ? `<button class="hr-spot main" data-h="fk-open" ${fkW ? `disabled title="${esc(fkW)}"` : ''}><b>登用・腹心</b><span>${esc(fkW ?? '主家の城にいる浪人・主家の捕虜を自分の家臣に登用する。家臣を主家の直参に推し、腹心を城主に推す')}</span></button>` : ''; // 宿老から（engine/fukushin.ts）
+    body = fkB + ps.map((g) => `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${role(g)}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}・親しさ${st.hero!.rel[g.id] ?? 0}</span></div></button>`).join('') + azukeHtml(st);
   }
   return `<div class="hr-dlg hr-bldwin"><div class="hr-bldart" style="background-image:url(${ART(k === 'gunji' ? 'jinmaku' : 'zashiki_day') ?? ''})"><h4>${CAT_NAME[k]}<small>${esc(H.heroOf(st)!.name)}</small></h4></div><div class="hr-bldbody">${body}</div><div class="hr-bldfoot"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
 }

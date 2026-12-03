@@ -1,4 +1,4 @@
-// 腹心（宿老から）: 大名の画面の人事 › 腹心で、主家の城の浪人を家臣に登用し、直参に推し、城主に推す。城下へ出て、武将の画面の「人材」の窓も開く
+// 腹心（宿老から）: 大名の画面の人事 › 腹心で、主家の城の浪人を家臣に登用し、直参に推し、城主に推す。城下へ出て、武将の画面の「人材」の窓と、上部の「人事」の窓からの登用の札も開く
 // 使い方: node tools/e2e_fukushin.mjs <画像の出力先>
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -40,6 +40,12 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const ob = await p.$('#hero [data-h="fk-open"]');
   if (!ob) errors.push(vp.tag + ' 武将の画面に人材の札がない');
   else { await ob.click(); await p.waitForTimeout(300); console.log(vp.tag, '窓:', await p.$eval('#hero .hr-dlg h4', (e) => e.textContent).catch(() => '')); await p.screenshot({ path: `${out}/fk-${vp.tag}-3-hero.png` }); }
+  // 上部の「人事」の窓にも登用の札
+  await p.click('#hero [data-h="dlg-close"]').catch(() => {}); await p.waitForTimeout(150);
+  await p.click('#hero [data-h="cat"][data-id="jinji"]'); await p.waitForTimeout(300);
+  const jb = await p.$('#hero .hr-dlg [data-h="fk-open"]');
+  if (!jb) errors.push(vp.tag + ' 人事の窓に登用の札がない');
+  else { await p.screenshot({ path: `${out}/fk-${vp.tag}-4-jinji.png` }); await jb.click(); await p.waitForTimeout(300); console.log(vp.tag, '人事から:', await p.$eval('#hero .hr-dlg h4', (e) => e.textContent).catch(() => '')); }
   await p.close();
 }
 console.log('errors', errors); await b.close();
