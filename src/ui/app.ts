@@ -1,4 +1,5 @@
 // 画面の組み立てと操作
+import { bgStyle, faceOf } from '../data/silhouette';
 import { heroSaveLabel, openHero, openHeroAt, openHeroWith, resumeHero, setDaimyo, setRyoshu, setStoryLink } from './hero';
 import * as RY from '../engine/ryoshu';
 import * as KS from '../engine/kashin';
@@ -699,8 +700,8 @@ function renderPanel() {
 
 // 顔画像（あれば）。size: 表示幅（高さは4:5）
 function face(id: string | null | undefined, w: number, cls = 'face') {
-  const src = id ? PORTRAITS[id] : undefined;
-  return src ? `<img class="${cls}" src="${src}" width="${w}" height="${Math.round(w * 1.25)}" alt="" loading="lazy">` : '';
+  const f = faceOf(id, PORTRAITS);
+  return f ? `<img class="${cls}" src="${f.src}"${bgStyle(f)} width="${w}" height="${Math.round(w * 1.25)}" alt="" loading="lazy">` : '';
 }
 // 顔があれば顔、なければ家紋風の丸
 const faceOrMon = (id: string | null | undefined, name: string, color: string, w = 80) => face(id, w) || mon(name, color);

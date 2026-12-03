@@ -1,4 +1,5 @@
 import { mood, sfx } from './sound';
+import { bgStyle, faceOf } from '../data/silhouette';
 import { setTacticalSound } from '../engine/tactical';
 setTacticalSound((kind, charge) => sfx(kind === 'shoot' ? 'gun' : kind === 'attack' ? (charge ? 'charge' : 'clash') : kind === 'gate' || kind === 'sneak' ? 'gate' : kind === 'fire' ? 'fire' : kind === 'bow' ? 'tick' : 'tick'));
 // 合戦画面: 戦術ヘックスで部隊を操作する
@@ -1248,7 +1249,7 @@ function unitCard(t: Tactical, s: GameState, u: TUnit) {
   // 能力由来の値は、武将が判明しているか城兵のときだけ見せる
   const leadId = u.general ?? (u.army !== null ? s.armies[u.army]?.main ?? null : null);
   const show = u.side === t.playerSide || u.role === 'garrison' || (!!leadId && s.revealed.includes(leadId));
-  const pic = leadId && PORTRAITS[leadId] ? `<img class="face" src="${PORTRAITS[leadId]}" width="64" height="80" alt="">` : '';
+  const lf = faceOf(leadId, PORTRAITS), pic = lf ? `<img class="face" src="${lf.src}"${bgStyle(lf)} width="64" height="80" alt="">` : '';
   return `<div class="ph">${pic}<div><h2>${esc(u.name)}${u.hq ? '<span class="pill warn">本陣</span>' : ''}</h2><div class="sub">${esc(clanName(s, clan))}${clan ? '家' : ''}　${T_NAME[t.tiles[u.tile]]}（守×${tdef(t, u.tile).toFixed(2)}）</div></div></div>
     <dl class="kv"><dt>兵</dt><dd>${fmt(u.troops)} / ${fmt(u.troops0)}</dd><dt>士気</dt><dd>${u.morale.toFixed(2)}${u.routed ? '　潰走' : ''}${u.confused > 0 ? `　混乱${u.kby ? '（虚報）' : ''}・反撃できない` : ''}${u.cho === 'idle' ? '　日和見（動かない）' : ''}${u.turned ? '　寝返った隊（自動で動く）' : ''}${u.cho === 'turn' && u.choSide === t.playerSide ? `　内通を約した（${CHO.TURN_AT}手目に寝返る）` : ''}</dd>
     ${g ? `<dt>武将</dt><dd>${known ? `武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}` : '能力不明'}</dd>` : ''}

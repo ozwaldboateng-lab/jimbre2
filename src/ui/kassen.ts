@@ -1,5 +1,6 @@
 // 合戦（ヘックスの盤）の演出: 開戦の口上（場面）・戦の声（盤の隅に顔つきの一言）・決着の一言（結果の札）
 // 掛け合いを省く設定（sengoku-kake = off）なら、どれも出さない
+import { bgStyle, faceOf } from '../data/silhouette';
 import * as K from '../data/kassen_kake';
 import type { Beat } from '../data/story_toshiie';
 import { PORTRAITS } from '../data/portraits';
@@ -64,8 +65,8 @@ function say(b: Bark) {
   if (!showing) next();
 }
 function faceHtml(gid: string | undefined, name: string) {
-  const src = gid ? PORTRAITS[gid] : undefined;
-  return src ? `<img src="${src}" alt="">` : `<span class="bt-koe-noface">${esc(name.slice(0, 2))}</span>`;
+  const f = faceOf(gid, PORTRAITS);
+  return f ? `<img src="${f.src}"${bgStyle(f)} alt="">` : `<span class="bt-koe-noface">${esc(name.slice(0, 2))}</span>`;
 }
 function next() {
   const b = queue.shift();

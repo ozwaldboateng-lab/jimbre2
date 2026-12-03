@@ -1,4 +1,5 @@
 // 武将で遊ぶ「前田利家 ― 残り火」の画面（序幕・第一幕）。武将で遊ぶと同じ見た目（hero.ts の CSS）で、場面を一枚ずつ見せ、行いと選択を挟む
+import { bgStyle, faceOf as silFace } from '../data/silhouette';
 import { SCENE_ART } from '../data/sceneArt';
 import { MINATO_ART } from '../data/scenes';
 import { PORTRAITS } from '../data/portraits';
@@ -101,6 +102,7 @@ function faceOf(id: string, w: number) {
   const pid2 = late && ({ kinoshita_tokichiro: 'hideyoshi_old', maeda_toshiie: 'toshiie_old', matsu_wife: 'matsu_old', maeda_toshimasu: 'toshimasu_kabuki' } as Record<string, string>)[pid] && STORY_PORTRAITS[({ kinoshita_tokichiro: 'hideyoshi_old', maeda_toshiie: 'toshiie_old', matsu_wife: 'matsu_old', maeda_toshimasu: 'toshimasu_kabuki' } as Record<string, string>)[pid]] ? ({ kinoshita_tokichiro: 'hideyoshi_old', maeda_toshiie: 'toshiie_old', matsu_wife: 'matsu_old', maeda_toshimasu: 'toshimasu_kabuki' } as Record<string, string>)[pid] : pid === 'kinoshita_tokichiro' && /第[四五]部/.test(label) && STORY_PORTRAITS.hideyoshi_tenka ? 'hideyoshi_tenka' : pid;
   const src = STORY_PORTRAITS[pid2] ?? PORTRAITS[pid2] ?? (ALIAS[pid2] ? STORY_PORTRAITS[ALIAS[pid2]] ?? PORTRAITS[ALIAS[pid2]] : undefined);
   if (src) return `<img class="face" src="${src}" width="${w}" height="${Math.round(w * 1.25)}" alt="">`;
+  const sf = silFace(pid2, {}); if (sf) return `<img class="face" src="${sf.src}"${bgStyle(sf)} width="${w}" height="${Math.round(w * 1.25)}" alt="">`;
   return `<span class="hr-noface" style="width:${w}px;height:${Math.round(w * 1.25)}px;font-size:${Math.round(w / 4)}px">${esc(nameOf(id).slice(0, 3))}</span>`;
 }
 // ───────── 第一幕の町（武将で遊ぶと同じ作り。行いと出来事は engine/story.ts のまま） ─────────
