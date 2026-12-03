@@ -295,6 +295,8 @@ function catWhy(st: GameState, k: Cat): string | null {
   if (k === 'akinai') return !Hh.field && !H.inArmy(st) && T.canTrade(st, st.castles[Hh.town]) ? null : '商いのできる町にいる時に使える。';
   return null;
 }
+// 大名の画面（領・方面）へ戻れるか: 城下の「領へ戻る」と、上部の帯の札で同じ条件
+const ryoBackOk = (st: GameState) => !!((CR.freeHero(st) ? CR.hasStep(st, 'shiro') : TH.storyRyoOk(st)) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan && !st.hero!.over);
 function headHtml(st: GameState) {
   const Hh = st.hero!, me = H.heroOf(st)!;
   const stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
@@ -311,7 +313,7 @@ function headHtml(st: GameState) {
   const camp = H.inArmy(st) && !HA.leading(st);
   return `<header class="bar hr-head"><div class="brand"><button type="button" class="seal" data-h="quit" title="保存してタイトルへ">陣</button><div class="brand-text hr-id"><div class="title"><b>${esc(me.name)}</b><span>${me.clan ? `${clanName(st, me.clan)}家・${CR.freeHero(st) ? LD.tierName(st) : R.RANK_NAME[me.rank]}` : '浪人'}${Hh.title ? `・${esc(Hh.title)}` : ''}</span></div><div class="date hr-date">${H.JUN_NAME[Math.min(2, Hh.jun)]}<small>${st.year}年${st.month}月</small></div></div></div>
     <dl class="stats hr-stats">${stats}</dl>
-    <nav class="cmds">${cats}<button type="button" class="seal-btn" data-h="${camp ? 'campwait' : 'rest'}" ${Hh.over ? 'disabled' : ''} title="1旬を過ごす">${camp ? '陣中で過ごす' : '休む'}</button></nav></header>`;
+    <nav class="cmds">${cats}${ryoBackOk(st) && st.hero!.mode === 'ryoshu' ? `<button type="button" class="plaque hr-ryoback" data-h="ryo-back" title="大名の画面へ戻る">${CR.hasStep(st, 'homen') ? '方面へ' : '領へ'}<span class="hr-rb-l">戻る</span></button>` : ''}<button type="button" class="seal-btn" data-h="${camp ? 'campwait' : 'rest'}" ${Hh.over ? 'disabled' : ''} title="1旬を過ごす">${camp ? '陣中で過ごす' : '休む'}</button></nav></header>`;
 }
 // 小役（命の束）の行: 誰が何に当たっているか。自分で当たる小役には「自ら当たる」
 function tabaLine(st: GameState) {
@@ -430,7 +432,7 @@ function spotsHtml(st: GameState) {
   const mei = mo ? `<button class="hr-spot" data-h="buymei" data-id="${mo.id}" ${st.hero!.gold < mo.price ? 'disabled' : ''}><b>名物を求める: ${esc(mo.name)}（${mo.price.toLocaleString('ja-JP')}貫）</b><span>${mo.kind}の名物が売りに出ている。名声+${mo.fame}。茶会に使え、主君への献上は覚えと功績に大きく効く</span></button>` : '';
   const sc = CR.freeHero(st) ? PL.secretHere(st) : null;
   const secret = sc && H.heroOf(st)!.clan ? (() => { const why = PL.secretBlock(st, sc); return `<button class="hr-spot dim" data-h="secret" ${why ? 'disabled' : ''}><b>密約を持ちかける</b><span>${why ? esc(why) : `${esc(clanName(st, sc))}家の当主に、謀反の折の盟を内々に持ちかける（礼物${PL.EN.SECRET_GOLD}貫・見込み${Math.round(PL.secretChance(st, sc) * 100)}%・しくじると主君の耳に入ることがある・1旬）`}</span></button>`; })() : '';
-  const ryo = (CR.freeHero(st) ? CR.hasStep(st, 'shiro') : TH.storyRyoOk(st)) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan ? `<button class="hr-spot main" data-h="ryo-back"><b>${st.hero!.mode === 'ryoshu' ? (CR.homenOf(st) ? '方面へ戻る' : '領へ戻る') : CR.homenOf(st) ? '方面を治める' : '領主として治める'}</b><span>${st.hero!.mode === 'ryoshu' ? '大名の画面へ。城の政・陣立て・家臣・私事（人と交わる）・主家との縁（寝返り・謀反・出奔）は領の画面で' : '大名の画面で自分の領（城・軍勢・家臣）を治める（月刻み）。主家のことは主君が決める'}</span></button>` : '';
+  const ryo = ryoBackOk(st) ? `<button class="hr-spot main" data-h="ryo-back"><b>${st.hero!.mode === 'ryoshu' ? (CR.hasStep(st, 'homen') ? '方面へ戻る' : '領へ戻る') : CR.hasStep(st, 'homen') ? '方面を治める' : '領主として治める'}</b><span>${st.hero!.mode === 'ryoshu' ? '大名の画面へ。城の政・陣立て・家臣・私事（人と交わる）・主家との縁（寝返り・謀反・出奔）は領の画面で' : '大名の画面で自分の領（城・軍勢・家臣）を治める（月刻み）。主家のことは主君が決める'}</span></button>` : '';
   const hf = ryoOut ? null : CR.homenOf(st);
   const homen = ryoOut ? '' : hf ? `<button class="hr-spot main" data-h="pane" data-id="homen"><b>方面と主家との縁</b><span>${hf.castles.length}城・${FR.frontArmies(st, hf).length}軍勢。方面の目標を見る。謀反・出奔もここで</span></button>` : CR.freeHero(st) && H.heroOf(st)!.clan && !st.hero!.field && !H.inArmy(st) ? `<button class="hr-spot dim" data-h="pane" data-id="homen"><b>主家との縁</b><span>${CR.canRebel(st) === null ? '謀反を起こす・' : ''}出奔して浪人になる（他家に仕官し直せる）</span></button>` : '';
   const rk = YO.ronkoOf(st) ? `<button class="hr-spot main" data-h="ronko"><b>論功行賞を行う</b><span>${esc(YO.ronkoOf(st)!.foe)}との合戦の手柄${YO.ronkoOf(st)!.pool}を、寄子・家臣に配る（来月まで）</span></button>` : '';
@@ -1276,6 +1278,7 @@ export const CSS = `
 #hero .seal-btn{cursor:pointer;color:#fbeee0}
 #hero .seal-btn:disabled{opacity:.4;cursor:default}
 @media (max-width:560px){#hero .hr-main{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}} /* 狭い画面では札の帯が下に固定される（大名プレイと同じ）。その分あける */
+@media (max-width:560px){#hero .hr-rb-l{display:none}}
 @media (max-width:820px){#hero .bar .stats{order:3;flex-basis:100%}#hero .bar .cmds{margin-left:0}#hero .plaque{padding:5px 8px;font-size:12.5px}#hero .seal-btn{padding:5px 12px;font-size:14px}}
 .hr-guide{display:block;width:100%;text-align:left;margin:0 0 16px;border-color:rgba(143,195,232,.55)!important;background:rgba(143,195,232,.07)!important}.hr-guide b{color:#9fcbe8}
 .hr-tabs{display:flex;border-bottom:1px solid rgba(207,169,94,.2)}

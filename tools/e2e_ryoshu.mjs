@@ -49,8 +49,15 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   console.log(vp.tag, 'jokaku: hero shown', !(await p.evaluate(() => document.querySelector('#hero')?.hidden)), '|', await p.$eval('#hero .hr-town', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''), '| back btn', !!(await p.$('#hero [data-h="ryo-back"]')));
   console.log(vp.tag, 'jokaku: 城の政', !!(await p.$('#hero [data-h="pane"][data-id="shiro"]')), '方面/主家との縁', !!(await p.$('#hero [data-h="pane"][data-id="homen"]')), '（どちらも false が正しい。領の画面にある）');
   await p.screenshot({ path: `${out}/ry-${vp.tag}-4-jokaku.png` });
-  await p.click('#hero [data-h="ryo-back"]'); await p.waitForTimeout(400);
-  console.log(vp.tag, 'back: hero hidden', await p.evaluate(() => document.querySelector('#hero')?.hidden), '|', await p.$eval('#stats', (e) => e.textContent.replace(/\s+/g, ' ').slice(0, 40)));
+  // 町の表示でも、上部の帯の「領へ戻る」で大名の画面へ戻れる（城の建物を押さなくても）
+  await p.evaluate(() => localStorage.setItem('sengoku-machi', 'machi')); await p.click('#hero [data-h="rest"]').catch(() => {}); await p.waitForTimeout(600);
+  for (let n = 0; n < 12; n++) { const x = await p.$('#hero [data-h="report-ok"]') ?? await p.$('#hero [data-h="say-close"]') ?? await p.$('#story:not([hidden]) [data-s="skip"]') ?? await p.$('#story:not([hidden]) .st-fx'); if (!x) break; await x.click().catch(() => {}); await p.waitForTimeout(150); }
+  const hb = await p.$('#hero .hr-head [data-h="ryo-back"]'); console.log(vp.tag, '上部の戻る札', hb ? await hb.innerText() : 'なし', '| 町の表示', !!(await p.$('#hero .hr-machi')));
+  await p.screenshot({ path: `${out}/ry-${vp.tag}-5-machi.png` });
+  if (!hb) errors.push(vp.tag + ' 上部に領へ戻る札がない');
+  await p.click('#hero .hr-head [data-h="ryo-back"]'); await p.waitForTimeout(400);
+  const hid = await p.evaluate(() => document.querySelector('#hero')?.hidden); if (!hid) errors.push(vp.tag + ' 大名の画面へ戻れない');
+  console.log(vp.tag, 'back: hero hidden', hid, '|', await p.$eval('#stats', (e) => e.textContent.replace(/\s+/g, ' ').slice(0, 40)));
   await p.close();
 }
 console.log('errors', errors); await b.close();
