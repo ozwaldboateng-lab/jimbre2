@@ -221,7 +221,7 @@ export function boot(saved?: { state?: GameState }) {
       if (army && g && !attachBlock(s, army, pid, g)) { attach(s, army, pid, g); afterCampEdit(s, army); toast(`${g.name}を${s.generals[pid].name}の下に置いた`); }
       refresh(); openMenu();
     }
-    if (el.dataset.gov && el.value && s && frontOfCastle(s, s.castles[+el.dataset.gov]) && !frontOfCastle(s, s.castles[+el.dataset.gov])!.vacant) { toast('領の城の城主は領主が決める'); reopen(); }
+    if (el.dataset.gov && el.value && s && (RY.isRyoshu(s) ? !RY.canRule(s, s.castles[+el.dataset.gov]) || !RY.canUse(s, s.generals[el.value]) : !!frontOfCastle(s, s.castles[+el.dataset.gov]) && !frontOfCastle(s, s.castles[+el.dataset.gov])!.vacant)) { toast(RY.isRyoshu(s) ? '自分の領の城に、自分の家臣・与力だけ' : '領の城の城主は領主が決める'); reopen(); }
     else if (el.dataset.gov && el.value && s) {
       const c = s.castles[+el.dataset.gov], g = s.generals[el.value];
       if (c.governor) s.generals[c.governor].status = 'free';
@@ -530,7 +530,7 @@ function refresh() {
     { const sb = document.getElementById('btn-shuke'); if (sb) sb.onclick = () => { if (s) openShuke(s); }; if (sb && RY.gunyakuOf(st) && !RY.gunyakuOf(st)!.done) sb.classList.add('warn'); }
     const jb = document.getElementById('btn-jokaku'); if (jb) jb.onclick = () => { if (!s || busy) return; const st2 = s; { const me2 = st2.generals[st2.hero!.id], cp = me2.status === 'camp' && me2.army !== null ? st2.camps?.[me2.army] : undefined; if (cp) { if (cp.main === me2.id) dissolveCamp(st2, cp, '城下へ出るため、'); else dismissFromCamp(st2, cp, me2); } } // 陣払いした名簿に残っていれば、名簿を解く（大将なら名簿ごと・ほかは主人公だけ外す）
       if (!['hero', 'free', 'governor'].includes(st2.generals[st2.hero!.id].status)) { toast('部隊を率いて出陣している間は、城下へ出られない（陣払いして城に戻れば出られる）'); return; } st2.generals[st2.hero!.id].status = 'hero'; st2.hero!.out = true; store(AUTO_KEY, null); openHeroWith((id, w) => face(id, w), () => openTitle(), st2, { text: `${st2.castles[st2.hero!.town].name}の城下に出た。用が済んだら「領へ戻る」。` }); };
-    for (const k of ['gaiko', 'akinai']) { const b = document.getElementById(`btn-${k}`); if (b) b.hidden = true; }
+    for (const k of ['gaiko', 'akinai']) { const b = document.getElementById(`btn-${k}`); if (b) b.hidden = k === 'gaiko' || !RY.isHomenLord(st); } // 方面軍団長は商い（兵糧と鉄砲）ができる
   } else for (const k of ['gaiko', 'akinai']) { const b = document.getElementById(`btn-${k}`); if (b) b.hidden = false; }
   if (!fief) $('stats').innerHTML = [
     `<div class="clan-chip"><span class="swatch" style="background:${me.color}"></span>${esc(me.name)}家</div>`,
@@ -1541,14 +1541,14 @@ let yorikiFor: number | null = null; // 知行: 与力を選ぶ一覧を開い�
 let castFilter = 'all', armyFilter = 'all'; const regOpen = new Map<string, boolean>(); // 城・部隊の一覧: 絞り込みと、地方ごとの開閉 // 軍団: 空きのない隊も出すか／開いている隊
 const lastTab = Object.fromEntries(MENUS.map((m) => [m.key, m.tabs[0][0]])) as Record<MenuKey, string>;
 
-const RYO_TABS = new Set(['shiro', 'jindate', 'butai', 'rihan', 'vassals', 'jinzai', 'shoyaku', 'fukushin', 'log', 'save', 'help']);
+const RYO_TABS = new Set(['ichiba', 'deleg', 'shiro', 'jindate', 'butai', 'rihan', 'vassals', 'rewards', 'governors', 'jinzai', 'shoyaku', 'fukushin', 'log', 'save', 'help']);
 const fkTab = (st: GameState) => RY.isRyoshu(st) && FKS.fkOn(st); // 人事の「腹心」: 宿老の領主が登用・直参に推す・城主に推す（engine/fukushin.ts）
 const shoOn = (st: GameState) => RY.isRyoshu(st) && TB.tabaOn(st); // 人事の「小役」: 領主（大名の画面）が主君から受けた小役を寄子・家臣に割り当てる
 let shoDraft: Record<number, string> | null = null, shoMsg = '';
 function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   if (!s) return;
   const st = s, me = st.clans[st.player];
-  if (RY.isRyoshu(st)) { if (m === 'gaiko' || m === 'akinai') { toast('外交と商いは主家が行う'); return; } if (!RYO_TABS.has(ALIAS[tab] ?? tab)) tab = MENUS.find((x) => x.key === m)!.tabs.find(([k]) => RYO_TABS.has(k))?.[0] ?? tab; }
+  if (RY.isRyoshu(st)) { if (m === 'gaiko' || (m === 'akinai' && !RY.isHomenLord(st))) { toast(m === 'gaiko' ? '外交は主家が行う' : '商いは主家が行う（方面軍団長になれば、領の蔵で兵糧と鉄砲を売り買いできる）'); return; } if (!RYO_TABS.has(ALIAS[tab] ?? tab)) tab = MENUS.find((x) => x.key === m)!.tabs.find(([k]) => RYO_TABS.has(k))?.[0] ?? tab; }
   if (ALIAS[tab]) { if (COMPOSITE[ALIAS[tab]]) lastSub[ALIAS[tab]] = tab; tab = ALIAS[tab]; }
   const owner = menuOfTab(tab);
   if (owner && owner !== m) m = owner;
@@ -1568,7 +1568,7 @@ function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
     : safeTab(tab, st);
   const dk = TAB_DELEG[tab];
   const body = dk && !RY.isRyoshu(st) ? `${delegBar(st, dk)}${delegateOf(st)[dk] && !DELEG_NOLOCK.has(dk) ? `<div class="deleg-lock">${body0}</div>` : body0}` : body0; // 領主は自分の領を自分で治める（主家の委任の鍵はかけない）
-  openModal(`<h2 id="modal-title">${def.name}</h2><p class="lede">${esc(dateLabel(st))}　金 ${fmt(me.gold)}貫（月+${fmt(clanIncome(st, st.player))}${clanMine(st, st.player) ? `、うち鉱山${fmt(clanMine(st, st.player))}` : ''}）・兵糧 ${fmt(me.food)}石・城${clanCastles(st, st.player).length}・兵${fmt(clanTroops(st, st.player))}</p>
+  openModal(`<h2 id="modal-title">${def.name}</h2><p class="lede">${esc(dateLabel(st))}　${RY.isRyoshu(st) ? (() => { const f = RY.ryoshuOf(st), cs = RY.fiefCastles(st); return f ? `${esc(frontName(st, f))}　領の蔵 ${fmt(f.gold ?? 0)}貫・兵糧 ${fmt(f.food ?? 0)}石・城${cs.length}・城兵${fmt(cs.reduce((t, c) => t + c.garrison, 0))}・部隊の兵${fmt(frontArmies(st, f).reduce((t, a) => t + a.troops, 0))}` : ''; })() : `金 ${fmt(me.gold)}貫（月+${fmt(clanIncome(st, st.player))}${clanMine(st, st.player) ? `、うち鉱山${fmt(clanMine(st, st.player))}` : ''}）・兵糧 ${fmt(me.food)}石・城${clanCastles(st, st.player).length}・兵${fmt(clanTroops(st, st.player))}`}</p>
     <div class="tabs menu-tabs" role="tablist" aria-label="主メニュー">${MENUS.map((x, k) => `<button role="tab" data-act="mtab" data-id="${x.key}" aria-selected="${x.key === m}" title="${x.name} (${k + 1})">${x.name}</button>`).join('')}</div>
     <div class="tabs" role="tablist" aria-label="${def.name}">${def.tabs.filter(([k]) => (!RY.isRyoshu(st) || RYO_TABS.has(k)) && (k !== 'shoyaku' || shoOn(st)) && (k !== 'fukushin' || fkTab(st))).map(([k, l]) => `<button role="tab" data-act="stab" data-id="${k}" aria-selected="${k === tab}">${tabName(k, l)}</button>`).join('')}</div>${body}`);
   menuShown = true; genShown = null;
@@ -1688,10 +1688,14 @@ function willBlock(st: GameState) {
   return `<h3 style="margin-top:4px">当主、病に倒れる</h3><p class="hint" style="margin-top:0">${esc(L.name)}（${ageOf(st, L)}歳）が病に倒れた。もしもの時に備え、跡継ぎと後見役を定め、遺言を残しておけば家督が乱れにくい（「人事」の家督でも変えられる）。</p>${willForm(st)}`;
 }
 // 金を与える（手柄に関わらない褒美。同じ者には月に一度）
-const goldBtn = (st: GameState, g: General, amt: number) => { const w = goldGiftBlock(st, g, amt); return `<button class="mini" data-act="rw-gold" data-id="${g.id}:${amt}" ${w ? `disabled title="${esc(w)}"` : `title="恩+${goldGiftGain(g, amt)}"`}>金${fmt(amt)}貫</button>`; };
+const goldBtn = (st: GameState, g: General, amt: number) => { const w = RY.withFiefGold(st, () => goldGiftBlock(st, g, amt)); return `<button class="mini" data-act="rw-gold" data-id="${g.id}:${amt}" ${w ? `disabled title="${esc(w)}"` : `title="恩+${goldGiftGain(g, amt)}"`}>金${fmt(amt)}貫</button>`; };
 // 恩賞の沙汰の一行（人事の恩賞と月の報告で使う）
+// 恩賞の顔ぶれ: 大名は直参、領主（方面軍団長も）は自分の家臣と与力（金は領の蔵から）
+const rwList = (st: GameState) => (RY.isRyoshu(st) ? Object.values(st.generals).filter((g) => g.clan === st.player && g.id !== st.hero?.id && RY.canUse(st, g) && !['dead', 'captive', 'young', 'ronin'].includes(g.status)) : vassalsOf(st, st.player).filter((g) => !g.liege));
+const rwGold = (st: GameState) => (RY.isRyoshu(st) ? RY.ryoshuOf(st)?.gold ?? 0 : st.clans[st.player].gold);
+const rwPromoteBlock = (st: GameState, g: General) => (RY.isRyoshu(st) && g.yoriki === st.hero?.id && g.liege !== st.hero?.id ? '与力の取り立ては主君が決める' : promoteBlockOf(st, g));
 function rewardRow(st: GameState, g: General, compact = false) {
-  const due = dueOf(g), kb = kanjoBlock(st, g), pb = promoteBlockOf(st, g), cost = kazoCost(g), gold = st.clans[st.player].gold;
+  const due = dueOf(g), kb = kanjoBlock(st, g), pb = rwPromoteBlock(st, g), cost = kazoCost(g), gold = rwGold(st);
   const btns = `<button class="mini" data-act="rw-kanjo" data-id="${g.id}" ${kb ? `disabled title="${esc(kb)}"` : ''}>感状</button>
     <button class="mini" data-act="rw-kazo" data-id="${g.id}" ${due <= 0 || gold < cost ? `disabled title="${due <= 0 ? '報いる功がない' : '金が足りない'}"` : ''}>加増（${fmt(cost)}貫）</button>
     <button class="mini" data-act="rw-promote" data-id="${g.id}" ${pb ? `disabled title="${esc(pb)}"` : ''}>${pb ? '取り立て' : `${R.RANK_NAME[g.rank - 1]}に取り立て`}</button>
@@ -1699,10 +1703,10 @@ function rewardRow(st: GameState, g: General, compact = false) {
   return `<tr><td class="gname">${face(g.id, 32, 'face face-sm')}${nameLink(g)}</td><td>${rankName(st, g)}</td><td class="n">${onCell(g)}<span class="hint" style="margin:0">（${onLabel(onOf(g))}）</span></td><td class="n">${due >= R.ON_DUE_FREE ? `<b>${due}</b>` : due}</td>${compact ? '' : `<td>${g.home !== undefined ? esc(st.castles[g.home].name) + (g.homeLost ? '<span class="pill bad">敵の手</span>' : '') : '—'}</td>`}<td>${btns}</td></tr>`;
 }
 const rewardHead = (compact = false) => `<thead><tr><th>武将</th><th>身分</th><th class="n">恩</th><th class="n">未払いの功</th>${compact ? '' : '<th>本領</th>'}<th></th></tr></thead>`;
-const rewardWaiting = (st: GameState) => vassalsOf(st, st.player).filter((g) => !g.liege && (dueOf(g) >= R.ON_DUE_FREE || !promoteBlockOf(st, g))).sort((a, b) => dueOf(b) - dueOf(a));
+const rewardWaiting = (st: GameState) => rwList(st).filter((g) => dueOf(g) >= R.ON_DUE_FREE || !rwPromoteBlock(st, g)).sort((a, b) => dueOf(b) - dueOf(a));
 // 恩賞のまとめ操作の札（対象の人数と、加増の予算）
 function rewardBulk(st: GameState, list: General[]) {
-  const gold = st.clans[st.player].gold;
+  const gold = rwGold(st);
   const kan = list.filter((g) => dueOf(g) > 0 && !kanjoBlock(st, g)).length;
   const pro = list.filter((g) => !promoteBlockOf(st, g)).length;
   const kz = list.filter((g) => dueOf(g) > 0);
@@ -2021,6 +2025,16 @@ const TABS: Record<string, (st: GameState) => string> = {
       ${hints([`奉行は農政・商業・兵站のどれかを担当する。兵站は知略の最も高い一人の腕で、補給の届く距離（知略75で+1、90で+2）と運送の減り（知略が高いほど少ない）が決まる。どの身分からでも任じられ、部隊・城主には就かず全城の開発を進める。毎月功績+${R.BUGYO_MERIT}。`, `係数＝${R.DEV_NATURAL}＋Σ 重み×知略÷100（重みは知略の高い順に${R.BUGYO_WEIGHT.join('・')}）。城主のいない城は半分、包囲中は進まない。枠は石高で増える。`])}`;
   },
   deleg: (st) => {
+    if (RY.isRyoshu(st)) { // 領主（方面軍団長も）: 自分の領の軍事・内政を任せる
+      const f = RY.ryoshuOf(st); if (!f) return '<p class="lede">領がない。</p>';
+      const a = f.auto ?? {}, tc = targetCands(st, f);
+      const btn = (k: 'mil' | 'nai', label: string) => `<tr><td>${label}</td><td><button class="mini" data-act="fauto" data-id="${k}" aria-pressed="${!!a[k]}">${a[k] ? '<span class="pill good">任せている</span>' : '自分で行う'}</button></td></tr>`;
+      return `<p class="lede">${esc(frontName(st, f))}のことを、家臣に任せる。任せた分は毎月の評定終了時に、AIの領と同じ判断で処理する。</p>
+        <div class="tbl-wrap"><table><thead><tr><th>項目</th><th></th></tr></thead><tbody>${btn('mil', '軍事（部隊の陣触・出陣・移動・編成）')}${btn('nai', '内政（蔵の余った金を領の城の開発に）')}</tbody></table></div>
+        ${a.mil ? `<div class="actions" style="margin-top:8px"><label>方針 <select data-fpol="${f.id}">${(['attack', 'defend', 'build'] as const).map((p) => `<option value="${p}" ${f.policy === p ? 'selected' : ''}>${R.FRONT_POLICY_NAME[p]}</option>`).join('')}</select></label>
+        ${f.policy === 'attack' ? `<label>目標 <select data-ftgt="${f.id}"><option value="">任せる</option>${tc.clans.map((id) => `<option value="clan:${id}" ${f.target === `clan:${id}` ? 'selected' : ''}>${esc(clanName(st, id))}家</option>`).join('')}${tc.castles.map((c) => `<option value="castle:${c.i}" ${f.target === `castle:${c.i}` ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}</div>` : ''}
+        ${hints(['軍事を任せると、領の部隊は陣立て・部隊の画面で動かせなくなる（「任せている」の表示）。戻せばまた自分で動かせる。', `内政を任せると、領の蔵の金が${fmt(R.fiefGoldCap(fiefKoku(st, f)))}貫を超えた分が、毎月領の城の開発に回る。指図（開墾など）は任せていても自分でできる。`])}`;
+    }
     const dg = delegateOf(st), keys = Object.keys(DELEGATE_NAME) as DelegateKey[];
     const all = keys.every((k) => dg[k]), none = keys.every((k) => !dg[k]);
     return `<p class="lede">任せた項目は、毎月の評定終了時にAIの諸大名と同じ判断で処理する。各画面の上の「委任」からも切り替えられる。任せている画面は操作が薄くなる。したことは各画面の上と記録に「委任:」で残る。</p>
@@ -2399,7 +2413,7 @@ const TABS: Record<string, (st: GameState) => string> = {
   },
   // ── 商い ──
   // 商い › 市場: 兵糧・鉄砲・名物・南蛮市を1画面に（PCでは2×2）
-  ichiba: (st) => `<div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section>
+  ichiba: (st) => RY.isRyoshu(st) ? RY.withFiefStore(st, () => `<p class="lede">方面の市場: 領の蔵の金と兵糧で売り買いする（名物・南蛮の品は主家のもの）。</p><div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section></div>`) : `<div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section>
     <section><h3 class="sect-h" style="margin-top:0">名物の市場（堺）</h3>${TABS.item(st)}</section><section><h3 class="sect-h" style="margin-top:0">南蛮市</h3>${TABS.nanban(st)}</section></div>`,
   rice: (st) => {
     const me = st.clans[st.player], price = ricePrice(st);
@@ -2500,12 +2514,12 @@ const TABS: Record<string, (st: GameState) => string> = {
       ])}`;
   },
   rewardsMain: (st) => {
-    const allv = vassalsOf(st, st.player).filter((g) => !g.liege).sort((a, b) => dueOf(b) - dueOf(a) || onOf(a) - onOf(b));
-    const waiting = allv.filter((g) => dueOf(g) >= R.ON_DUE_FREE || !promoteBlockOf(st, g) || onOf(g) < 30);
+    const allv = rwList(st).sort((a, b) => dueOf(b) - dueOf(a) || onOf(a) - onOf(b)), ryo = RY.isRyoshu(st);
+    const waiting = allv.filter((g) => dueOf(g) >= R.ON_DUE_FREE || !rwPromoteBlock(st, g) || onOf(g) < 30);
     const vs = rwAll ? allv : waiting;
     const gw = goodwill(st, st.player);
-    return `<dl class="kv"><dt>御恩の評判</dt><dd>${Math.round(gw)}（家臣の恩の平均。仕官の願い出・捕虜の登用に効く）</dd><dt>金</dt><dd>${fmt(st.clans[st.player].gold)}貫</dd><dt>不満の者</dt><dd>${allv.filter((g) => onOf(g) < 30).length}人</dd></dl>
-      <div class="subtabs" style="margin-top:8px"><button aria-selected="${!rwAll}" data-act="rw-all" data-id="0">報いるべき者（${waiting.length}人）</button><button aria-selected="${rwAll}" data-act="rw-all" data-id="1">直参の全員（${allv.length}人）</button></div>
+    return `<dl class="kv"><dt>御恩の評判</dt><dd>${Math.round(gw)}（家臣の恩の平均。仕官の願い出・捕虜の登用に効く）</dd><dt>${ryo ? '領の蔵' : '金'}</dt><dd>${fmt(rwGold(st))}貫</dd><dt>不満の者</dt><dd>${allv.filter((g) => onOf(g) < 30).length}人</dd></dl>
+      <div class="subtabs" style="margin-top:8px"><button aria-selected="${!rwAll}" data-act="rw-all" data-id="0">報いるべき者（${waiting.length}人）</button><button aria-selected="${rwAll}" data-act="rw-all" data-id="1">${ryo ? '家臣・与力' : '直参'}の全員（${allv.length}人）</button></div>
       ${rewardBulk(st, waiting)}
       ${vs.length ? `<div class="tbl-wrap" style="margin-top:8px"><table>${rewardHead()}<tbody>${vs.slice(0, rwPage * RW_PAGE).map((g) => rewardRow(st, g)).join('')}</tbody></table></div>${vs.length > rwPage * RW_PAGE ? `<div class="actions"><button class="act" data-act="rw-more">さらに${Math.min(RW_PAGE, vs.length - rwPage * RW_PAGE)}人を見る（残り${vs.length - rwPage * RW_PAGE}人）</button></div>` : ''}` : '<p class="hint">いま報いるべき者はいない（未払いの功が溜まった者・取り立てられる者・恩の低い者を出す）。</p>'}
       ${hints([
@@ -2551,6 +2565,7 @@ const TABS: Record<string, (st: GameState) => string> = {
   // 人事 › 恩賞: 恩を上げる手段をまとめる。PCでは左に恩賞の表、右に名物の下賜と茶会。恩賞と下賜はそれぞれ委任できる
   rewards: (st) => {
     const dg = delegateOf(st), lock = (on: boolean, html: string) => (on && !RY.isRyoshu(st) ? `<div class="deleg-lock">${html}</div>` : html);
+    if (RY.isRyoshu(st)) return `<section><h3 class="sect-h" style="margin-top:0">恩賞と取り立て（家臣・与力。金は領の蔵から）</h3>${TABS.rewardsMain(st)}</section>`; // 名物の下賜・茶会は主家のもの
     return `<div class="two-cols"><section><h3 class="sect-h" style="margin-top:0">恩賞と取り立て</h3>${delegBar(st, 'reward')}${lock(dg.reward, TABS.rewardsMain(st))}</section>
       <section><h3 class="sect-h" style="margin-top:0">名物の下賜</h3>${delegBar(st, 'gift')}${lock(dg.gift, TABS.gift(st))}<h3 class="sect-h">茶会</h3>${TABS.tea(st)}</section></div>`;
   },
@@ -2751,13 +2766,14 @@ const TABS: Record<string, (st: GameState) => string> = {
       ])}`;
   },
   governors: (st) => {
-    const free = Object.values(st.generals).filter((g) => isFree(st, g)).sort((a, b) => b.int + b.cha - (a.int + a.cha));
-    const cs = clanCastles(st, st.player).sort((a, b) => castleKoku(b) - castleKoku(a));
+    const ryo = RY.isRyoshu(st); // 領主（方面軍団長も）: 自分の領の城に、自分の家臣・与力を
+    const free = Object.values(st.generals).filter((g) => isFree(st, g) && (!ryo || RY.canUse(st, g))).sort((a, b) => b.int + b.cha - (a.int + a.cha));
+    const cs = (ryo ? RY.fiefCastles(st).filter((c) => RY.canRule(st, c)) : clanCastles(st, st.player)).sort((a, b) => castleKoku(b) - castleKoku(a));
     return `<div class="tbl-wrap"><table><thead><tr><th>城</th><th class="n">石高</th><th>城主</th><th class="n">統率</th><th class="n">魅力</th><th>替える</th></tr></thead><tbody>
       ${cs.map((c) => { const g = c.governor ? st.generals[c.governor] : null; return `<tr><td><button class="mini" data-act="goto-castle" data-id="${c.i}">${esc(c.name)}</button></td><td class="n">${man(castleKoku(c))}</td><td>${g ? nameLink(g) : '<span class="hint" style="margin:0">不在</span>'}</td><td class="n">${g ? g.lea : '—'}</td><td class="n">${g ? g.cha : '—'}</td>
         <td><select data-gov="${c.i}" aria-label="${esc(c.name)}の城主"><option value="">${g ? '（替える武将を選ぶ）' : '（任じる武将を選ぶ）'}</option>${free.map((x) => `<option value="${x.id}">${esc(x.name)}　統${x.lea} 魅${x.cha}（${esc(st.castles[x.loc].name)}）</option>`).join('')}</select>${g ? ` <button class="mini" data-act="gov-out" data-id="${c.i}">解任</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
-      ${hints(['城主は城の開発（城主不在なら半分）と治安（魅力）に効き、毎月功績を得る。待機中の武将ならどこにいても任じられ、その城へ移る。'])}`;
+      ${hints([`城主は城の開発（城主不在なら半分）と治安（魅力）に効き、毎月功績を得る。待機中の武将ならどこにいても任じられ、その城へ移る。${ryo ? '領主は自分の領の城に、自分の家臣・与力を任じられる。' : ''}`])}`;
   },
 
   // ── 記録 ──
@@ -3295,13 +3311,14 @@ function onModalClick(e: Event) {
   if (act === 'front-off') { const f = frontById(st, +id); if (f) { if (f.vacant) dissolveFront(st, f, '（召し上げて直轄に）'); else { const n = frontName(st, f); for (const i of [...f.castles]) removeCastle(st, f, st.castles[i], true); toast(`${n}をすべて召し上げた`); } } refresh(); reopen(); return; }
   if (act === 'rw-gold') {
     const [gid, amt] = id.split(':'), g = st.generals[gid];
-    if (g && g.clan === st.player) { const v = giveGold(st, g, +amt); if (v) { toast(`${g.name}に金${fmt(+amt)}貫を与えた（恩+${v}）`); } }
+    if (g && g.clan === st.player && (!RY.isRyoshu(st) || RY.canUse(st, g))) { const v = RY.withFiefGold(st, () => giveGold(st, g, +amt)); if (v) { toast(`${g.name}に金${fmt(+amt)}貫を与えた（恩+${v}）`); } }
     refresh(); reopen(); return;
   }
   if (act === 'rw-kanjo' || act === 'rw-kazo' || act === 'rw-promote') {
     const g = st.generals[id];
     if (g) {
-      const ok = act === 'rw-kanjo' ? kanjo(st, g) : act === 'rw-kazo' ? kazo(st, g) : promoteOne(st, g);
+      const pw = act === 'rw-promote' ? rwPromoteBlock(st, g) : null; if (pw) { toast(pw); return; }
+      const ok = act === 'rw-kanjo' ? kanjo(st, g) : act === 'rw-kazo' ? RY.withFiefGold(st, () => kazo(st, g)) : promoteOne(st, g);
       if (ok) { toast(act === 'rw-kanjo' ? `${g.name}に感状を与えた` : act === 'rw-kazo' ? `${g.name}に加増した` : `${g.name}を${R.RANK_NAME[g.rank]}に取り立てた`); cutin(st, g, act === 'rw-kanjo' ? 'kanjo' : act === 'rw-kazo' ? 'reward' : 'promote', { rank: R.RANK_NAME[g.rank] }); }
     }
     refresh();
@@ -3416,6 +3433,7 @@ function onModalClick(e: Event) {
   if (act === 'events-toggle') { try { localStorage.setItem(EVENTS_KEY, eventsOn() ? 'off' : 'on'); } catch { /* 記録できなくても続ける */ } reopen(); return; }
   if (act === 'kidachi-toggle') { setKidachiOn(!kidachiOn()); reopen(); return; }
   if (act === 'opening-toggle') { setOpeningOn(!openingOn()); reopen(); return; }
+  if (act === 'fauto') { const f = RY.ryoshuOf(st); if (f) { const k = id as 'mil' | 'nai'; f.auto = { ...f.auto, [k]: !f.auto?.[k] }; if (k === 'mil' && f.auto.mil && RY.isHomenLord(st) && !f.target) { const hg = (st.hero as unknown as { homenGoal?: { clan: string } }).homenGoal; if (hg) { f.policy = 'attack'; f.target = `clan:${hg.clan}`; } } toast(`${k === 'mil' ? '軍事' : '内政'}を${f.auto[k] ? '任せた' : '自分で行うことにした'}`); } refresh(); reopen(); return; }
   if (act === 'rw-all') { rwAll = id === '1'; rwPage = 1; reopen(); return; }
   if (act === 'rw-more') { rwPage++; reopen(); return; }
   if (act === 'rw-bulk-kanjo' || act === 'rw-bulk-kazo' || act === 'rw-bulk-promote') {
@@ -3424,10 +3442,10 @@ function onModalClick(e: Event) {
     if (act === 'rw-bulk-kanjo') for (const g of list) { if (dueOf(g) > 0 && kanjo(st, g)) n++; }
     if (act === 'rw-bulk-kazo') {
       const r = +((document.getElementById('rw-budget') as HTMLSelectElement | null)?.value ?? 0.3);
-      let budget = Math.floor(st.clans[st.player].gold * r);
-      for (const g of list.filter((x) => dueOf(x) > 0)) { const c = kazoCost(g); if (c > budget) continue; if (kazo(st, g)) { n++; budget -= c; spent += c; } }
+      let budget = Math.floor(rwGold(st) * r);
+      for (const g of list.filter((x) => dueOf(x) > 0)) { const c = kazoCost(g); if (c > budget) continue; if (RY.withFiefGold(st, () => kazo(st, g))) { n++; budget -= c; spent += c; } }
     }
-    if (act === 'rw-bulk-promote') for (const g of list) { if (promoteOne(st, g)) n++; }
+    if (act === 'rw-bulk-promote') for (const g of list) { if (!rwPromoteBlock(st, g) && promoteOne(st, g)) n++; }
     toast(n ? (act === 'rw-bulk-kanjo' ? `${n}人に感状を与えた` : act === 'rw-bulk-kazo' ? `${n}人に加増した（${fmt(spent)}貫）` : `${n}人を取り立てた`) : 'できる者がいなかった');
     refresh(); reopen(); return;
   }
@@ -3472,11 +3490,11 @@ function onModalClick(e: Event) {
   if (act === 'feast-m') { const a = st.armies[+id]; if (a && feast(st, a)) toast(`${st.generals[a.main].name}隊が酒宴を開き、士気が満ちた`); refresh(); openMenu(); return; }
   if (act === 'hire-ashi-m') { const a = st.armies[+id]; if (a) { const n = hireAshi(st, a, R.ASHI_STEP); if (n) toast(`${st.generals[a.main].name}隊に足軽${fmt(n)}人を雇った`); } refresh(); openMenu(); return; }
   if (act === 'arm-guns-m' || act === 'unarm-guns-m') { const a = st.armies[+id]; if (a && nearOwn(st, a)) armGuns(st, a, act === 'arm-guns-m' ? gunCap(a) : -(a.guns ?? 0)); refresh(); openMenu(); return; }
-  if (act === 'rice-buy' || act === 'rice-sell') { const n = +id; if ((act === 'rice-buy' ? buyRice : sellRice)(st, st.player, n)) merchantSay(st, riceMerchant(st), act === 'rice-buy' ? 'mRiceBuy' : 'mRiceSell', { n: fmt(n) }, n >= 10000); refresh(); openMenu(); return; }
+  if (act === 'rice-buy' || act === 'rice-sell') { const n = +id; if (RY.withFiefStore(st, () => (act === 'rice-buy' ? buyRice : sellRice)(st, st.player, n))) merchantSay(st, riceMerchant(st), act === 'rice-buy' ? 'mRiceBuy' : 'mRiceSell', { n: fmt(n) }, n >= 10000); refresh(); openMenu(); return; }
   if (act === 'deleg-all') { const dg = delegateOf(st); for (const k of Object.keys(DELEGATE_NAME) as DelegateKey[]) if (k !== 'military') dg[k] = id === 'on'; if (id === 'off') dg.military = false; toast(id === 'on' ? '軍事のほかをすべて任せた' : 'すべて自分で行う'); refresh(); openMenu(); return; }
   if (act === 'deleg') { const dg = delegateOf(st); const k = id as DelegateKey; dg[k] = !dg[k]; toast(`${DELEGATE_NAME[k]}を${dg[k] ? '委任した' : '自分で行う'}`); refresh(); openMenu(); return; }
   if (act === 'court-buy') { if (buyCourt(st, st.player)) { toast(`${courtName(st, st.player)}に任じられた`); if (st.events?.length && eventsOn()) { refresh(); playEvents(st, () => openMenu()); return; } courtSay(st, courtOf(st, st.player)); } refresh(); openMenu(); return; }
-  if (act === 'gun-buy') { if (buyGuns(st, st.player, +id)) { toast(`鉄砲${fmt(+id)}丁を買った`); merchantSay(st, 'imai_sokyu', 'mGuns', { n: fmt(+id) }, +id >= 300); } refresh(); openMenu(); return; }
+  if (act === 'gun-buy') { if (RY.withFiefStore(st, () => buyGuns(st, st.player, +id))) { toast(`鉄砲${fmt(+id)}丁を買った`); merchantSay(st, 'imai_sokyu', 'mGuns', { n: fmt(+id) }, +id >= 300); } refresh(); openMenu(); return; }
   if (act === 'item-buy') { const it = st.items[id]; if (it && buyItem(st, st.player, it)) { toast(`「${it.name}」を手に入れた`); const tea = it.kind === 'tea'; merchantSay(st, tea && personaActive('sen_soeki', st.year) ? 'sen_soeki' : 'tsuda_sogyu', tea ? 'mTea' : 'mItem', { item: it.name }, true); } refresh(); openMenu(); return; }
   if (act === 'dip') {
     const kind = btn.dataset.kind as DipKind;

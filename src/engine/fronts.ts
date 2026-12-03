@@ -34,7 +34,7 @@ export const baishinOf = (s: GameState, f: Front) => Object.values(s.generals).f
 // 当家が直接使える武将か（陪臣でない）
 export const isDirect = (g: General) => !g.liege;
 // プレイヤーが自分で動かせない部隊（領に属するか、軍事を委任している）
-export const delegatedArmy = (s: GameState, a: Army) => { if (a.clan !== s.player) return false; const f = frontOfArmy(s, a); if (f?.manual) return false; return (!!f && !f.vacant) || !!delegateOf(s).military; }; // 領主（主人公）の領の部隊は遊び手が動かす
+export const delegatedArmy = (s: GameState, a: Army) => { if (a.clan !== s.player) return false; const f = frontOfArmy(s, a); if (f?.manual) return !!f.auto?.mil; return (!!f && !f.vacant) || !!delegateOf(s).military; }; // 領主（主人公）の領の部隊は遊び手が動かす
 // 城持ちの城の数の上限（身分による）
 export const fiefCap = (g: General) => R.FIEF_CAP[g.rank] ?? 0;
 export const leaderOk = (s: GameState, g: General | undefined) => !!g && g.clan === s.player && s.clans[s.player].leader !== g.id && !g.liege && fiefCap(g) > 0
@@ -242,7 +242,7 @@ export function cleanFronts(s: GameState) {
   // 陪臣の主がいなくなった（領が解かれた・他家へ移った）ら直参に
   for (const g of Object.values(s.generals)) if (g.liege && g.status !== 'kashin' && (g.clan !== s.player || !frontsOf(s).some((f) => f.leader === g.liege))) g.liege = undefined; // 武将で遊ぶの主人公の家臣（kashin）は、主人公が方面軍団長でなくても主人公の家臣のまま
   // 部隊の所属: 領主か陪臣が率いる部隊はその領に
-  for (const a of clanArmies(s, s.player)) {
+  for (const a of [...clanArmies(s, s.player), ...campsOf(s, s.player)]) { // 陣払い中の名簿の軍団も（与力の名簿が方面に入るように）
     if (a.ikki) continue;
     if (a.heroLed) { a.front = undefined; continue; }
     if (frontById(s, a.front)?.manual) continue; // 領主の領で編成した部隊は、その領のまま // 武将で遊ぶの主人公が率いる軍勢は、方面にも直轄にも入れない
@@ -300,7 +300,7 @@ export function fiefAccounts(s: GameState) {
     if (f.food > fcap) { f.gold += Math.round((f.food - fcap) * R.RICE_SELL); f.food = Math.round(fcap); }
     // 余った金は領の城の開発へ
     const cap = R.fiefGoldCap(fiefKoku(s, f));
-    if (!f.manual && f.gold > cap && castles.length) { // 領主の領の金は遊び手が使う
+    if ((!f.manual || f.auto?.nai) && f.gold > cap && castles.length) { // 領主の領の金は遊び手が使う（内政を委任していれば城の開発へ）
       const extra = f.gold - cap; f.gold = cap;
       for (const c of castles) { const k = R.devCap(c.chian); c.dev = Math.min(k, c.dev + (extra * R.FIEF_DEV_PER_GOLD) / castles.length); c.cdev = Math.min(k, c.cdev + (extra * R.FIEF_DEV_PER_GOLD) / castles.length); }
     }
@@ -479,7 +479,7 @@ export async function runFronts(s: GameState) {
   if (!C?.alive) return;
   cleanFronts(s);
   decideStance(s, s.player); // 家全体の構えと主な敵（目標を任せた方面はこの敵へ向かう）
-  for (const f of [...frontsOf(s)]) if (!f.vacant && !f.manual) await commandFront(s, f, f.id); // 領主（主人公）の領は遊び手が動かす
+  for (const f of [...frontsOf(s)]) if (!f.vacant && (!f.manual || f.auto?.mil)) await commandFront(s, f, f.id); // 領主（主人公）の領は遊び手が動かす（軍事を委任していればAI）
   if (delegateOf(s).military) {
     // 直轄: 家全体の方針（攻勢・均衡・守勢）で当主に代わってAIが動かす
     const castles = clanCastles(s, s.player).filter((c) => { const f = frontOfCastle(s, c); return !f || f.vacant; });

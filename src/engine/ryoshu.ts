@@ -77,6 +77,14 @@ export function withFiefGold<T>(s: GameState, fn: () => T): T {
   C.gold = f.gold ?? 0;
   try { return fn(); } finally { f.gold = C.gold; C.gold = before; }
 }
+// 金と兵糧の両方を領の蔵に差し替えて（方面軍団長の市場: 兵糧の売り買い）
+export function withFiefStore<T>(s: GameState, fn: () => T): T {
+  const f = ryoshuOf(s);
+  if (!f) return fn();
+  const C = s.clans[s.player], g0 = C.gold, f0 = C.food;
+  C.gold = f.gold ?? 0; C.food = f.food ?? 0;
+  try { return fn(); } finally { f.gold = C.gold; f.food = C.food; C.gold = g0; C.food = f0; }
+}
 export const fiefCastles = (s: GameState): Castle[] => { const f = ryoshuOf(s); return f ? f.castles.map((i) => s.castles[i]).filter((c) => c.owner === s.player) : clanCastles(s, s.player); };
 
 // 月の終わり（大名たちの月の処理のあと）: 俸禄・出世の節目・家族・体力。主家を離れた・城をすべて失った・世を去れば、武将に戻る（back）

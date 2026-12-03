@@ -1,6 +1,7 @@
 // 武将で遊ぶ: 出世の階段（物語の外の遊び）。節目を越えるたびに、持つもの・治めるものが増え、最後は隠居か死で一生を締める
 // 節目: 家を立てる（侍大将）→ 城を預かる（城持ち）→ 国持ち（二城目・宿老）→ 家中第一の臣（覚えが極まる）
 // 物語（前田利家 ― 残り火）の間は使わない（物語が同じものを場面として持っている）
+import { cleanFronts } from './fronts';
 import { fukushinRebel } from './fukushin';
 import type { Beat } from '../data/story_toshiie';
 import { hexDist } from './map';
@@ -318,6 +319,16 @@ export function syncGovernor(s: GameState) {
 }
 // ───────── 方面軍団長（本体の方面軍団＝知行の仕組みを使う） ─────────
 export const homenOf = (s: GameState): Front | undefined => (s.fronts ?? []).find((f) => f.leader === s.hero?.id && !f.vacant);
+// 方面の支度: 任じられた時、主君が方面の蔵に金と兵糧を入れる（半年分ほど。主家の蔵の四分の一まで）。収穫の月まで陣触も見回りもできない、を避ける
+export const SHITAKU = { FOOD_YEAR: 0.5, GOLD: 0.5, CAP: 0.25 };
+function shitaku(s: GameState, f: Front) {
+  const C = s.clans[s.player]; if (!C) return;
+  const koku = f.castles.reduce((t, i) => t + castleKoku(s.castles[i]), 0);
+  const food = Math.round(Math.min(koku * R.HARVEST_RATE * SHITAKU.FOOD_YEAR, Math.max(0, C.food) * SHITAKU.CAP));
+  const gold = Math.round(Math.min(R.fiefGoldCap(koku) * SHITAKU.GOLD, Math.max(0, C.gold) * SHITAKU.CAP));
+  C.food -= food; C.gold -= gold; f.food = (f.food ?? 0) + food; f.gold = (f.gold ?? 0) + gold;
+  addLog(s, `主君から方面の支度として、金${gold.toLocaleString('ja-JP')}貫・兵糧${food.toLocaleString('ja-JP')}石が領の蔵に入った。`, 'info', true);
+}
 export function makeHomen(s: GameState): Front | null {
   const H = s.hero!, me = s.generals[H.id], clan = me.clan!;
   const ex = homenOf(s);
@@ -331,7 +342,7 @@ export function makeHomen(s: GameState): Front | null {
   const castles = [...dom, ...near].slice(0, CAREER.HOMEN_CASTLES);
   if (ex) { // 領主の領を方面に広げる
     for (const c of castles) { for (const o of s.fronts ?? []) if (o !== ex) o.castles = o.castles.filter((i) => i !== c.i); if (!ex.castles.includes(c.i)) ex.castles.push(c.i); }
-    giveYoriki(s, ex);
+    giveYoriki(s, ex); cleanFronts(s); shitaku(s, ex); // 与力の軍団（名簿も）を方面の部隊に。主君から支度の金と兵糧
     addLog(s, `${me.name}が方面軍団長に任じられた（${ex.castles.map((i) => s.castles[i].name).join('・')}）。`, 'info', true);
     return ex;
   }
@@ -340,6 +351,7 @@ export function makeHomen(s: GameState): Front | null {
   (s.fronts ??= []).push(f);
   // 家臣は方面の侍大将として軍勢を率いる（主人公の陪臣として方面だけで使われる）
   for (const g of Object.values(s.generals)) if ((H.retainers ?? []).includes(g.id)) g.liege = me.id;
+  cleanFronts(s); shitaku(s, f);
   addLog(s, `${me.name}が方面軍団長に任じられた（${castles.map((c) => c.name).join('・')}）。`, 'info', true);
   return f;
 }
