@@ -31,7 +31,7 @@ for (const vp of [{ width: 390, height: 844, tag: 'sp' }, { width: 1360, height:
   const rn = await p.evaluate(() => { const s = window.__hero; const g = Object.values(s.generals).find((x) => x.status === 'ronin' && !x.clan); if (!g) return null; g.loc = s.hero.town; s.hero.rel[g.id] = 100; s.hero.met = { ...(s.hero.met ?? {}), [g.id]: s.turn }; return { id: g.id, name: g.name }; });
   let oath = [];
   for (let i = 0; i < 6 && rn && !oath.some((x) => x.includes('[主従の盃]')); i++) {
-    await closeAll(); await p.click('#hero [data-h="pane"][data-id="yashiki"]').catch(() => {}); await p.waitForTimeout(150);
+    await closeAll(); await p.waitForTimeout(150);
     await p.evaluate(() => document.querySelector('#hero [data-h="fk-open"]')?.click()); await p.waitForTimeout(200);
     const k = await p.$(`#hero [data-h="kakae"][data-id="${rn.id}"]:not([disabled])`); if (!k) { console.log(vp.tag, '召し抱えのボタンがない'); break; }
     await k.click(); await p.waitForTimeout(300); await idle();

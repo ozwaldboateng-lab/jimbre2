@@ -22,7 +22,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
     x.loc = s.hero.town; x.on = 5; s.hero.rel[x.id] = 90; s.hero.met = { ...(s.hero.met ?? {}), [x.id]: s.turn }; return { id: x.id, name: x.name }; });
   let done = false;
   for (let i = 0; i < 6 && !done; i++) {
-    await closeAll(); await p.click('#hero [data-h="pane"][data-id="yashiki"]').catch(() => {}); await p.waitForTimeout(150);
+    await closeAll(); await p.waitForTimeout(150);
     await p.evaluate(() => document.querySelector('#hero [data-h="fk-open"]')?.click()); await p.waitForTimeout(200);
     const k = await p.$(`#hero [data-h="hikinuki"][data-id="${g.id}"]`); if (!k) { errors.push(vp.tag + ' 引き抜きのボタンがない'); break; }
     if (i === 0) { console.log(vp.tag, g.name, await k.textContent()); await p.screenshot({ path: `${out}/hikinuki-${vp.tag}.png` }); }

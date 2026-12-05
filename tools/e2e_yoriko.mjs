@@ -22,7 +22,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const yk = await p.evaluate(() => { const s = window.__hero, id = s.hero.yoriko?.[0]; if (!id) return null; const g = s.generals[id]; g.merit = 99999; g.loc = s.hero.town; return { id, name: g.name, rank: g.rank }; });
   console.log(vp.tag, '寄子:', JSON.stringify(yk));
   if (yk) {
-    await closeAll(); await p.click('#hero [data-h="pane"][data-id="yashiki"]').catch(() => {}); await p.waitForTimeout(200);
+    await closeAll(); await p.waitForTimeout(200);
     await p.evaluate(() => document.querySelector('#hero [data-h="fk-open"]')?.click()); await p.waitForTimeout(200);
     await p.screenshot({ path: `${out}/yk-debug-${vp.tag}.png` });
     console.log(vp.tag, '窓:', (await p.$eval('#hero .hr-dlg', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'なし')).slice(0, 200), '| 会える人', (await p.$$eval('#hero [data-h="meet"]', (es) => es.map((e) => e.getAttribute('data-id')))).join(','));
