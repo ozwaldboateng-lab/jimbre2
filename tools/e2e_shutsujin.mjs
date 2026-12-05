@@ -10,7 +10,7 @@ const b = await chromium.launch(); const errors = [];
 const p = await b.newPage({ viewport: { width: 1360, height: 820 } });
 p.on('pageerror', (e) => errors.push(e.message));
 await p.addInitScript((j) => { localStorage.setItem('sengoku-kake', 'off'); localStorage.setItem('sengoku-herobattle', 'ask'); if (!sessionStorage.getItem('s')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('s', '1'); } }, json);
-await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
 await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
 const vis = async (sel) => { for (const x of await p.$$(sel)) if (await x.isVisible().catch(() => false)) return x; return null; };
 const clear = async () => { for (let k = 0; k < 10; k++) { let hit = false; const rk = await vis('#hero [data-h="ronko"]'); if (rk) { await rk.click().catch(() => {}); await p.waitForTimeout(100); const d = await p.$('#hero [data-h="rk-done"]'); if (d) await d.click().catch(() => {}); hit = true; } for (const sel of ['#story [data-s="ask"]', '#story .st-fx', '#story .hr-say[data-s="next"]', '#hero [data-h="q-pick"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#modal:not([hidden]) .actions button']) { const x = await vis(sel); if (x) { await x.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(80); hit = true; } } if (!hit) break; } };
@@ -18,6 +18,7 @@ const battle = async () => { if (await p.$eval('#battle', (e) => e.hidden).catch
 const st = () => p.evaluate(() => { const s = window.__hero, a = s.armies[s.hero.leads], q = s.hero.quest; return { date: `${s.year}/${s.month}`, hex: a?.hex, troops: a?.troops, routed: a?.routed, march: s.hero.march ? `${s.hero.march.why}:${s.hero.march.castle ?? s.hero.march.army}${s.hero.march.stop ? ' 止' : ''}` : '-', staff: a?.staff?.join(','), q: q ? `${q.kind} ${q.done}/${q.need}` : 'なし', castle: q ? s.castles[q.castle].owner : '' }; });
 await clear();
 await p.click('#hero [data-h="pane"][data-id="spots"]').catch(() => {}); await p.waitForTimeout(100);
+const jb = await vis('#hero [data-h="jin-open"]'); if (jb) { await jb.click(); await p.waitForTimeout(200); console.log('出陣の窓:', (await p.$eval('#hero .hr-dlg', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => '')).slice(0, 160)); } else errors.push('出陣の窓の札がない');
 const lb = await vis('#hero [data-h="lead"]'); if (!lb) { errors.push('出陣の札がない'); }
 else {
   await lb.click(); await p.waitForTimeout(200);

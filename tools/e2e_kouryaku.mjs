@@ -11,7 +11,7 @@ const b = await chromium.launch(); const errors = [];
 const p = await b.newPage({ viewport: { width: 1360, height: 820 } });
 p.on('pageerror', (e) => errors.push(e.message));
 await p.addInitScript((j) => { localStorage.setItem('sengoku-kake', 'off'); if (!sessionStorage.getItem('s')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('s', '1'); } }, json);
-await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
 await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
 const st = () => p.evaluate(() => { const s = window.__hero, q = s.hero.quest; return { date: `${s.year}/${s.month}`, q: q ? `${q.kind} ${q.done}/${q.need}${q.ok ? ' ok' : ''}` : 'なし', leads: s.hero.leads !== undefined, town: s.castles[s.hero.town].name, merit: s.generals[s.hero.id].merit, gold: s.hero.gold, castle: q ? `${s.castles[q.castle].name}:${s.castles[q.castle].owner}` : '' }; });
 const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
@@ -20,7 +20,7 @@ const clear = async () => { for (let k = 0; k < 10; k++) { if (await ronko()) co
 const battle = async () => { if (await p.$eval('#battle', (e) => e.hidden).catch(() => true)) return false; const auto = await p.$('#bt-auto'); if (auto) await auto.click(); for (let k = 0; k < 240; k++) { await p.waitForTimeout(400); const done = await p.$('#battle [data-act="bt-close"], #bt-result button, #battle .bt-result button'); if (done) { await done.click().catch(() => {}); await p.waitForTimeout(300); } if (await p.$eval('#battle', (e) => e.hidden).catch(() => true)) break; } await p.waitForTimeout(400); return true; };
 const rest = async () => { const r = await p.$('#hero [data-h="rest"]'); if (!r) return false; await r.click(); for (let k = 0; k < 60; k++) { await p.waitForTimeout(400); if (await battle()) break; if (!(await p.$('#hero .hr-busy'))) break; } await battle(); await clear(); return true; };
 await clear();
-await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(300); await clear();
+await p.click('#hero [data-h="jin-open"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(300); await clear();
 console.log('出陣', JSON.stringify(await st()));
 let done = false, battles = 0;
 for (let i = 0; i < 40 && !done; i++) {

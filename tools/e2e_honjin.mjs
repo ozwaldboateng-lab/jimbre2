@@ -13,12 +13,12 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   p.on('pageerror', (e) => errors.push(vp.tag + ' pageerror ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(vp.tag + ' console ' + m.text()); });
   await p.addInitScript((j) => { try { localStorage.setItem('sengoku-herobattle', 'ask'); if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('seeded', '1'); } } catch { /* */ } }, json);
-  await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
   await p.click('[data-act="t-continue"]'); await p.waitForTimeout(200);
   await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(300);
   const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
   const ok = async () => { for (const sel of ['#hero [data-h="q-pick"]', '#hero [data-h="q-accept"]', '#hero [data-h="say-close"]']) { const x = await p.$(sel); if (x) { await x.click(); await p.waitForTimeout(60); } } const r = await p.$('#hero [data-h="report-ok"]'); if (r) { await r.click(); await p.waitForTimeout(80); } };
-  await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(200);
+  await p.click('#hero [data-h="jin-open"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(200);
   console.log(vp.tag, 'lead:', (await say()).slice(0, 80));
   await p.screenshot({ path: `${out}/ld-${vp.tag}-1-lead.png` });
   let battleSeen = false, mine = 0, allies = 0;

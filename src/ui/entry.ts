@@ -13,13 +13,13 @@ export const ENTRY: Record<string, Entry> = {
   work: SIDE, proxy: SIDE, offers: SIDE, kake: SIDE, skip: SIDE, campwait: SIDE, // 休むは上の札（休む）と自分の屋敷に
   join: E('youken', 'gunji', true),
   // 城: 登城・仕官・城の政・出陣・方面と主家との縁・茶会
-  'spot:tojo': E('shiro'), shikan: E('shiro'), askshiro: E('shiro'), info: E('shiro'), chakai: E('shiro'), kenmei: E('shiro'), secret: E('shiro', 'gaiko'),
+  'spot:tojo': E('shiro'), shikan: E('shiro'), askshiro: E('shiro'), info: E('shiro'), kenmei: E('shiro'), secret: E('shiro', 'gaiko'), 'rihan-open': E('shiro', 'gaiko'),
   'ryo-open': E('shiro', 'naisei'), 'pane:shiro': E('shiro', 'naisei'), 'ryo-back': E('shiro', 'naisei'),
-  lead: E('shiro', 'gunji'), 'negai-open': E('shiro', 'gunji'), 'gungi-open': E('shiro', 'gunji'), ronko: E('shiro', 'gunji'), selfcmd: E('shiro', 'gunji'),
+  'jin-open': E('shiro', 'gunji'), lead: E('shiro', 'gunji'), 'negai-open': E('shiro', 'gunji'), 'gungi-open': E('shiro', 'gunji'), ronko: E('shiro', 'gunji'), selfcmd: E('shiro', 'gunji'),
   advance: E('shiro', 'gunji'), retreat: E('shiro', 'gunji'), disband: E('shiro', 'gunji'),
   'pane:homen': E('shiro', 'gaiko'),
   // 自分の屋敷: 家のこと・家臣・人材・進言・隠居
-  rest: E('ie'), advice: E('ie'), retire: E('ie'), hire: E('ie', 'jinji'), kaku: E('ie'), kakae: E('ie', 'jinji'), 'fk-open': E('ie', 'jinji'), 'rihan-open': E('ie', 'jinji'), 'taba-open': E('ie', 'jinji'),
+  rest: E('ie'), chakai: E('ie'), advice: E('ie'), retire: E('ie'), hire: E('ie', 'jinji'), kaku: E('ie'), kakae: E('ie', 'jinji'), 'fk-open': E('ie', 'jinji'), 'taba-open': E('ie', 'jinji'),
   // 武家屋敷・道場・寺・茶屋・市・南蛮屋
   'spot:yashiki': E('buke'), 'pane:yashiki': E('buke'),
   'spot:dojo': E('dojo'), dojoyaburi: E('dojo'), teach: E('dojo'),

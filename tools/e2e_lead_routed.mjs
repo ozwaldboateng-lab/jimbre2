@@ -14,7 +14,7 @@ await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
 const st = () => p.evaluate(() => { const s = window.__hero, a = s.armies[s.hero.leads]; return { routed: a?.routed, morale: a?.morale?.toFixed(2), date: `${s.year}/${s.month} jun${s.hero.jun}`, leads: s.hero.leads, hex: a?.hex, mp: a?.mp, order: s.hero.order, field: s.hero.field, town: s.hero.town, q: JSON.stringify(s.hero.quest) }; });
 const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
 const clear = async () => { for (let k = 0; k < 8; k++) { let hit = false; for (const sel of ['#hero [data-h="q-pick"]', '#hero [data-h="q-accept"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#story [data-s="ask"]', '#story .st-fx', '#story .hr-say button[data-s="next"]', '#modal:not([hidden]) .actions button']) { const x = await p.$(sel); if (x && await x.isVisible().catch(() => false)) { await x.click().catch(() => {}); await p.waitForTimeout(80); hit = true; } } if (!hit) break; } };
-await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(300); await clear();
+await p.click('#hero [data-h="jin-open"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(300); await clear();
 console.log('lead', JSON.stringify(await st()));
 for (let i = 0; i < 34; i++) {
   await clear();

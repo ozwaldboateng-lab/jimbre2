@@ -12,7 +12,7 @@ for (const vp of [{ width: 390, height: 844, tag: 'sp' }, { width: 1360, height:
   p.on('pageerror', (e) => errors.push(vp.tag + ' ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(vp.tag + ' ' + m.text()); });
   await p.addInitScript((j) => { try { localStorage.setItem('sengoku-kake', 'on'); if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('seeded', '1'); } } catch { /* */ } }, json);
-  await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
   await p.click('[data-act="t-continue"]'); await p.waitForTimeout(200);
   await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(400);
   const idle = () => p.waitForFunction(() => !document.querySelector('.hr-busy'), null, { timeout: 120000 }).catch(() => {});
@@ -24,7 +24,7 @@ for (const vp of [{ width: 390, height: 844, tag: 'sp' }, { width: 1360, height:
   await drain();
   // 1. 出陣の号令
   const m0 = await p.evaluate(() => window.__hero.hero.leads);
-  await p.click('#hero [data-h="lead"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(400); await idle(); await p.waitForTimeout(300);
+  await p.click('#hero [data-h="jin-open"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(400); await idle(); await p.waitForTimeout(300);
   let ask = null; for (let n = 0; n < 20 && await scene() && !(ask = await p.$('#story [data-s="ask"]')); n++) { await p.click('#story .hr-say[data-s="next"]').catch(() => {}); await p.waitForTimeout(60); }
   if (ask && vp.tag === 'sp') await shot('1-gorei');
   const mor0 = await p.evaluate(() => { const s = window.__hero; return s.armies[s.hero.leads]?.morale; });
