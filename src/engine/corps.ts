@@ -40,8 +40,7 @@ export function attachBlock(s: GameState, a: Army, parentId: string, g: General)
 export function attach(s: GameState, a: Army, parentId: string, g: General) {
   a.staff = [...staffOf(a).filter((x) => x !== g.id), g.id];
   if (!a.staff.length) a.staff = [g.id];
-  g.boss = parentId; g.status = 'army'; g.army = a.id;
-  for (const c of s.castles) if (c.governor === g.id) c.governor = null;
+  g.boss = parentId; g.status = 'army'; g.army = a.id; // 城主の欄は残す
   sync(s, a);
 }
 // 空いている枠へ自動で（上の段から）

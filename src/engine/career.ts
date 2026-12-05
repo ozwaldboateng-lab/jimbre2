@@ -3,6 +3,7 @@
 // 物語（前田利家 ― 残り火）の間は使わない（物語が同じものを場面として持っている）
 import { cleanFronts } from './fronts';
 import { fukushinRebel } from './fukushin';
+import { setGov } from './joshu';
 import type { Beat } from '../data/story_toshiie';
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
@@ -311,11 +312,10 @@ export function syncGovernor(s: GameState) {
   const H = s.hero; if (!H || H.story === 'toshiie') return;
   const me = s.generals[H.id];
   for (const c of s.castles) if (c.governor === H.id && (c.i !== H.fuchu || c.owner !== me.clan || !me.clan)) c.governor = null;
-  if (H.fuchu === undefined || !me.clan || ['dead', 'captive', 'army', 'camp'].includes(me.status)) return; // 部隊を率いている間は城主の欄を空ける
+  if (H.fuchu === undefined || !me.clan || ['dead', 'captive'].includes(me.status)) return; // 城主は立場: 部隊を率いている間も城主のまま
   const c = s.castles[H.fuchu];
   if (c.owner !== me.clan || c.governor === H.id) return;
-  if (c.governor) { const x = s.generals[c.governor]; if (x && x.status === 'governor') x.status = 'free'; } // 前の城主は待機に
-  c.governor = H.id;
+  setGov(s, c, me); // 前の城主は待機に（主人公の身分は 'hero' のまま）
 }
 // ───────── 方面軍団長（本体の方面軍団＝知行の仕組みを使う） ─────────
 export const homenOf = (s: GameState): Front | undefined => (s.fronts ?? []).find((f) => f.leader === s.hero?.id && !f.vacant);

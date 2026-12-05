@@ -9,6 +9,7 @@ import { desert } from './ops';
 import * as R from './rules';
 import { storyProtected } from './story_guard';
 import { addLog, bumpAmity, clanArmies, clanCastles, clanName, hostile, rand } from './state';
+import { isGov } from './joshu';
 import type { GameState, General } from './types';
 
 export type RihanHow = 'ryugen' | 'okuri' | 'kyuen';
@@ -144,7 +145,7 @@ export function aiRihan(s: GameState, clan: string) {
   for (const t of rihanTargets(s, clan)) {
     if (busy.has(t.id)) continue;
     const how = aiHow(w, t), p = rihanChance(s, w, t, how, clan); if (p < RIHAN.AI_MIN_P) continue;
-    const v = p * (t.status === 'governor' ? 3 : 1) * (1 + (50 - onOf(t)) / 50) * (1 + yoshimiOf(t, clan) / 50);
+    const v = p * (isGov(s, t) ? 3 : 1) * (1 + (50 - onOf(t)) / 50) * (1 + yoshimiOf(t, clan) / 50);
     if (!best || v > best.v) best = { t, how, v };
   }
   if (best) assignRihan(s, w, best.t, best.how, clan);

@@ -12,6 +12,7 @@ import { lv } from './skill';
 import { addUtagai } from './ryoshin';
 import { dissolveCamp } from './jinbure';
 import { addLog, castleKoku, clanCastles, clanName, hostile, rand } from './state';
+import { unsetGov } from './joshu';
 import type { GameState } from './types';
 
 export const NE = { RANGE: 8, BASE: 0.15, FAME_K: 1 / 300, KOKU_K: 1 / 120, BEN_K: 0.04, REL_K: 1 / 300, STRONG: 0.15, MAX: 0.8, LEAK: 0.3, LEAK_FAVOR: 20, OFFER_P: 0.03, OFFER_P_LOW: 0.1, OFFER_GOLD: 1000, NEW_FAVOR: 50, MAX_CANDS: 6 };
@@ -46,7 +47,7 @@ export function defect(s: GameState, clan: string, bonus = 0): string {
     if (g.yoriki === me.id) for (const cp of Object.values(s.camps ?? {})) if (cp.main === g.id && cp.camp !== undefined && castles.some((c) => c.i === cp.camp)) dissolveCamp(s, cp); // 残る与力の、離れる城の軍団の名簿は解く
     if (g.yoriki === me.id) { g.yoriki = undefined; if (g.clan === from && fromHome && g.status !== 'army' && g.status !== 'camp') { for (const c of castles) if (c.governor === g.id) c.governor = null; g.status = 'free'; g.loc = fromHome.i; } } // 与力は元の主家に残る
   }
-  for (const c of castles) { c.owner = clan; c.prevOwner = from; c.prevTurn = s.turn; if (c.governor && !retainers.has(c.governor) && c.governor !== me.id) { const g = s.generals[c.governor]; g.status = 'free'; if (fromHome) g.loc = fromHome.i; c.governor = null; } }
+  for (const c of castles) { c.owner = clan; c.prevOwner = from; c.prevTurn = s.turn; if (c.governor && !retainers.has(c.governor) && c.governor !== me.id) { const g = s.generals[c.governor]; unsetGov(s, c); if (fromHome && g.status === 'free') g.loc = fromHome.i; } }
   for (const a of armies.filter((x) => !cold(x.main))) { a.clan = clan; a.front = undefined; for (const gid of [a.main, ...(a.staff ?? [])]) if (s.generals[gid]) s.generals[gid].clan = clan; }
   for (const id of retainers) { const g = s.generals[id]; if (g && g.status !== 'dead' && g.status !== 'captive') g.clan = clan; }
   me.clan = clan;

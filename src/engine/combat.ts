@@ -11,6 +11,7 @@ import { leaveArmy, membersOf } from './corps';
 import { initOn } from './on';
 import { TRAITS } from '../data/traits';
 import { castleDef, addLog, chron, pstats, learnCastle, allied, armyCombat, armyStats, castleAt, clanName, gen, hexOwner, hostile, noteClash, occupancy, rand } from './state';
+import { keeperOf } from './joshu';
 import type { Army, BattleReport, Castle, GameState } from './types';
 import type { Target } from './move';
 import type { Tactical } from './tactical';
@@ -112,7 +113,7 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
   if (t.kind === 'army') t.army.fought = s.turn;
   const startTroops = attackers.map((x) => x.troops);
   const idsA = attackers.flatMap((x) => membersOf(x));
-  const govD = t.kind === 'castle' ? s.castles[t.castle].governor : null;
+  const govD = t.kind === 'castle' ? keeperOf(s, s.castles[t.castle]) : null; // 籠城の大将（城主が出ていれば、城にいる者）
   const idsD = (t.kind === 'army' ? membersOf(t.army) : [govD]).filter((x): x is string => !!x);
   const totalT = startTroops.reduce((x, y) => x + y, 0) || 1;
   const wavg = (f: (x: Army) => number) => attackers.reduce((v, x) => v + f(x) * x.troops, 0) / totalT;
@@ -334,7 +335,7 @@ export function destroyArmy(s: GameState, army: Army, enemyClan: string | null, 
 
 export function applyTactical(s: GameState, t: Tactical): BattleReport {
   const events: string[] = [];
-  const govT = t.castle !== null ? s.castles[t.castle].governor : null;
+  const govT = t.castle !== null ? keeperOf(s, s.castles[t.castle]) : null;
   if (t.reason) events.push(t.reason);
   const a0 = s.armies[t.primaryA];
   const attackerName = a0 ? s.generals[a0.main].name : '攻め手';

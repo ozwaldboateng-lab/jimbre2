@@ -28,6 +28,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const sui = await p.$('#modal-body [data-act="fk-sui"]:not([disabled])');
   if (!sui) errors.push(vp.tag + ' 直参に推す札がない');
   else { await sui.click(); await p.waitForTimeout(250); console.log(vp.tag, '推挙:', (await p.$eval('#toast', (e) => e.textContent).catch(() => '')).slice(0, 80)); }
+  await p.evaluate(() => { const st = window.__sengoku.state; for (const id of st.hero.azuke ?? []) st.generals[id].lea = 99; }); await p.click('#modal-body [data-act="stab"][data-id="fukushin"]').catch(() => {}); await p.waitForTimeout(250); // 城はどこも城主がいるので、統率の勝る腹心に
   const jo = await p.$('#modal-body [data-act="fk-jo"]:not([disabled])');
   if (!jo) errors.push(vp.tag + ' 城主に推す札がない');
   else { await jo.click(); await p.waitForTimeout(250); console.log(vp.tag, '城主に推す:', (await p.$eval('#toast', (e) => e.textContent).catch(() => '')).slice(0, 80)); }

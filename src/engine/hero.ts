@@ -37,6 +37,7 @@ import { attach, attachAuto, leaveArmy, membersOf } from './corps';
 import { removeArmy } from './ops';
 import { captureCastle, nearestOwnCastle } from './ops';
 import { addLog, castleAt, castleKoku, clanCastles, clanName, garrisonMax, hostile, learnCastle, rand } from './state';
+import { setGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
 
 export type QuestKind = 'fushin' | 'teisatsu' | 'choryaku' | 'shutsujin' | 'kenkin' | 'kenjo' | 'tsukaiban' | 'monomi' | 'toyo' | 'kouryaku' | 'joban' | 'negaeri' | 'zeriai'; // kenkin 献金（金を納める）・kenjo 献上（進物を納める）
@@ -605,7 +606,7 @@ export function work(s: GameState): Act {
     if (rand(s) < Math.min(0.75, p)) {
       learnCastle(s, c.i, me.clan!); q.done = q.need; q.ok = true;
       if (gov && rand(s) < 0.3 + relOf(s, gov.id) / 200) {
-        captureCastle(s, c, me.clan!); gov.clan = me.clan; gov.status = 'governor'; gov.loc = c.i; c.governor = gov.id; s.shioki = (s.shioki ?? []).filter((x) => x.castle !== c.i);
+        captureCastle(s, c, me.clan!); gov.clan = me.clan; gov.status = 'free'; setGov(s, c, gov); s.shioki = (s.shioki ?? []).filter((x) => x.castle !== c.i);
         q.note = `${gov.name}が城ごと寝返り、${c.name}は戦わずにわが家のものとなった。`; addLog(s, `${c.name}の${gov.name}が${clanName(s, me.clan!)}家に寝返った。`, 'castle', true);
       } else { c.naio = s.turn + 1; c.naioBy = me.clan!; q.note = `${c.name}の中に内応の約束を取り付けた（次の月まで、攻めれば門が開く）。`; }
       return { ok: true, text: `${q.note}登城して報告せよ。` };

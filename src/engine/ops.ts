@@ -253,8 +253,7 @@ export function formArmy(s: GameState, clan: string, castle: Castle, main: strin
   const a: Army = { id: s.nextArmyId++, clan, main, deputy: null, troops, morale: 1, hex, mp: 0, acted: true, departTroops: troops, routed: false, monto: castle.id === R.MONTO_CASTLE, drill: R.DRILL_RECRUIT, ashi: 0 };
   a.morale = initialMorale(s, a) * 0.8;
   s.armies[a.id] = a;
-  if (castle.governor === main) castle.governor = null;
-  g.status = 'army'; g.army = a.id;
+  g.status = 'army'; // 城主の欄は残す g.army = a.id;
   s.clans[clan].food -= troops * R.RECRUIT_COST;
   return a;
 }

@@ -21,6 +21,7 @@ import { monthlyAnecdotes } from './anecdote';
 import { runDelegation } from './delegate';
 import { ikkiOrders } from './ikki';
 import { monthCamps } from './jinbure';
+import { fillGovernors } from './joshu';
 import { checkVictory } from './ops';
 import { roninSpawnMonth } from './hitode';
 import { addLog, clanName, rand } from './state';
@@ -51,6 +52,7 @@ export async function endTurn(s: GameState) {
   if (s.hero && s.clans[s.player]?.alive) await aiDiplomacy(s, s.player); // 武将で遊ぶ: 当家（大名はAI）も外交する
   await monthlyCoalitions(s); // 檄と連合（包囲網）
   for (const c of order) { if (s.over) break; await runClanAI(s, c); }
+  fillGovernors(s); // 城主のいない城は作らない（空いた城に任じ、誰もいなければ城番）
   monthEnd(s);
   monthlyWorks(s); // 新田開発・城の普請の進み
   fiefAccounts(s); // 領の蔵: 年貢・商いの8割と、領の兵の兵糧・給金・陪臣の恩賞
@@ -73,6 +75,7 @@ export async function endTurn(s: GameState) {
   s.turn++;
   monthCamps(s); // 陣触の軍団が現れ、急ぎの陣触の残りが追いつく
   continueSieges(s); // 月をまたぐ城攻め
+  fillGovernors(s); // 月の終わりの出来事（寝返り・死・城攻め）のあとにも
   checkVictory(s);
 }
 

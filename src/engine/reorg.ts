@@ -208,8 +208,7 @@ export function replaceMain(s: GameState, a: Army, g: General, loc: number): { l
   const oldMain = s.generals[a.main];
   for (const m of members) { m.army = null; m.boss = undefined; m.status = 'free'; }
   a.staff = []; a.deputy = null;
-  a.main = g.id; g.status = 'army'; g.army = a.id; g.boss = undefined;
-  for (const c of s.castles) if (c.governor === g.id) c.governor = null;
+  a.main = g.id; g.status = 'army'; g.army = a.id; g.boss = undefined; // 城主の欄は残す
   members.sort((x, y) => cmp(rankKey(s, x), rankKey(s, y)));
   const left: string[] = [];
   for (const m of members) if (!attachAuto(s, a, m)) { m.loc = loc; left.push(m.id); }

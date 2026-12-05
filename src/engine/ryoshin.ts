@@ -9,6 +9,7 @@ import { gonMonth } from './ryokake';
 import { lv } from './skill';
 import * as R from './rules';
 import { addLog, castleKoku, clanCastles, clanName, hostile, rand } from './state';
+import { setGov, unsetGov } from './joshu';
 import type { Castle, GameState, General } from './types';
 
 export const SHIN = { KITSUMON: 50, GENPO: 80, UCHITE: 100, KITSU_EVERY: 6, SEKI_EVERY: 6, GENPO_EVERY: 6, LOW: 30, MID: 45, HIGH: 60, UP_LOW: 4, UP_MID: 2, DOWN_HIGH: 3, DECAY: 1, BIG: 0.3, BIG_UP: 2, PLOT_UP: 1, LEAK_UP: 20, ZAN_P: 0.08, ZAN_UP: 10, ZAN_FAVOR: 5, ZAN_GUARD: 60, ZAN_REL: 30, KAZO_FAVOR: 75, KAZO_UTA: 30, KAZO_EVERY: 12, KAZO_P: 0.25, KUNI_EVERY: 36, KUNI_P: 0.03 };
@@ -94,7 +95,7 @@ function release(s: GameState, c: Castle) {
   H.ryo = (H.ryo ?? []).filter((i) => i !== c.i);
   for (const f of s.fronts ?? []) if (f.manual) f.castles = f.castles.filter((i) => i !== c.i);
   const g = c.governor ? s.generals[c.governor] : null;
-  if (g && (g.liege === H.id || g.id === H.id)) { c.governor = null; if (g.id !== H.id) { g.status = 'free'; g.loc = H.fuchu ?? g.loc; } }
+  if (g && (g.liege === H.id || g.id === H.id)) { unsetGov(s, c); if (g.id !== H.id && g.status === 'free') g.loc = H.fuchu ?? g.loc; }
 }
 // 加増: 領の隣（4マスほど）の自家の城（主君の居城を除く）を一つ
 function kazo(s: GameState): string[] {
@@ -146,7 +147,7 @@ export function kunigaeObey(s: GameState): string {
   const old = fiefIdx(s).map((i) => s.castles[i]);
   for (const c of old) release(s, c);
   const mf = (s.fronts ?? []).find((f) => f.manual);
-  for (const c of to) { for (const f of s.fronts ?? []) if (f !== mf) f.castles = f.castles.filter((i) => i !== c.i); if (mf && !mf.castles.includes(c.i)) mf.castles.push(c.i); const g = c.governor ? s.generals[c.governor] : null; if (g && g.id !== H.id) { g.status = 'free'; c.governor = null; const o = old.find((k) => !k.governor); if (o) { o.governor = g.id; g.status = 'governor'; g.loc = o.i; } } }
+  for (const c of to) { for (const f of s.fronts ?? []) if (f !== mf) f.castles = f.castles.filter((i) => i !== c.i); if (mf && !mf.castles.includes(c.i)) mf.castles.push(c.i); const g = c.governor ? s.generals[c.governor] : null; if (g && g.id !== H.id) { unsetGov(s, c); const o = old.find((k) => !k.governor); if (o) setGov(s, o, g); } }
   H.fuchu = to[0].i; H.ryo = to.slice(1).map((c) => c.i);
   for (const id of H.retainers ?? []) { const g = s.generals[id]; if (g && g.status === 'free') g.loc = to[0].i; }
   H.favor = Math.min(100, H.favor + 10); H.utagai = clamp((H.utagai ?? 0) - 20);

@@ -31,9 +31,8 @@ export function syncStatus(s: GameState, a: Army) {
     if (!g || g.status === 'dead' || g.status === 'captive') continue;
     g.status = camp ? 'camp' : 'army'; g.army = a.id;
     if (camp && a.camp !== undefined) g.loc = a.camp;
-    for (const c of s.castles) if (c.governor === g.id) c.governor = null;
   }
-}
+} // 城主の欄は残す（城主は立場。部隊に出ても城主のまま）
 
 // 陣払いできる城: 本国の自分の城（いるマスか、その隣）
 export function homeCastle(s: GameState, a: Army): Castle | null {
@@ -160,7 +159,6 @@ export function formCamp(s: GameState, clan: string, castle: Castle, main: strin
   const a: Army = { id: s.nextArmyId++, clan, main, deputy: null, troops, morale: 1, hex: castle.hex, mp: 0, acted: true, departTroops: troops, routed: false, monto: castle.id === R.MONTO_CASTLE, drill: R.DRILL_RECRUIT, ashi: 0, camp: castle.i, staff: [] };
   a.morale = initialMorale(s, a) * 0.8;
   (s.camps ??= {})[a.id] = a;
-  if (castle.governor === main) castle.governor = null;
   s.clans[clan].food -= troops * R.RECRUIT_COST;
   syncStatus(s, a);
   return a;

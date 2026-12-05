@@ -8,6 +8,7 @@ import { COMMERCE_BONUS, INITIAL_GUNS } from '../data/economy';
 import { CASTLE_TYPE, TSUME } from '../data/castles';
 import { scenarioOf } from '../data/scenarios';
 import { campAll } from './jinbure';
+import { fillGovernors, setGov } from './joshu';
 import { clanIncome, equip, initItems, transferItem } from './money';
 import { initLife } from './life';
 import { initNanban } from './nanban';
@@ -174,12 +175,13 @@ export function newGame(player: string, difficulty: R.Difficulty, seed = (Date.n
       // 傘下で増えた上限の分だけ兵を足す
       for (const a of formed) { const add = Math.max(0, Math.min(maxTroops(s, a) - a.troops, Math.floor(budget / 100) * 100)); a.troops += add; a.departTroops = a.troops; budget -= add; }
       if (!governor) governor = pool.find((g) => g.status === 'free') ?? null;
-      if (governor) { c.governor = governor.id; governor.status = 'governor'; }
+      if (governor) setGov(s, c, governor);
     }
     clan.food = Math.round(owned.reduce((t, c) => t + castleKoku(c), 0) * 1500 + clanUpkeep(s, clan.id) * 6);
   }
   // 平時から始まる: 全家の軍団は陣払いの名簿（本能寺の変の直後のような、戦の最中のシナリオは地図に出たまま）
   if (camp && sc.id !== '1582' && !sc.noCamp) campAll(s);
+  fillGovernors(s); // 城主のいない城は作らない
   s.log.push({ turn: 1, text: `${clans[player].name}家、${year}年${month}月に起つ。`, kind: 'info', mine: true });
   s.chronicle = [{ turn: s.turn, text: `${s.clans[s.player].name}家、起つ` }];
   return s;

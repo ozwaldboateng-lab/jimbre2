@@ -6,6 +6,7 @@ import { HEXES, PROVINCES } from './map';
 import { onOf } from './on';
 import * as R from './rules';
 import { addLog, castleAt, clanCastles, clanKoku, clanName, hostile, rand } from './state';
+import { setGov, unsetGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
 
 export interface Order { by: string; target: string; to: string[] | 'all'; until: number }
@@ -223,10 +224,10 @@ export function sponsor(s: GameState, clan: string): boolean {
   const A = s.clans.ashikaga;
   s.clans[clan].gold -= R.SPONSOR_GOLD;
   const kyo = s.castles.find((c) => c.id === R.SHOGUN_CASTLE)!;
-  if (kyo.governor) { s.generals[kyo.governor].status = 'free'; kyo.governor = null; }
+  unsetGov(s, kyo);
   kyo.owner = 'ashikaga';
   A.alive = true; A.leader = g.id; g.rank = 0; A.court = R.SHOGUN; A.gold = 3000; A.food = 20000; A.prestige = Math.max(A.prestige, 60);
-  g.clan = 'ashikaga'; g.status = 'governor'; g.captor = null; g.formerClan = null; g.loc = kyo.i; kyo.governor = g.id; g.kin = true;
+  g.clan = 'ashikaga'; g.status = 'free'; g.captor = null; g.formerClan = null; g.kin = true; setGov(s, kyo, g);
   if (clan === s.player) (s.events ??= []).push({ kind: 'sponsor', gen: g.id });
   for (const C of Object.values(s.clans)) if (C.id !== 'ashikaga' && (C.court ?? 0) >= R.SHOGUN) C.court = R.DEPOSED_COURT;
   s.treaties = (s.treaties ?? []).filter((t) => !((t.a === clan && t.b === 'ashikaga') || (t.b === clan && t.a === 'ashikaga')));

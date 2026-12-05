@@ -3,6 +3,7 @@
 // 城主に推して主家の要職を埋めておけば、謀反の時に親しさと主家への恩に応じて城・軍勢ごとついて来る。
 // 腹心が要職に多く就くと、主君の疑いが積もる（派閥が大きいと睨まれる）
 import { freeHero } from './career';
+import { govCastle, isBanshu, isGov, setGov } from './joshu';
 import type { Act } from './hero';
 import { capOf, KASHIN, retainersOf, take } from './kashin';
 import { initOn } from './on';
@@ -106,15 +107,16 @@ export function suikyo(s: GameState, gid: string): Act {
 // ───────── 城主に推す ─────────
 export function joTargets(s: GameState, g: General) {
   const me = meOf(s), L = lordOf(s), mine = new Set(domain(s).map((c) => c.i));
-  return s.castles.filter((c) => c.owner === me.clan && c.i !== L?.loc && !mine.has(c.i) && (!c.governor || (!(X(s).azuke ?? []).includes(c.governor) && s.generals[c.governor].lea < g.lea && s.generals[c.governor].id !== me.id)));
+  return s.castles.filter((c) => c.owner === me.clan && c.i !== L?.loc && !mine.has(c.i) && (!c.governor || isBanshu(s.generals[c.governor]) || (!(X(s).azuke ?? []).includes(c.governor) && s.generals[c.governor].lea < g.lea && s.generals[c.governor].id !== me.id)));
 }
 export const joP = (s: GameState, g: General, ci: number) => { const c = s.castles[ci], gov = c.governor ? s.generals[c.governor] : null; return clamp(FK.JO_BASE + (X(s).favor - 50) / 100 + (g.lea - (gov?.lea ?? 40)) / 100, 0.05, 0.8); };
 export function joBlock(s: GameState, g: General): string | null {
   const b = fkBlock(s); if (b) return b;
   if (!fukushinOf(s).includes(g)) return '腹心（直参に推した者）だけ';
-  if (g.status !== 'free') return g.status === 'governor' ? 'もう城主' : '役目に就いている（部隊・奉行）';
+  if (isGov(s, g)) return 'もう城主';
+  if (g.status !== 'free') return '役目に就いている（部隊・奉行）';
   if (X(s).fkAsk === s.turn) return '主君に願い出るのは月に一度';
-  if (!joTargets(s, g).length) return '推せる城がない（空いた城か、統率の劣る城主の城）';
+  if (!joTargets(s, g).length) return '推せる城がない（城番の城か、統率の劣る城主の城）';
   return null;
 }
 export function joSuikyo(s: GameState, gid: string, ci: number): Act {
@@ -125,14 +127,13 @@ export function joSuikyo(s: GameState, gid: string, ci: number): Act {
   H.fkAsk = s.turn; if (H.mode !== 'ryoshu') H.jun++;
   if (rand(s) >= p) { H.favor = Math.max(0, H.favor - FK.JO_FAIL_FAVOR); return { ok: true, who: L?.id, line: 'その者を城主に、か。……まだ早かろう。', text: `${g.name}を${c.name}の城主に推したが、退けられた（見込み${Math.round(p * 100)}%。覚え−${FK.JO_FAIL_FAVOR}）。` }; }
   const old = c.governor ? s.generals[c.governor] : null;
-  if (old) { old.status = 'free'; }
-  c.governor = g.id; g.status = 'governor'; g.loc = c.i;
+  setGov(s, c, g);
   addLog(s, `${g.name}が${c.name}の城主に任じられた。`, 'info', true);
   return { ok: true, who: L?.id, line: 'よかろう。そなたの目利きを信じよう。', text: `${g.name}が${c.name}の城主に任じられた${old ? `（${old.name}は城を出た）` : ''}（見込み${Math.round(p * 100)}%）。` };
 }
 
 // ───────── 毎月: 腹心の出世が返る・要職の多さで疑い ─────────
-const isPost = (s: GameState, g: General) => g.status === 'governor' || g.status === 'bugyo' || (g.status === 'army' && g.army !== null && s.armies[g.army]?.main === g.id);
+const isPost = (s: GameState, g: General) => isGov(s, g) || g.status === 'bugyo' || (g.status === 'army' && g.army !== null && s.armies[g.army]?.main === g.id);
 export const postsOf = (s: GameState) => fukushinOf(s).filter((g) => isPost(s, g));
 export function fukushinMonth(s: GameState): string[] {
   if (!s.hero || !freeHero(s) || X(s).story) return [];
@@ -143,7 +144,7 @@ export function fukushinMonth(s: GameState): string[] {
   for (const g of fukushinOf(s)) {
     if (rk[g.id] !== undefined && g.rank < rk[g.id]) { H.favor = Math.min(100, H.favor + FK.UP_FAVOR); addMerit(s, me.id, FK.UP_MERIT); out.push(`推挙した${g.name}が${R.RANK_NAME[g.rank]}に取り立てられた。目利きの功で覚え+${FK.UP_FAVOR}・功績+${FK.UP_MERIT}。`); }
     rk[g.id] = g.rank;
-    if (g.status === 'governor') { if (!gv[g.id]) { gv[g.id] = true; H.favor = Math.min(100, H.favor + FK.GOV_FAVOR); out.push(`推挙した${g.name}が${s.castles.find((c) => c.governor === g.id)?.name ?? '城'}の城主になった（覚え+${FK.GOV_FAVOR}）。`); } govMerit++; }
+    if (isGov(s, g)) { if (!gv[g.id]) { gv[g.id] = true; H.favor = Math.min(100, H.favor + FK.GOV_FAVOR); out.push(`推挙した${g.name}が${govCastle(s, g.id)?.name ?? '城'}の城主になった（覚え+${FK.GOV_FAVOR}）。`); } govMerit++; }
     else gv[g.id] = false;
   }
   if (govMerit) addMerit(s, me.id, Math.min(FK.GOV_MERIT_CAP, govMerit) * FK.GOV_MERIT_MONTH);

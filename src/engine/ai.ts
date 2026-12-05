@@ -21,6 +21,7 @@ import { aiCourt, deterOf } from './court';
 import { aiIkki, ikkiOrders } from './ikki';
 import { afterCampEdit, AUTO, autoJinbure, campsAt, campsOf, formCamp } from './jinbure';
 import { aiBudget } from './policy';
+import { isBanshu, isGov, setGov } from './joshu';
 
 export function enemyNear(s: GameState, clan: string, hex: number, radius: number): number {
   let t = 0;
@@ -59,16 +60,14 @@ function organize(s: GameState, clan: string) {
   for (const g of Object.values(s.generals)) {
     if (g.status === 'ronin' && !s.hero?.followers?.includes(g.id) && s.castles[g.loc].owner === clan && g.triedTurn !== s.turn && rand(s) < 0.15) recruitRonin(s, g, clan); // 主人公の配下の浪人は登用しない
   }
-  // 動員余力が大きければ城主を野戦軍の大将に回す
+  // 動員余力が大きければ城主を野戦軍の大将に回す（城主のまま兼ねる）
   for (;;) {
     const capLeft = mobilizeCap(s, clan) - farmTroops(s, clan);
     if (capLeft < 4000 || c.food < clanTroops(s, clan) * R.FOOD_PER_SOLDIER * 4) break;
-    const govs = clanCastles(s, clan).filter((k) => k.governor).map((k) => s.generals[k.governor!]).filter((x) => x.status === 'governor' && !x.yoriki); // 与力も、武将で遊ぶの主人公（城主でも status 'hero'）は野戦の大将に回さない
+    const govs = clanCastles(s, clan).filter((k) => k.governor).map((k) => s.generals[k.governor!]).filter((x) => x.status === 'governor' && !x.yoriki && !isBanshu(x)); // 与力も、武将で遊ぶの主人公（城主でも status 'hero'）は野戦の大将に回さない
     if (!govs.length) break;
     const sc = (x: General) => (x.lea + x.bra) * troopMult(s, x);
     const g = govs.reduce((b, x) => (sc(x) > sc(b) ? x : b));
-    s.castles[g.loc].governor = null;
-    g.status = 'free';
     const castle = s.castles[g.loc];
     formCamp(s, clan, castle, g.id, R.NEW_ARMY_TROOPS + 500); // 平時の軍団は名簿として作る（陣触で出る）
   }
@@ -90,7 +89,7 @@ function organize(s: GameState, clan: string) {
     if (here && here.clan === clan && attachAuto(s, here, g)) continue;
     const roster = campsAt(s, castle.i).find((a) => a.clan === clan);
     if (roster && attachAuto(s, roster, g)) { afterCampEdit(s, roster); continue; }
-    if (!castle.governor) { castle.governor = g.id; g.status = 'governor'; }
+    if (!castle.governor && !isGov(s, g)) setGov(s, castle, g);
   }
 }
 

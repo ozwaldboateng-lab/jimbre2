@@ -7,6 +7,7 @@ import { pushScene } from './lines';
 import { desert, eliminateClan } from './ops';
 import * as R from './rules';
 import { addLog, castleKoku, clanArmies, clanCastles, clanName, hostile, rand, surnameOf } from './state';
+import { isGov } from './joshu';
 import type { Army, Castle, Clan, Front, GameState, General } from './types';
 
 const ACTIVE = ['free', 'army', 'camp', 'governor', 'bugyo', 'tsukai'];
@@ -91,7 +92,7 @@ export function monthlyOn(s: GameState) {
       const due = dueOf(g), on = onOf(g);
       if (due >= R.ON_DUE_FREE) bump(g, -R.ON_DUE_DROP(due));
       else bump(g, (R.ON_TARGET + (g.kin ? 10 : 0) - on) * 0.03);
-      if (g.status === 'governor') bump(g, R.ON_GOV);
+      if (isGov(s, g)) bump(g, R.ON_GOV); // 城主（部隊に出ていても）
       if (g.home !== undefined) {
         const h = s.castles[g.home];
         if (h.owner === C.id && g.homeLost) { bump(g, R.ON_HOME_BACK); g.homeLost = false; if (C.id === s.player) addLog(s, `${g.name}の本領${h.name}が戻った。`, 'info', true); }

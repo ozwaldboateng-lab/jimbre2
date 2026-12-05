@@ -2,6 +2,7 @@
 // 主人公の加わった軍勢（率いる軍勢も）が戦った月の終わりに、主人公自身の働き（首級）が決まり、名のある敵将が一騎討ちを挑んでくることがある。
 // 働きは「手柄」として積もり、次に主君の城へ登城した時の論功行賞で、感状・金・名物・覚えになって返ってくる
 import { takeHead } from './kubi';
+import { keeperOf } from './joshu';
 import type { Act } from './hero';
 import { MEIBUTSU } from './meibutsu';
 import { lv, spendHp } from './skill';
@@ -33,7 +34,7 @@ export function recordBattle(s: GameState, a: Army, t: Target, joined: Army[], r
   const atk = a.id === id || joined.some((j) => j.id === id), def = t.kind === 'army' && t.army.id === id;
   if (!atk && !def) return;
   const won = atk ? r.outcome === '攻撃側の勝利' : r.outcome === '守備側の勝利';
-  const foe = atk ? (t.kind === 'army' ? t.army.main : s.castles[t.castle].governor ?? undefined) : a.main;
+  const foe = atk ? (t.kind === 'army' ? t.army.main : keeperOf(s, s.castles[t.castle]) ?? undefined) : a.main;
   const castle = atk && won && t.kind === 'castle' ? s.castles[t.castle].name : undefined;
   const Y = (H as typeof H & { yorioya?: string }).yorioya, side = atk ? [a, ...joined] : t.kind === 'army' ? [t.army] : [];
   const yori = !!Y && side.some((x) => x.main === Y || (x.staff ?? []).includes(Y));
