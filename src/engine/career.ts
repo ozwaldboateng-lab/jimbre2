@@ -3,7 +3,7 @@
 // 物語（前田利家 ― 残り火）の間は使わない（物語が同じものを場面として持っている）
 import { cleanFronts } from './fronts';
 import { fukushinRebel } from './fukushin';
-import { setGov } from './joshu';
+import { setGov, syncYoriki } from './joshu';
 import type { Beat } from '../data/story_toshiie';
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
@@ -112,7 +112,7 @@ export function careerMonth(s: GameState): CareerEvent | null {
   if (hasStep(s, 'shiro') && !hasStep(s, 'kuni') && me.rank === 0 && H.fuchu !== undefined && car.since !== undefined && s.turn - car.since >= CAREER.KUNI_MONTHS && s.castles[H.fuchu].chian >= CAREER.KUNI_CHIAN && H.favor >= CAREER.KUNI_FAVOR) {
     const c = pickCastle(s, s.castles[H.fuchu]);
     if (!c) return null;
-    car.steps.push('kuni'); car.kuniAt = s.turn; addFame(s, 12); (H.ryo ??= []).push(c.i); addMerit(s, me.id, 40); H.gold += 1000;
+    car.steps.push('kuni'); car.kuniAt = s.turn; addFame(s, 12); (H.ryo ??= []).push(c.i); syncYoriki(s); addMerit(s, me.id, 40); H.gold += 1000; // 預かる城の城主は与力に
     if (H.ie) H.ie.kachu = Math.min(100, H.ie.kachu + 5);
     H.title = `国持ち（${s.castles[H.fuchu].name}・${c.name}）`;
     addLog(s, `${me.name}が${c.name}も預かり、国持ちとなった。`, 'info', true);

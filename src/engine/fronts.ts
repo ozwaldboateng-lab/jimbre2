@@ -13,7 +13,7 @@ import { armCannon } from './nanban';
 import * as R from './rules';
 import { addLog, castleAt, castleDef, seenGarrison, castleKoku, clanArmies, clanAshi, clanCastles, clanName, clanTroops, farmTroops, hostile, maxTroops, mobilizeCap, troopMult } from './state';
 import type { Army, Castle, Front, FrontPolicy, GameState, General } from './types';
-import { setGov, unsetGov } from './joshu';
+import { setGov, syncYoriki, unsetGov } from './joshu';
 
 // ───────── 参照 ─────────
 export const HOMEN_CAP_FAVOR = 3; // 方面軍団長が目標勢力以外の城を主家に渡した時の覚え
@@ -75,14 +75,14 @@ export function grantCastle(s: GameState, g: General, c: Castle): Front | null {
     frontsOf(s).push(f);
   }
   f.castles.push(c.i);
-  // 城にいた直参の城主は退く（領の城主は領主と陪臣から）
-  if (c.governor && c.governor !== g.id && !s.generals[c.governor]?.liege && s.generals[c.governor]?.status !== 'hero') unsetGov(s, c);
+  // 城にいた直参の城主は残り、領主の与力になる（城持ちの下の城持ちは与力。syncYoriki）
   if (fresh) {
     // 領主は居城へ入る（部隊を率いていれば、その部隊ごと領に入る）
     if (g.status !== 'army') {
       g.status = 'free'; setGov(s, c, g);
     } else if (g.army !== null && s.armies[g.army]) s.armies[g.army].front = f.id;
   }
+  syncYoriki(s);
   const k = castleKoku(c);
   g.paid = Math.min(g.merit, (g.paid ?? g.merit) + k * R.FIEF_PAY);
   bump(g, R.fiefOn(k));
@@ -247,7 +247,7 @@ export function cleanFronts(s: GameState) {
     if (a.heroLed) { a.front = undefined; continue; }
     if (frontById(s, a.front)?.manual) continue; // 領主の領で編成した部隊は、その領のまま // 武将で遊ぶの主人公が率いる軍勢は、方面にも直轄にも入れない
     const m = s.generals[a.main];
-    const f = m ? frontsOf(s).find((x) => x.leader === a.main || x.leader === m.liege || (x.manual && x.leader === m.yoriki)) : undefined; // 与力の部隊は方面軍団長（主人公）の領に
+    const f = m ? frontsOf(s).find((x) => x.leader === a.main || x.leader === m.liege || x.leader === m.yoriki) : undefined; // 与力の部隊は方面軍団長（主人公）の領に
     a.front = f?.id;
   }
   // 領の部隊が落とした城: 枠があればその領に（なければ直轄）
@@ -314,7 +314,7 @@ const targetClanOf = (s: GameState, t: Target) => (t.kind === 'army' ? t.army.cl
 // 方面の人事・編成・配備・足軽（軍団長に任せる）
 function organizeFront(s: GameState, f: Front, castles: Castle[], fid: number | undefined) {
   const clan = s.player, C = s.clans[clan];
-  const inFront = (g: General) => castles.some((c) => c.i === g.loc) && !g.yoriki && (fid === undefined ? !g.liege : g.id === f.leader || g.liege === f.leader); // 与力は主人公が使う
+  const inFront = (g: General) => castles.some((c) => c.i === g.loc) && (fid === undefined ? !g.liege && !g.yoriki : g.id === f.leader || g.liege === f.leader || (!f.manual && g.yoriki === f.leader)); // 主人公の与力は主人公が使う。領主（大名の家臣）の与力は領の軍勢に
   const isMine = (a: Army) => a.front === fid && !a.ikki;
   const free = () => Object.values(s.generals).filter((g) => g.clan === clan && (g.status === 'free' || (g.status === 'kashin' && fid !== undefined && g.liege === f.leader)) && C.leader !== g.id && inFront(g)).sort((a, b) => troopMult(s, b) - troopMult(s, a) || b.lea - a.lea);
   // 新しい部隊（一月に一つまで）: 動員の余力と兵糧があれば

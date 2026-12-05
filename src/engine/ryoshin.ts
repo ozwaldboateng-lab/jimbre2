@@ -9,7 +9,7 @@ import { gonMonth } from './ryokake';
 import { lv } from './skill';
 import * as R from './rules';
 import { addLog, castleKoku, clanCastles, clanName, hostile, rand } from './state';
-import { setGov, unsetGov } from './joshu';
+import { setGov, syncYoriki, unsetGov } from './joshu';
 import type { Castle, GameState, General } from './types';
 
 export const SHIN = { KITSUMON: 50, GENPO: 80, UCHITE: 100, KITSU_EVERY: 6, SEKI_EVERY: 6, GENPO_EVERY: 6, LOW: 30, MID: 45, HIGH: 60, UP_LOW: 4, UP_MID: 2, DOWN_HIGH: 3, DECAY: 1, BIG: 0.3, BIG_UP: 2, PLOT_UP: 1, LEAK_UP: 20, ZAN_P: 0.08, ZAN_UP: 10, ZAN_FAVOR: 5, ZAN_GUARD: 60, ZAN_REL: 30, KAZO_FAVOR: 75, KAZO_UTA: 30, KAZO_EVERY: 12, KAZO_P: 0.25, KUNI_EVERY: 36, KUNI_P: 0.03 };
@@ -104,7 +104,7 @@ function kazo(s: GameState): string[] {
   if (!cs.length) return [];
   const c = cs[0]; H.kazoTurn = s.turn; pushKumi(s, { k: 'kazo', c: c.i });
   for (const f of s.fronts ?? []) if (!f.manual) f.castles = f.castles.filter((i) => i !== c.i);
-  (H.ryo ??= []).push(c.i);
+  (H.ryo ??= []).push(c.i); syncYoriki(s); // 加増の城の城主は与力に
   const mf = (s.fronts ?? []).find((f) => f.manual); if (mf && !mf.castles.includes(c.i)) mf.castles.push(c.i);
   addLog(s, `${me(s).name}が${c.name}を加増された。`, 'info', true);
   return [`日ごろの働きにより、${c.name}を加増された（領に加わった）。`];

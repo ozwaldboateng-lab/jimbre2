@@ -97,4 +97,20 @@ export function fillGovernors(s: GameState) {
     if (g) { setGov(s, c, g); taken.add(g.id); if (c.owner === s.player) addLog(s, `${g.name}を${c.name}の城主に任じた。`, 'info', false); continue; }
     if (!cur) { const b = makeBanshu(s, c); c.governor = b.id; taken.add(b.id); }
   }
+  syncYoriki(s);
+}
+
+// 城持ちの下の城持ちは与力: 主人公の領・家臣の知行の城の城主（当家の直参）は、その城持ちの与力になる（大名の直臣のまま、寄親の指揮に入る）
+export function syncYoriki(s: GameState) {
+  const want = new Map<string, string>();
+  const put = (c: Castle, lord: string) => { const g = c.governor ? s.generals[c.governor] : null; if (g && g.id !== lord && !g.liege && g.clan === c.owner && s.hero?.id !== g.id && !isBanshu(g)) want.set(g.id, lord); };
+  const H = s.hero, me = H ? s.generals[H.id] : null;
+  if (H && me?.clan) for (const i of [H.fuchu, ...(H.ryo ?? [])]) if (i !== undefined && s.castles[i]?.owner === me.clan) put(s.castles[i], H.id);
+  for (const f of s.fronts ?? []) if (!f.vacant && !f.manual && s.generals[f.leader]) for (const i of f.castles) if (s.castles[i]?.owner === s.generals[f.leader].clan) put(s.castles[i], f.leader);
+  const homen = !!H && (H.career?.steps ?? []).includes('homen'); // 方面軍団長の与力は、方面の仕組み（career.ts）が付け外しする
+  for (const g of Object.values(s.generals)) {
+    const w = want.get(g.id);
+    if (w) { g.yoriki = w; continue; }
+    if (g.yoriki && !(homen && g.yoriki === H!.id)) g.yoriki = undefined;
+  }
 }
