@@ -193,6 +193,16 @@ export const S1600: Scenario = {
     nanbu_nobunao: M('nanbu', 'sannohe'), soma_yoshitane: M('soma', 'odaka'), ito_suketake: M('ito', 'obi'), matsura_shigenobu: M('matsura', 'hirado'),
     // ── 在野 ──
     miyamoto_musashi: M('', 'tenjinyama'), miura_anjin: M('', 'funai'), yayosu: M('', 'funai'), sengoku_hidehisa: M('', 'komoro'),
+    // ── v1.43 追加の武将 ──
+    oniniwa_tsunamoto: M('date', 'myo'), rusu_masakage: M('date', 'myo'), katakura_shigenaga: M('date', 'myo'), sakenobe_hidetsuna: M('mogami', 'yamagata'),
+    matsumae_yoshihiro: M('ando', 'hiyama'), narita_ujinaga: M('matsudaira', 'karasuyama'), masaki_yoritada: M('matsudaira', 'edo'),
+    honda_masazumi: M('matsudaira', 'edo'), oda_nagamasu: M('matsudaira', 'edo'), kuki_moritaka: M('matsudaira', 'edo'), sakazaki_naomori: M('matsudaira', 'edo'),
+    furuta_shigenari: M('matsudaira', 'kyo'), kamei_korenori: M('matsudaira', 'kyo'), takenaka_shigekado: M('matsudaira', 'kariya'), gamo_hideyuki: M('matsudaira', 'utsunomiya'),
+    kyogoku_takatomo: M('kyogoku', 'kannonji'), hori_naomasa: M('hori', 'kasugayama'), maeda_toshitsune: M('maeda', 'kanazawa'), inaba_sadamichi: M('oda', 'gujo'),
+    maeda_geni: M('toyotomi', 'ishiyama'), takigawa_katsutoshi: M('toyotomi', 'ishiyama'), kimura_shigenari: M('toyotomi', 'ishiyama'), susukida_kanesuke: M('toyotomi', 'ishiyama'),
+    niwa_nagashige: M('otani', 'ono'), naito_joan: M('konishi', 'uto'), so_yoshitoshi: M('konishi', 'uto'), sanada_yukimasa: M('sanada', 'komoro'),
+    chikushi_hirokado: M('tachibana', 'yanagawa_k'), tachibana_ginchiyo: M('tachibana', 'yanagawa_k'), takahashi_munemasu: M('tachibana', 'yanagawa_k'),
+    ryuzoji_masaie: M('ryuzoji', 'muranaka'), yoshihiro_muneyuki: M('otomo', 'funai'),
   },
   leaders: {
     matsudaira: 'tokugawa_ieyasu', toyotomi: 'toyotomi_hideyori', mori: 'mori_terumoto', urakami: 'ukita_hideie', ishida: 'ishida_mitsunari', otani: 'otani_yoshitsugu',

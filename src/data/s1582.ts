@@ -130,6 +130,9 @@ export const S1582: Scenario = {
     'kimotsuki_kanetsugu', 'kimotsuki_yoshikane', 'kimotsuki_kanesuke',
     // 在野
     'kedoin_yoshishige', 'tsukahara_bokuden', 'kato_danzo', 'sugitani_zenjubo',
+    // v1.43 追加の武将
+    'torii_suneemon', 'amago_katsuhisa', 'akai_naomasa', 'hatano_hideharu', 'kikkawa_tsuneie', 'tsunokuma_sekiso', 'miyoshi_yoshitsugu', 'tsuchiya_masatsune',
+    'hosokawa_ujitsuna', 'ouchi_teruhiro', 'kira_yoshiaki', 'kojima_yataro',
   ],
   moves: {
     // ── 織田 ──
@@ -184,6 +187,12 @@ export const S1582: Scenario = {
     hatakeyama_yoshitsuna: M('', 'nanao'), jinbo_nagazumi: M('', 'toyama_c'), shibata_shigeie: M('', 'honjo'), oda_ujiharu: M('', 'odajo'),
     sugaya_masasada: M('', 'odajo'), sugaya_norimasa: M('', 'odajo'), ichijo_kanesada: M('', 'jizogatake'), ito_yoshisuke: M('', 'yuzuki'),
     hoshina_masatoshi: M('', 'takato'), ando_morinari: M('', 'ogaki'), kamiizumi_nobutsuna: M('', 'minowa'), marume_nagayoshi: M('', 'hitoyoshi'),
+    // ── v1.43 追加の武将 ──
+    shiba_yoshikane: M('', 'kyo'), naito_joan: M('', 'kyo'), ii_naotora: M('matsudaira', 'hikuma'), yoda_nobushige: M('matsudaira', 'hikuma'),
+    kamei_korenori: M('hashiba', 'fuse'), nanjo_mototsugu: M('hashiba', 'fuse'), hori_naomasa: M('hashiba', 'gochaku'), takenaka_shigekado: M('hashiba', 'gochaku'),
+    toyotomi_hidetsugu: M('hashiba', 'gochaku'), niwa_nagashige: M('oda', 'ishiyama'), kuki_moritaka: M('oda', 'tashiro'), takigawa_katsutoshi: M('oda', 'kiriyama'),
+    furuta_shigenari: M('oda', 'koshimizu'), inaba_sadamichi: M('oda', 'ogaki'), gamo_hideyuki: M('oda', 'hino'), kyogoku_takatomo: M('akechi', 'odani'),
+    maeda_toshitsune: M('shibata', 'nanao'), sanada_yukimasa: M('sanada', 'komoro'), akizuki_tanezane: M('ryuzoji', 'muranaka'),
   },
   leaders: {
     oda: 'oda_nobuo', akechi: 'akechi_mitsuhide', hashiba: 'kinoshita_tokichiro', shibata: 'shibata_katsuie', takigawa: 'takigawa_kazumasu',
@@ -197,6 +206,7 @@ export const S1582: Scenario = {
   names: {
     kinoshita_tokichiro: ['羽柴秀吉'], kinoshita_hidenaga: ['羽柴秀長'], tokugawa_ieyasu: ['徳川家康'], nagao_akikage: ['上杉景勝'], higuchi_kanetsugu: ['直江兼続'],
     otomo_sorin: ['大友宗麟'], mitsuki_yoritsuna: ['姉小路頼綱'], yoshihiro_shigetoshi: ['高橋紹運'],
+    toyotomi_hidetsugu: ['三好信吉', '豊臣秀次'],
   },
   // 身分は1560年のものを使わず、ここで決める（書いていない者は能力から）
   ranksFresh: true,

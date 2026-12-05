@@ -105,4 +105,17 @@ export const BORN: Record<string, number> = {
   tsukahara_bokuden: 1489, hikita_kagekane: 1537, hozoin_inei: 1521, ito_ittosai: 1550, ono_tadaaki: 1565, toda_seigen: 1524, saito_denkibo: 1550, hayashizaki_jinsuke: 1542, okuyama_kyugasai: 1526, yagyu_munenori: 1571, miyamoto_musashi: 1584, momochi_tanba: 1512, fujibayashi_nagato: 1520, kido_yazaemon: 1540, kato_danzo: 1520, fuma_kotaro: 1530, ideura_morikiyo: 1546, sugitani_zenjubo: 1530, tarao_mitsutoshi: 1514, yamanaka_toshiyoshi: 1525, ishikawa_goemon: 1558, hachiya_yanosaburo: 1520, seki_masatoki: 1530, kato_kiyomasa: 1562, fukushima_masanori: 1561, kato_yoshiaki: 1563, otani_yoshitsugu: 1559, katagiri_katsumoto: 1556, wakisaka_yasuharu: 1554, mashita_nagamori: 1545, natsuka_masaie: 1562, konishi_yukinaga: 1558, asano_nagamasa: 1547, horio_yoshiharu: 1543, nakamura_kazuuji: 1542, sengoku_hidehisa: 1552, hachisuka_iemasa: 1558, kani_saizo: 1554, goto_mototsugu: 1560, ban_naoyuki: 1567, maeda_toshimasu: 1541, kuroda_nagamasa: 1568, ii_naomasa: 1561, date_masamune: 1567, date_shigezane: 1568, sanada_nobuyuki: 1566, sanada_nobushige: 1567, tachibana_muneshige: 1567, chosokabe_nobuchika: 1565, hosokawa_tadaoki: 1563, ikeda_terumasa: 1565, maeda_toshinaga: 1562, mori_naritoshi: 1565, ukita_hideie: 1572,
   // v1.42 異国の人
   yasuke: 1555, miura_anjin: 1564, yayosu: 1556,
+  // v1.43 追加の70人（不明な者は推定: 小島弥太郎・吉良義昭・妙林尼・薄田兼相・延沢満延）
+  tozawa_moriyasu: 1566, sakenobe_hidetsuna: 1562, nobesawa_mitsunobu: 1544, oniniwa_tsunamoto: 1549, rusu_masakage: 1549, katakura_shigenaga: 1585,
+  tamura_kiyoaki: 1532, ouchi_sadatsuna: 1566, hatakeyama_yoshitsugu: 1552, kakizaki_suehiro: 1507, matsumae_yoshihiro: 1548,
+  narita_ujinaga: 1542, narita_nagachika: 1546, kaihime: 1572, ashikaga_yoshiuji: 1541, edo_shigemichi: 1556, masaki_yoritada: 1551, chiba_kunitane: 1557, nasu_suketane: 1530,
+  ii_naotora: 1536, torii_suneemon: 1540, yoda_nobushige: 1548, tsuchiya_masatsune: 1556, kojima_yataro: 1522, ema_terumori: 1535, uchigashima_ujitoshi: 1531,
+  shiba_yoshikane: 1540, kira_yoshiaki: 1530,
+  miyoshi_yoshitsugu: 1549, hosokawa_ujitsuna: 1513, akai_naomasa: 1529, hatano_hideharu: 1541, naito_joan: 1550, maeda_geni: 1539, niwa_nagashige: 1571,
+  hori_naomasa: 1547, oda_nagamasu: 1547, furuta_shigenari: 1543, kuki_moritaka: 1573, takigawa_katsutoshi: 1543,
+  amago_katsuhisa: 1553, kamei_korenori: 1557, kikkawa_tsuneie: 1547, ouchi_teruhiro: 1520, yoshimi_masayori: 1513, nanjo_mototsugu: 1549, sakazaki_naomori: 1563,
+  akizuki_tanezane: 1548, chikushi_hirokado: 1556, ryuzoji_masaie: 1556, tachibana_ginchiyo: 1569, myorinni: 1545, takahashi_munemasu: 1572, yoshihiro_muneyuki: 1563,
+  shiga_chikatsugu: 1566, tsunokuma_sekiso: 1519, so_yoshitoshi: 1568,
+  toyotomi_hidetsugu: 1568, kimura_shigenari: 1593, susukida_kanesuke: 1570, sanada_yukimasa: 1601, honda_masazumi: 1565, maeda_toshitsune: 1594,
+  kyogoku_takatomo: 1572, gamo_hideyuki: 1583, inaba_sadamichi: 1546, takenaka_shigekado: 1573,
 };

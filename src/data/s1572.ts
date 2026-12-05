@@ -75,6 +75,8 @@ export const S1572: Scenario = {
     'shimazu_takahisa', 'shimazu_tadayoshi', 'shimazu_tadachika', 'shimazu_tadamasa', 'shimazu_naohisa', 'kawakami_hisatoki', 'kimotsuki_kanetsugu', 'kimotsuki_yoshikane',
     // 在野
     'kedoin_yoshishige', 'tsukahara_bokuden', 'kato_danzo',
+    // v1.43 追加の武将
+    'hosokawa_ujitsuna', 'ouchi_teruhiro', 'kira_yoshiaki',
   ],
   moves: {
     // ── 織田（美濃・近江・伊勢を併せた） ──
@@ -117,6 +119,11 @@ export const S1572: Scenario = {
     hatakeyama_yoshitsuna: M('', 'kannonji'),
     // ── 土佐・九州 ──
     motoyama_sadashige: M('chosokabe', 'motoyama'), takahashi_akitane: M('', 'kawaradake'),
+    // ── v1.43 追加の武将 ──
+    shiba_yoshikane: M('', 'kyo'), amago_katsuhisa: M('', 'konosumiyama'), kamei_korenori: M('', 'konosumiyama'), ii_naotora: M('matsudaira', 'hikuma'),
+    hatano_hideharu: M('ashikaga', 'yagi'), naito_joan: M('ashikaga', 'yagi'), nanjo_mototsugu: M('mori', 'odaka_h'),
+    hori_naomasa: M('oda', 'inabayama'), inaba_sadamichi: M('oda', 'inabayama'), takenaka_shigekado: M('oda', 'inabayama'), takigawa_katsutoshi: M('oda', 'okawachi'),
+    gamo_hideyuki: M('oda', 'hino'), kuki_moritaka: M('oda', 'tashiro'),
   },
   leaders: {
     oda: 'oda_nobunaga', matsudaira: 'tokugawa_ieyasu', takeda: 'takeda_shingen', uesugi: 'uesugi_kenshin', hojo: 'hojo_ujimasa', ashikaga: 'ashikaga_yoshiaki',

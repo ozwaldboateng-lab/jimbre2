@@ -15,8 +15,12 @@ const CLAN_MOVE: Record<string, [string, string]> = {
   bessho: ['akamatsu', 'miki'], kodera: ['akamatsu', 'gochaku'], // 播磨は赤松の下に
   motoyama: ['motoyama', 'motoyama'],
 };
-const moves: Record<string, [string, string]> = { murakami_yoshikiyo: ['murakami', 'kaizu'] };
+const moves: Record<string, [string, string]> = {
+  murakami_yoshikiyo: ['murakami', 'kaizu'],
+  ashikaga_yoshiuji: ['koga_kubo', 'koga'],
+};
 for (const [id, , clan] of GENERALS) { const m = CLAN_MOVE[clan]; if (m && m[0] !== clan) moves[id] = m; }
+moves.hosokawa_ujitsuna = ['', 'kishiwada']; // 晴元に背いて和泉に潜む
 
 const clans: ClanDef[] = [
   { id: 'saito', name: '土岐', color: '#3e7aa8', prestige: 45 }, // 美濃の守護・土岐家（長井規秀が実権を握りつつある）
@@ -130,6 +134,10 @@ const generals: [GeneralDef, number][] = [
   G('ota_sukeyori', '太田資頼', 'ota', 60, 62, 62, 58, 'iwatsuki', 1477),
   G('soma_akitane', '相馬顕胤', 'soma', 64, 58, 62, 60, 'odaka', 1508),
   G('nanbu_yasunobu', '南部安信', 'nanbu', 62, 58, 62, 58, 'sannohe', 1497),
+  // v1.43 追加（1560年にはもう亡い者）
+  G('yokota_takatoshi', '横田高松', 'takeda', 80, 62, 76, 66, 'tsutsujigasaki', 1487),
+  G('tsutsui_junsho', '筒井順昭', 'hatakeyama_k', 58, 70, 64, 66, 'shigisan', 1523),
+  G('reizei_takatoyo', '冷泉隆豊', 'ouchi', 80, 66, 76, 72, 'konomine', 1513),
   G('kasai_harutane', '葛西晴胤', 'kasai', 56, 56, 58, 56, 'teraike', 1509),
 ];
 

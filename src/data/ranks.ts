@@ -71,6 +71,14 @@ export const GENPUKU: Record<string, number> = {
   ito_ittosai: 1565, ono_tadaaki: 1580, saito_denkibo: 1565, yagyu_munenori: 1586, miyamoto_musashi: 1599, ideura_morikiyo: 1561, ishikawa_goemon: 1573, kato_kiyomasa: 1577, fukushima_masanori: 1576, kato_yoshiaki: 1578, otani_yoshitsugu: 1574, katagiri_katsumoto: 1571, wakisaka_yasuharu: 1569, natsuka_masaie: 1577, konishi_yukinaga: 1573, asano_nagamasa: 1562, sengoku_hidehisa: 1567, hachisuka_iemasa: 1573, kani_saizo: 1569, goto_mototsugu: 1575, ban_naoyuki: 1582, kuroda_nagamasa: 1583, ii_naomasa: 1576, date_masamune: 1581, date_shigezane: 1583, sanada_nobuyuki: 1581, sanada_nobushige: 1582, tachibana_muneshige: 1582, chosokabe_nobuchika: 1580, hosokawa_tadaoki: 1578, ikeda_terumasa: 1580, maeda_toshinaga: 1577, mori_naritoshi: 1580, ukita_hideie: 1587,
   // v1.42 異国の人: 元服の年の代わりに来日の年
   yasuke: 1581, miura_anjin: 1600, yayosu: 1600,
+  // v1.43 追加の武将（多くは生年＋15。家督を早く継いだ者はその年）
+  sakenobe_hidetsuna: 1577, tozawa_moriyasu: 1580, oniniwa_tsunamoto: 1564, rusu_masakage: 1564, katakura_shigenaga: 1600, ouchi_sadatsuna: 1581,
+  hatakeyama_yoshitsugu: 1567, matsumae_yoshihiro: 1563, narita_nagachika: 1561, kaihime: 1587, edo_shigemichi: 1571, masaki_yoritada: 1566, chiba_kunitane: 1572,
+  yoda_nobushige: 1563, tsuchiya_masatsune: 1571, miyoshi_yoshitsugu: 1564, naito_joan: 1565, niwa_nagashige: 1585, hori_naomasa: 1562, oda_nagamasu: 1562,
+  kuki_moritaka: 1588, amago_katsuhisa: 1568, kamei_korenori: 1572, kikkawa_tsuneie: 1562, nanjo_mototsugu: 1564, sakazaki_naomori: 1578,
+  akizuki_tanezane: 1563, chikushi_hirokado: 1571, ryuzoji_masaie: 1571, tachibana_ginchiyo: 1578, takahashi_munemasu: 1587, yoshihiro_muneyuki: 1578,
+  shiga_chikatsugu: 1581, so_yoshitoshi: 1580, toyotomi_hidetsugu: 1582, kimura_shigenari: 1608, susukida_kanesuke: 1585, sanada_yukimasa: 1614,
+  honda_masazumi: 1580, maeda_toshitsune: 1609, kyogoku_takatomo: 1587, gamo_hideyuki: 1595, inaba_sadamichi: 1561, takenaka_shigekado: 1588,
 };
 
 // 開始時の奉行（内政担当）。ここに無い家は知略の高い者から自動で選ぶ。
