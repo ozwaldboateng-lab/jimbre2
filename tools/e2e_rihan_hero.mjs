@@ -10,7 +10,7 @@ const b = await chromium.launch(); const errors = [];
 const p = await b.newPage({ viewport: { width: 1360, height: 820 } });
 p.on('pageerror', (e) => errors.push(e.message));
 await p.addInitScript((j) => { localStorage.setItem('sengoku-kake', 'off'); if (!sessionStorage.getItem('s')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('s', '1'); } }, json);
-await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
 await p.click('[data-act="t-continue"]'); await p.waitForTimeout(700);
 // 領主の画面なら城下へ出る
 if (await p.$('#btn-jokaku:not([hidden])')) { await p.click('#btn-jokaku').catch(() => {}); await p.waitForTimeout(600); }

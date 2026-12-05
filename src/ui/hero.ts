@@ -55,6 +55,8 @@ import { SCENARIOS } from '../data/scenarios';
 import { castleAt, castleKoku, clanCastles, clanName, garrisonMax } from '../engine/state';
 import type { GameState, General } from '../engine/types';
 import * as MC from './machi';
+import * as EN from './entry';
+import type { Cat } from './entry';
 import * as TH from '../engine/tehodoki';
 import { castleCom } from '../engine/money';
 
@@ -205,7 +207,7 @@ function render() {
       </section>
       <aside class="hr-side">
         <nav class="hr-tabs">${(['spots', 'yashiki', 'tabi'] as const).filter((k) => !(machiB && k === 'yashiki')).map((k) => `<button class="${pane === k ? 'on' : ''}" data-h="pane" data-id="${k}">${{ spots: '城下', yashiki: '屋敷', tabi: '旅' }[k]}</button>`).join('')}</nav>
-        <div class="hr-pane">${pane === 'spots' ? (machiB ? MC.sideHtml(machiB, meInfo(st) + kuniInfo(st), tehHtml(st) + stripsHtml(st)) : tehHtml(st) + (townish(st) ? '<p class="hr-note"><button class="hr-btn ghost sm" data-h="machi" data-id="machi">町で表示する</button></p>' : '') + spotsOut) : pane === 'yashiki' ? peopleHtml(st) : pane === 'tabi' ? travelHtml(st) : pane === 'akinai' ? tradeHtml(st) : pane === 'shiro' || pane === 'homen' ? (isRyoOut(st) ? ryoOutNote() : pane === 'shiro' ? castleHtml(st) : homenHtml(st)) : diaryHtml(st)}</div>
+        <div class="hr-pane">${pane === 'spots' ? (machiB ? MC.sideHtml(machiB, meInfo(st) + kuniInfo(st), tehHtml(st) + stripsHtml(st)) : tehHtml(st) + (townish(st) ? '<p class="hr-note"><button class="hr-btn ghost sm" data-h="machi" data-id="machi">町で表示する</button></p>' : '') + listHtml(st, spotsOut)) : pane === 'yashiki' ? peopleHtml(st) : pane === 'tabi' ? travelHtml(st) : pane === 'akinai' ? tradeHtml(st) : pane === 'shiro' || pane === 'homen' ? (isRyoOut(st) ? ryoOutNote() : pane === 'shiro' ? castleHtml(st) : homenHtml(st)) : diaryHtml(st)}</div>
       </aside>
     </div>
     ${report ? `<div class="hr-modal"><div class="hr-report"><h3>${Hh.over && CR.freeHero(st) ? '一生の締め' : `${st.year}年${st.month}月を迎えた`}</h3><ul>${report.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${Hh.over && CR.freeHero(st) && FA.heirSon(st) ? `<button class="hr-btn primary" data-h="succeed">${esc(FA.heirSon(st)!.name)}が家を継いで続ける</button> ` : ''}<button class="hr-btn${Hh.over && FA.heirSon(st) ? '' : ' primary'}" data-h="report-ok">${Hh.over ? '閉じる' : '城下へ'}</button></div></div>` : ''}
@@ -283,9 +285,7 @@ function kuniInfo(st: GameState) {
 }
 // ───────── 画面上部（大名プレイと同じ作り）: 印・名と日付・数字・札（内政・軍事・人事・外交・商い・記録）・休む ─────────
 // 札は身分と立場で使えるようになる。使えない札は暗くし、押すと理由を出す
-type Cat = 'naisei' | 'gunji' | 'jinji' | 'gaiko' | 'akinai' | 'kiroku';
 const CAT_NAME: Record<Cat, string> = { naisei: '内政', gunji: '軍事', jinji: '人事', gaiko: '外交', akinai: '商い', kiroku: '記録' };
-const GUNJI_H = ['lead', 'gungi-open', 'ronko', 'selfcmd', 'join', 'advance', 'retreat', 'disband'];
 function catWhy(st: GameState, k: Cat): string | null {
   const me = H.heroOf(st)!, Hh = st.hero!, ronin = RP.isRonin(st) || !me.clan;
   if (Hh.over) return k === 'kiroku' ? null : 'この一生は終わった。';
@@ -341,11 +341,20 @@ function onCat(st: GameState, k: Cat) {
   if (k === 'akinai') { pane = 'akinai'; dlg = null; render(); return; }
   dlg = { kind: 'cat', id: k }; say = null; render(); showDlg();
 }
+// 一覧のボタン（札の窓は、行いの置き場所の表で札の行いを拾う）
+const pieces = (st: GameState) => [...spotsHtml(st).matchAll(/<button[\s\S]*?<\/button>/g)].map((m) => m[0]);
+// 一覧の表示（町を使わない時）: 町の建物と同じ段に分けて並べる（今月の用件が先）
+const LIST_ORDER: MC.Bld[] = ['youken', 'shiro', 'ie', 'buke', 'dojo', 'tera', 'chaya', 'ichi', 'nanban', 'kaido', 'mura'];
+function listHtml(st: GameState, html: string) {
+  if (!townish(st) || RP.isRonin(st)) return html;
+  const b = MC.split(html);
+  return LIST_ORDER.filter((k) => b[k].length).map((k) => `<h4 class="hr-sub hr-lsub">${k === 'youken' ? '今月の用件' : esc(k === 'ie' ? MC.ieName(false) : MC.BLD_NAME[k])}</h4>${b[k].join('')}`).join('');
+}
 // 軍事・人事の窓
 function catWin(st: GameState, k: Cat) {
   let body = '';
   if (k === 'gunji') {
-    const all = spotsHtml(st), xs = [...all.matchAll(/<button[\s\S]*?<\/button>/g)].map((m) => m[0]).filter((x) => GUNJI_H.some((h) => x.includes(`data-h="${h}"`)));
+    const xs = EN.ofCat(pieces(st), 'gunji');
     const hf = CR.homenOf(st);
     body = (hf ? `<button class="hr-spot main" data-h="pane" data-id="homen"><b>方面と主家との縁</b><span>方面の目標・謀反・出奔</span></button>` : '') + (xs.join('') || '<p class="hr-none">いま軍勢についてできることはない。攻略の主命を受けると、軍勢を率いて出陣できる。</p>');
   } else {
@@ -353,7 +362,8 @@ function catWin(st: GameState, k: Cat) {
     const role = (g: General) => KS.retainersOf(st).includes(g) ? '家臣' : YO.yorikoOf(st).includes(g) ? '寄子' : '配下';
     const fkW = FKS.fkOn(st) ? (st.hero!.field || H.inArmy(st) ? '陣中・旅の間は登用できない' : null) : null;
     const fkB = FKS.fkOn(st) ? `<button class="hr-spot main" data-h="fk-open" ${fkW ? `disabled title="${esc(fkW)}"` : ''}><b>登用・腹心</b><span>${esc(fkW ?? '主家の城にいる浪人・主家の捕虜を自分の家臣に登用する。家臣を主家の直参に推し、腹心を城主に推す')}</span></button>` : ''; // 宿老から（engine/fukushin.ts）
-    body = fkB + ps.map((g) => `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${role(g)}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}・親しさ${st.hero!.rel[g.id] ?? 0}</span></div></button>`).join('') + azukeHtml(st);
+    const more = EN.ofCat(pieces(st), 'jinji').filter((x) => EN.keyOf(x) !== 'fk-open');
+    body = fkB + more.join('') + ps.map((g) => `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${role(g)}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}・親しさ${st.hero!.rel[g.id] ?? 0}</span></div></button>`).join('') + azukeHtml(st);
   }
   return `<div class="hr-dlg hr-bldwin"><div class="hr-bldart" style="background-image:url(${ART(k === 'gunji' ? 'jinmaku' : 'zashiki_day') ?? ''})"><h4>${CAT_NAME[k]}<small>${esc(H.heroOf(st)!.name)}</small></h4></div><div class="hr-bldbody">${body}</div><div class="hr-bldfoot"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
 }

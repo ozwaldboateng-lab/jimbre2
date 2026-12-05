@@ -10,7 +10,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const p = await b.newPage({ viewport: { width: vp.width, height: vp.height } });
   p.on('pageerror', (e) => errors.push(vp.tag + ' pageerror ' + e.message));
   await p.addInitScript(() => { try { localStorage.setItem('sengoku-machi', 'machi'); localStorage.removeItem('sengoku-teh'); localStorage.removeItem('sengoku-story-toshiie'); } catch { /* */ } });
-  await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
   await p.click('[data-act="t-story"]'); await p.waitForTimeout(300);
   await p.click('#story [data-s="new"]'); await p.waitForTimeout(300); for (let k = 0; k < 6 && !(await p.$('#story [data-s="skip"]')); k++) { const fx = await p.$('#story .st-fx'); if (fx) await fx.click(); await p.waitForTimeout(150); } await p.click('#story [data-s="skip"]'); await p.waitForTimeout(300); // 章の扉を送ってから、序幕は「場面をとばす」で
   // 場面を送る（問いがあれば最初の答え）

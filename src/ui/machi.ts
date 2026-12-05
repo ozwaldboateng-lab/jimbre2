@@ -1,6 +1,7 @@
 // 城下の町（武将で遊ぶ）: 行動を建物ごとに分け、町の絵の上の建物を押すと、その建物でできることの窓が開く
 // 地面の絵の上に建物と埋め草の絵（data/machiArt.ts）を、置き場所の型（パソコン横長・スマホ縦長）どおりに並べる。設定で「一覧」に戻せる
 import { MACHI_ART } from '../data/machiArt';
+import { entryOf } from './entry';
 export type Bld = 'shiro' | 'buke' | 'ie' | 'dojo' | 'tera' | 'chaya' | 'ichi' | 'nanban' | 'kaido' | 'mura' | 'youken';
 export const BLD_NAME: Record<Bld, string> = { shiro: '城', buke: '武家屋敷', ie: '自分の屋敷', dojo: '道場', tera: '寺', chaya: '茶屋', ichi: '市', nanban: '南蛮屋', kaido: '街道口', mura: '町はずれの村', youken: '今月の用件' };
 export const BLD_SUB: Record<Bld, string> = { shiro: '登城・仕官・城の政・茶会', buke: '武将を訪ねる', ie: '休む・家・家臣', dojo: '稽古・独学・試合', tera: '学問・独学・連歌', chaya: '噂を聞く', ichi: '商い・進物・名物', nanban: '南蛮の品と噂', kaido: '旅・陣借り・用心棒', mura: '野盗・国衆・普請', youken: '' };
@@ -36,24 +37,8 @@ const KEY = 'sengoku-machi';
 export function machiOn() { try { const v = localStorage.getItem(KEY); return v ? v === 'machi' : !navigator.webdriver; } catch { return true; } }
 export function machiSet(on: boolean) { try { localStorage.setItem(KEY, on ? 'machi' : 'list'); } catch { /* 続ける */ } }
 
-// ボタンの data-h（と data-id）から建物を決める
-const BY_H: Record<string, Bld> = {
-  ronko: 'shiro', 'ryo-back': 'shiro', shikan: 'shiro', askshiro: 'shiro', secret: 'shiro', info: 'shiro', chakai: 'shiro', kenmei: 'shiro',
-  work: 'youken', proxy: 'youken', lead: 'youken', offers: 'youken', kake: 'youken',
-  join: 'kaido', jingari: 'kaido', yojinbo: 'kaido',
-  advice: 'ie', rest: 'ie', retire: 'ie', skip: 'ie', hire: 'ie', kaku: 'ie',
-  buymei: 'ichi', dojoyaburi: 'dojo', teach: 'dojo', renga: 'tera', scout: 'mura', rise: 'mura', nozoku: 'mura', fuuke: 'mura',
-};
-const BY_SPOT: Record<string, Bld> = { tojo: 'shiro', yashiki: 'buke', chaya: 'chaya', ichi: 'ichi', dojo: 'dojo', tera: 'tera', tabi: 'kaido', nanban: 'nanban' };
-const BY_PANE: Record<string, Bld> = { shiro: 'shiro', homen: 'shiro', akinai: 'ichi', tabi: 'kaido', yashiki: 'buke' };
-export function bldOf(piece: string): Bld {
-  const m = /data-h="([^"]+)"(?:\s+data-id="([^"]*)")?/.exec(piece);
-  if (!m) return 'youken'; // 書き添え（病・名声など）は用件の帯に
-  const [, h, id] = m;
-  if (h === 'spot') return BY_SPOT[id ?? ''] ?? 'youken';
-  if (h === 'pane') return BY_PANE[id ?? ''] ?? 'youken';
-  return BY_H[h] ?? 'youken';
-}
+// 建物は行いの置き場所の表（entry.ts）で決める。表にない行い・書き添え（病・名声など）は今月の用件の帯に
+export const bldOf = (piece: string): Bld => entryOf(piece)?.bld ?? 'youken';
 // 一覧のHTMLを、上の段の要素（ボタン・書き添え・見出し）ごとに切って建物へ振り分ける
 export function split(html: string): Record<Bld, string[]> {
   const out = Object.fromEntries((Object.keys(BLD_NAME) as Bld[]).map((k) => [k, [] as string[]])) as unknown as Record<Bld, string[]>;
