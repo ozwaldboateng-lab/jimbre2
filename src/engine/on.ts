@@ -7,7 +7,7 @@ import { pushScene } from './lines';
 import { desert, eliminateClan } from './ops';
 import * as R from './rules';
 import { addLog, castleKoku, clanArmies, clanCastles, clanName, hostile, rand, surnameOf } from './state';
-import { isGov } from './joshu';
+import { isGov, JOSHU } from './joshu';
 import type { Army, Castle, Clan, Front, GameState, General } from './types';
 
 const ACTIVE = ['free', 'army', 'camp', 'governor', 'bugyo', 'tsukai'];
@@ -171,7 +171,9 @@ export function splitClan(s: GameState, g: General, from: string, castles: numbe
   }
   // 陪臣は主について行く
   for (const x of Object.values(s.generals)) if (x.liege === g.id && x.clan === from && x.status !== 'captive') { if (x.status === 'army' && x.army !== null && !armies.some((a) => a.id === x.army)) continue; if (x.status !== 'army') { for (const c of s.castles) if (c.governor === x.id && c.owner !== id) c.governor = null; x.status = 'free'; const h = clanCastles(s, id)[0]; if (h) x.loc = h.i; } join(x); }
-  for (const x of Object.values(s.generals)) if (x.clan === id) x.liege = undefined;
+  // 旧主の縁のある者（降った家の者）は、当家への恩が薄ければついて行く
+  for (const x of Object.values(s.generals)) if (x.kyushu === g.id && x.clan === from && !['captive', 'dead', 'young'].includes(x.status) && rand(s) < Math.min(0.95, (JOSHU.KYU_FREE_ON - onOf(x)) / JOSHU.KYU_FOLLOW_SPAN)) { if (x.status === 'army' && x.army !== null && !armies.some((a) => a.id === x.army)) continue; if (x.status !== 'army') { for (const c of s.castles) if (c.governor === x.id && c.owner !== id) c.governor = null; x.status = 'free'; const h = clanCastles(s, id)[0]; if (h) x.loc = h.i; } join(x); }
+  for (const x of Object.values(s.generals)) if (x.clan === id) { x.liege = undefined; x.kyushu = undefined; x.yoriki = undefined; }
   // 縁のある者（恩の薄い者）がついて来る
   const home = clanCastles(s, id)[0];
   if (home) for (const f of followers(s, g, from, 60)) { f.clan = id; f.status = 'free'; f.loc = home.i; f.on = R.ON_NEW + 15; f.paid = f.merit; for (const c of s.castles) if (c.governor === f.id) c.governor = null; }

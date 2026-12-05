@@ -8,7 +8,17 @@ import type { Castle, GameState, General } from './types';
 
 export const JOSHU = {
   ARMY_FAR: 3, // 部隊の大将を城主に回す時の遠さの上乗せ（城にいる者・近くで待機の者を先に）
+  KYU_FREE_ON: 75, // 旧主の縁が切れる当家への恩
+  KYU_FOLLOW_SPAN: 35, // 旧主が背いた時: ついて行く見込み = (縁が切れる恩 − 恩) / これ
 };
+
+// 城の持ち主（城持ち）: 主人公の領なら主人公、家臣の知行（主人公の方面を除く）なら領主
+export function castleLord(s: GameState, c: Castle): string | null {
+  const H = s.hero, me = H ? s.generals[H.id] : null;
+  if (H && me?.clan && c.owner === me.clan && (H.fuchu === c.i || (H.ryo ?? []).includes(c.i))) return H.id;
+  for (const f of s.fronts ?? []) if (!f.vacant && !f.manual && f.castles.includes(c.i) && s.generals[f.leader]?.clan === c.owner) return f.leader;
+  return null;
+}
 
 export const govCastle = (s: GameState, id: string | null | undefined): Castle | null => (id ? s.castles.find((c) => c.governor === id) ?? null : null);
 export const isGov = (s: GameState, g: General | null | undefined) => !!g && s.castles.some((c) => c.governor === g.id);
@@ -47,11 +57,18 @@ const eligible = (s: GameState, g: General, clan: string) => g.clan === clan && 
 const posHex = (s: GameState, g: General) => (g.status === 'army' && g.army !== null && s.armies[g.army] ? s.armies[g.army].hex : s.castles[g.loc]?.hex);
 
 // 空いた城の城主の当て: 城にいる者（魅力の高い者から）→ 家中で一番近い者（部隊の大将でもよい）
+// 知行・主人公の領の城は、まず城持ちとその与力（旧主の縁の者）から。旧主の縁のある者・主人公の腹心の与力は、ほかの城にはなるべく回さない
 export function pickGov(s: GameState, c: Castle, taken: Set<string>): General | null {
+  const L = castleLord(s, c);
+  const mine = (g: General) => !!L && (g.id === L || g.yoriki === L || g.kyushu === L);
+  const tied = (g: General) => (!!g.kyushu && g.kyushu !== L) || (!!g.yoriki && g.yoriki !== L && !isGov(s, g));
+  return (L ? pickFrom(s, c, taken, mine) : null) ?? pickFrom(s, c, taken, (g) => !tied(g)) ?? pickFrom(s, c, taken, () => true);
+}
+function pickFrom(s: GameState, c: Castle, taken: Set<string>, ok: (g: General) => boolean): General | null {
   const clan = c.owner; if (!clan) return null;
   let here: General | null = null, near: General | null = null, nd = Infinity;
   for (const g of Object.values(s.generals)) {
-    if (taken.has(g.id) || !eligible(s, g, clan)) continue;
+    if (taken.has(g.id) || !eligible(s, g, clan) || !ok(g)) continue;
     if (g.loc === c.i && g.status !== 'army') { if (!here || g.cha * 2 + g.lea > here.cha * 2 + here.lea) here = g; continue; }
     const h = posHex(s, g); if (h === undefined) continue;
     const d = hexDist(h, c.hex) + (g.status === 'army' || g.status === 'camp' ? JOSHU.ARMY_FAR : 0);
@@ -80,7 +97,7 @@ export function fillGovernors(s: GameState) {
   const taken = new Set<string>();
   for (const c of s.castles) {
     const g = c.governor ? s.generals[c.governor] : null;
-    if (c.governor && (!g || !c.owner || g.clan !== c.owner || ['dead', 'captive', 'ronin', 'young'].includes(g.status) || taken.has(g.id))) unsetGov(s, c);
+    if (c.governor && (!g || !c.owner || g.clan !== c.owner || ['dead', 'captive', 'ronin', 'young'].includes(g.status) || taken.has(g.id) || (g.liege && g.status !== 'hero'))) unsetGov(s, c); // 陪臣は城主にしない
     if (c.governor) taken.add(c.governor);
   }
   // 身分の 'governor' は城主だけ（城主でなくなった者は待機に、城主で待機の者は城に詰める）
@@ -107,6 +124,15 @@ export function syncYoriki(s: GameState) {
   const H = s.hero, me = H ? s.generals[H.id] : null;
   if (H && me?.clan) for (const i of [H.fuchu, ...(H.ryo ?? [])]) if (i !== undefined && s.castles[i]?.owner === me.clan) put(s.castles[i], H.id);
   for (const f of s.fronts ?? []) if (!f.vacant && !f.manual && s.generals[f.leader]) for (const i of f.castles) if (s.castles[i]?.owner === s.generals[f.leader].clan) put(s.castles[i], f.leader);
+  // 旧主の縁: 降った家の者は旧主の与力（旧主が当家の城持ちのうち）。恩が育てば縁は切れる
+  const lordOk = (id: string, clan: string | null) => { const L = s.generals[id]; return !!L && L.clan === clan && !['dead', 'captive', 'ronin'].includes(L.status); };
+  for (const g of Object.values(s.generals)) {
+    if (!g.kyushu) continue;
+    if (!lordOk(g.kyushu, g.clan) || g.liege || (g.on ?? 50) >= JOSHU.KYU_FREE_ON) { g.kyushu = undefined; continue; }
+    if (!want.has(g.id) && !isGov(s, g) && (s.fronts ?? []).some((f) => !f.vacant && f.leader === g.kyushu)) want.set(g.id, g.kyushu);
+  }
+  // 推挙した腹心: 主人公が城持ちなら主人公の与力（主家のほかの城の城主になれば外れる）
+  if (H && me?.clan && H.fuchu !== undefined) for (const id of H.azuke ?? []) { const g = s.generals[id]; if (g && g.clan === me.clan && !g.liege && !want.has(id) && !isGov(s, g) && g.status !== 'dead') want.set(id, H.id); }
   const homen = !!H && (H.career?.steps ?? []).includes('homen'); // 方面軍団長の与力は、方面の仕組み（career.ts）が付け外しする
   for (const g of Object.values(s.generals)) {
     const w = want.get(g.id);

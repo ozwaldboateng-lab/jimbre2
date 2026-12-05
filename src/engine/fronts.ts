@@ -184,9 +184,11 @@ export function enfeoffSurrendered(s: GameState, from: string, castles: number[]
   frontsOf(s).push(f);
   setGov(s, s.castles[f.seat!], lord); // 当主は居城の城主（部隊に出ていても）
   lord.on = R.ON_NEW + 15; // 本領を安堵された恩
-  for (const g of gens) if (g !== lord && g.status !== 'dead') { g.liege = lord.id; g.paid = g.merit; }
-  for (const a of Object.values(s.armies)) if (a.clan === s.player && (a.main === lord.id || s.generals[a.main]?.liege === lord.id)) a.front = f.id;
-  addLog(s, `${lord.name}は本領${castles.length}城を安堵され、当家の城持ちとなった（家臣${gens.filter((g) => g !== lord && g.status !== 'dead').length}人はその陪臣）。`, 'info', true);
+  // 家臣は陪臣にせず、当家の直参にして旧主の与力に（旧主の縁を残す。城主もそのまま）
+  for (const g of gens) if (g !== lord && g.status !== 'dead') { g.liege = undefined; g.kyushu = lord.id; g.yoriki = lord.id; }
+  for (const a of Object.values(s.armies)) if (a.clan === s.player && (a.main === lord.id || s.generals[a.main]?.kyushu === lord.id)) a.front = f.id;
+  syncYoriki(s);
+  addLog(s, `${lord.name}は本領${castles.length}城を安堵され、当家の城持ちとなった（家臣${gens.filter((g) => g !== lord && g.status !== 'dead').length}人は当家の直参となり、旧主の与力に付いた）。`, 'info', true);
   return f;
 }
 // 古いセーブ: 方面軍団を領に（城のない方面は解く。方面の部隊を率いていた者は軍団長の陪臣に）
@@ -338,7 +340,7 @@ function organizeFront(s: GameState, f: Front, castles: Castle[], fid: number | 
   // 城主のいない城に、そこにいる武将を（魅力の高い者から）
   for (const c of castles) {
     if (c.governor) continue;
-    const g = free().filter((x) => x.loc === c.i).sort((x, y) => y.cha - x.cha)[0];
+    const g = free().filter((x) => x.loc === c.i && !x.liege).sort((x, y) => y.cha - x.cha)[0]; // 陪臣は城主にしない
     if (g) setGov(s, c, g);
   }
   // 鉄砲・大筒の配備（自城の近くの部隊へ、兵の多い順）
