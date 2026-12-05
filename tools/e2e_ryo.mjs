@@ -1,5 +1,5 @@
 // 領の窓（城主から）: 上部の「内政」から、どこにいても自分の領の城に指図できる（旬は使わない）。城ごとに月の手数（自分が城主3・与力が城主2・ほか1、奉行で+1）。費えは領の蔵から。手元と蔵の出し入れ
-// 使い方: node tools/e2e_ryo.mjs <城主の保存JSON> <画像の出力先>
+// 使い方: node tools/e2e_ryo.mjs <城主の保存JSON（物語の外で蔵のある段。利家の物語の保存は蔵がないので不可）> <画像の出力先>
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -11,7 +11,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const p = await b.newPage({ viewport: { width: vp.width, height: vp.height } });
   p.on('pageerror', (e) => errors.push(vp.tag + ' ' + e.message));
   await p.addInitScript((j) => { localStorage.setItem('sengoku-kake', 'off'); if (!sessionStorage.getItem('s')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('s', '1'); } }, json);
-  await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
   await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
   for (const sel of ['#hero [data-h="say-close"]', '#hero [data-h="report-ok"]']) { const x = await p.$(sel); if (x && await x.isVisible()) await x.click(); }
   // 主君の城下にいる形にして（自分の城から離れて）、蔵に金を

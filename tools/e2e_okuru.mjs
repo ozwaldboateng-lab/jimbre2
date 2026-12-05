@@ -23,10 +23,12 @@ if (!btns.some((t) => t.startsWith('贈る'))) errors.push('贈るの札がな�
 const ken = await p.$('#hero [data-h="kenmei"][data-id="tsukumo"]:not([disabled])');
 if (!ken) errors.push('献上の札がない'); else { await ken.click(); await p.waitForTimeout(400); await closeAll(); console.log('献上:', (await p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '')).slice(0, 100), '| 残る名物', await p.evaluate(() => (window.__hero.hero.meibutsu ?? []).length)); }
 // 茶会の札は屋敷の一つだけ（一覧で数える）
-await p.evaluate(() => { const s = window.__hero; s.hero.meibutsu = ['hatsuhana']; document.querySelector('#hero [data-h="dlg-close"]')?.click(); document.querySelector('#hero [data-h="pane"][data-id="spots"]')?.click(); });
+await p.evaluate(() => { const s = window.__hero; s.hero.meibutsu = ['hatsuhana']; s.hero.ie = s.hero.ie ?? { shu: 100, kura: 0, kachu: 0, mura: 0 }; s.hero.chakai = undefined; document.querySelector('#hero [data-h="dlg-close"]')?.click(); document.querySelector('#hero [data-h="pane"][data-id="spots"]')?.click(); });
 await p.waitForTimeout(200); await closeAll();
-const n = await p.$$eval('#hero [data-h="chakai"]', (es) => es.length); console.log('茶会の札:', n);
-if (n > 1) errors.push(`茶会の札が${n}つ`);
+const n0 = await p.$$eval('#hero [data-h="chakai"]', (es) => es.length);
+await p.evaluate(() => document.querySelector('#hero [data-h="pane"][data-id="yashiki"]')?.click()); await p.waitForTimeout(200);
+const n = n0 + await p.$$eval('#hero [data-h="chakai"]', (es) => es.length); console.log('城下の一覧', n0, '屋敷の面', n - n0); console.log('茶会の札:', n);
+if (n !== 1) errors.push(`茶会の札が${n}つ（一つのはず）`);
 await p.screenshot({ path: `${out}/okuru.png` });
 console.log('errors', errors);
 await b.close();

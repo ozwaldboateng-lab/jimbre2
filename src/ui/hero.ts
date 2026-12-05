@@ -858,13 +858,17 @@ function closeSay() {
   if (!say) return;
   say = { text: say.text };
   if (heldReport) { report = heldReport; heldReport = null; }
-  if (!report && queuedSay) { say = queuedSay; queuedSay = null; render(); return; }
+  if (!report && queuedSay) { // 待たせた場面（持ち場の言い渡しなど）があれば先に見せ、そのあとで次の知らせ（槍働きの誘いなど）
+    const q = queuedSay; queuedSay = null;
+    if (heldBeats?.length && theater) { render(); playHeld(() => { say = q; render(); }); return; }
+    say = q; render(); return;
+  }
   render();
   if (!report) playHeld();
 }
-function playHeld() {
+function playHeld(after?: () => void) {
   const b = heldBeats; heldBeats = null;
-  if (b && b.length && theater && s) { const st = s; theater(b, () => { save(); if (!ronAfter(st)) render(); if (pendRyo) { pendRyo = false; maybeRyoshu(st); } }, chooser(st), opt(st)); }
+  if (b && b.length && theater && s) { const st = s; theater(b, () => { save(); if (after) { after(); return; } if (!ronAfter(st)) render(); if (pendRyo) { pendRyo = false; maybeRyoshu(st); } }, chooser(st), opt(st)); }
   else if (s && !report && pendRyo) { pendRyo = false; maybeRyoshu(s); }
 }
 async function act(fn: () => H.Act, scene?: string, allowSick = false, kk?: (r: H.Act) => RK.Kake) {
@@ -1119,7 +1123,7 @@ function onClick(e: Event) {
   if (h === 'machi') { MC.machiSet(id === 'machi'); dlg = null; render(); return; }
   if (h === 'ban-keiko') { const bn = BP.keikoBan(s); void openBan(bn, `${s.castles[s.hero!.town].name}の道場 ― 盤の稽古`, banColors(s)).then((r) => { dlg = null; say = { text: `盤の稽古を終えた（${{ win: '勝ち', lose: '負け', retreat: '退いた', time: '時切れ' }[r.over ?? 'time']}・討ち取り${r.kills}）。` }; render(); }); return; }
   if (h === 'train') { void act(() => H.train(s!, id as 'dojo' | 'tera'), id); return; }
-  if (h === 'report-ok') { report = null; if (queuedSay) { say = queuedSay; queuedSay = null; render(); return; } render(); playHeld(); return; }
+  if (h === 'report-ok') { report = null; if (queuedSay) { const q = queuedSay; queuedSay = null; if (heldBeats?.length && theater) { render(); playHeld(() => { say = q; render(); }); return; } say = q; render(); return; } render(); playHeld(); return; } // 待たせた場面を先に、次の知らせはそのあと
   if (h === 'say-close') { closeSay(); return; }
   if (h === 'scene-close') { bg = 'town'; if (say?.hold) closeSay(); else { say = null; render(); } return; } // 場面の絵つきの知らせを閉じて町へ
   if (h === 'q-accept') { if (say) say.text = say.text.replace('主命を申し付けられた。', '主命を承った。'); closeSay(); return; }
