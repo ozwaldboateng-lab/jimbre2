@@ -31,7 +31,7 @@ export const TEH: Record<Chap, Goal[]> = {
   bu2: [
     { id: 'advice', label: '家中の進言を聞く', hint: '自分の屋敷の窓から。奥村・村井の話を聞いて家のことを決める（月に一度）', bld: 'ie', keys: ['advice'], gold: 50 },
     { id: 'jinji', label: '家臣と会う', hint: '上の「人事」の札から家臣を選ぶ。遣わす・鍛えるなど', cat: 'jinji', keys: ['meet'] },
-    { id: 'gov', label: '城の政を行う', hint: '上の「内政」の札から。開発・商業に投じ、見回りで治安を上げる。府中の治安と残り火が物語を左右する', cat: 'naisei', keys: ['gov', 'cact'], gold: 50 },
+    { id: 'gov', label: '城の政を行う', hint: '上の「内政」の札から。開発・商業に投じ、見回りで治安を上げる。府中の治安と残り火が物語を左右する', cat: 'naisei', keys: ['gov', 'cact', 'sashi'], gold: 50 },
     { id: 'myhyo', label: '自分の評定を開く', hint: '上の「内政」の札から。家臣に開発・普請・調略などの役目を申し付ける', cat: 'naisei', keys: ['myhyo'], gold: 50 },
     { id: 'kaku', label: '屋敷を普請する', hint: '自分の屋敷の窓から。家の格が上がり、養える手勢が増える', bld: 'ie', keys: ['kaku'] },
     { id: 'gungi', label: '軍議を開く', hint: '攻略の主命を受けたら、上の「軍事」の札から。家臣の進言を聞いて攻め方を決める', cat: 'gunji', keys: ['gungi-open'], favor: 3 },
@@ -44,7 +44,7 @@ export const TEH: Record<Chap, Goal[]> = {
   ],
   bu4: [
     { id: 'ryoshu', label: '領主として領を治める', hint: '城の窓の「領主として治める」から大名の画面へ。領の城と部隊をひと月動かし、城下へ戻る', bld: 'shiro', keys: ['ryo-back'], gold: 200 },
-    { id: 'gov4', label: '加賀を治める', hint: '上の「内政」の札から。加賀は一向一揆の残り火が強い。見回りと開発で治安を上げる', cat: 'naisei', keys: ['gov', 'cact'] },
+    { id: 'gov4', label: '加賀を治める', hint: '上の「内政」の札から。加賀は一向一揆の残り火が強い。見回りと開発で治安を上げる', cat: 'naisei', keys: ['gov', 'cact', 'sashi'] },
   ],
   bu5: [
     { id: 'advice5', label: '家中の進言を聞く', hint: '自分の屋敷の窓から。利長・利益・奥村の言い分を聞き、家の行く末を決める', bld: 'ie', keys: ['advice'] },

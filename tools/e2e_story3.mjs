@@ -14,7 +14,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   p.on('pageerror', (e) => errors.push(vp.tag + ' pageerror ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(vp.tag + ' console ' + m.text()); });
   await p.addInitScript((j) => { try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('seeded', '1'); } } catch { /* */ } }, json);
-  await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
   await p.click('[data-act="t-continue"]'); await p.waitForTimeout(200);
   await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(300);
   let shot = 0;
@@ -37,9 +37,10 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
     const text = await p.$eval('#hero .hr-main', (e) => e.textContent).catch(() => '');
     if (await p.evaluate(() => { try { return (JSON.parse(localStorage.getItem('sengoku-hero-auto')).hero.storyDone ?? []).includes('ryo3'); } catch { return false; } })) { await snap('end'); break; }
     if (await p.$('#hero [data-h="pane"][data-id="spots"]:not(.on)')) { await p.click('#hero [data-h="pane"][data-id="spots"]'); await p.waitForTimeout(30); }
-    if (gov < 40 && !(await p.$('#hero [data-h="gov"]'))) { const sb = await p.$('#hero [data-h="pane"][data-id="shiro"]'); if (sb) { await sb.click(); await p.waitForTimeout(60); } } // open-shiro: 治めは城の政の欄で
-    const g = await p.$('#hero [data-h="gov"][data-id="mimawari"]');
-    if (g && gov < 40) { gov++; if (gov === 1) await snap('gov'); await p.click(`#hero [data-h="gov"][data-id="${gov % 3 ? 'mimawari' : 'hidane'}"]`); await p.waitForFunction(() => !document.querySelector('#hero .hr-busy'), null, { timeout: 120000 }); continue; }
+    if (gov < 40) { // 治めは城の政（その城に絞った領の窓）で: 見回り・火元を手数の尽きるまで
+      const did = await p.evaluate((k) => { const o = document.querySelector('#hero [data-h="ryo-open"]'); if (!o) return false; o.click(); const b = document.querySelector(`#hero [data-h="sashi"][data-id$=":${k}"]:not([disabled])`) ?? document.querySelector('#hero [data-h="sashi"][data-id$=":mimawari"]:not([disabled])'); if (b) b.click(); document.querySelector('#hero [data-h="dlg-close"]')?.click(); return !!b; }, gov % 3 ? 'mimawari' : 'hidane');
+      if (did) { gov++; if (gov === 1) await snap('gov'); await p.waitForTimeout(40); continue; }
+    }
     const a = await p.$('#hero [data-h="advice"]');
     if (a && advice < 6) { advice++; await a.click(); await p.waitForTimeout(60); continue; }
     const sk = await p.$('#hero [data-h="skip"]');
