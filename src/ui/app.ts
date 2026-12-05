@@ -107,7 +107,7 @@ import { MISSIONARIES } from '../data/nanban';
 import { fame, hire, offerChance, refuse } from '../engine/ronin';
 import { attach, attachBlock, childrenOf, directOf, leaveArmy, levelOf, migrateCorps, staffOf, treeOf } from '../engine/corps';
 import { BIO } from '../data/bios';
-import { roleOf, bugyoCoef, bugyoOf, bugyoSlots, canBugyo, setBugyo, canTsukai, rankName, setTsukai, tsukaiLabel, tsukaiOf, tsukaiSlots, migrateRanks } from '../engine/ranks';
+import { roleOf, bugyoCoef, bugyoOf, bugyoSlots, canBugyo, setBugyo, isBugyo, bugyoKeyOf, lordKey, domainCastles, canTsukai, rankName, setTsukai, tsukaiLabel, tsukaiOf, tsukaiSlots, migrateRanks } from '../engine/ranks';
 import * as RYZ from '../engine/ryo';
 import * as TB from '../engine/taba';
 import * as YOR from '../engine/yorioya';
@@ -1538,7 +1538,7 @@ let yorikiFor: number | null = null; // 知行: 与力を選ぶ一覧を開い�
 let castFilter = 'all', armyFilter = 'all'; const regOpen = new Map<string, boolean>(); // 城・部隊の一覧: 絞り込みと、地方ごとの開閉 // 軍団: 空きのない隊も出すか／開いている隊
 const lastTab = Object.fromEntries(MENUS.map((m) => [m.key, m.tabs[0][0]])) as Record<MenuKey, string>;
 
-const RYO_TABS = new Set(['ichiba', 'deleg', 'shiro', 'jindate', 'butai', 'rihan', 'vassals', 'rewards', 'governors', 'jinzai', 'shoyaku', 'fukushin', 'log', 'save', 'help']);
+const RYO_TABS = new Set(['ichiba', 'deleg', 'shiro', 'jindate', 'butai', 'rihan', 'vassals', 'rewards', 'governors', 'yaku', 'jinzai', 'shoyaku', 'fukushin', 'log', 'save', 'help']);
 const fkTab = (st: GameState) => RY.isRyoshu(st) && FKS.fkOn(st); // 人事の「腹心」: 宿老の領主が登用・直参に推す・城主に推す（engine/fukushin.ts）
 const shoOn = (st: GameState) => RY.isRyoshu(st) && TB.tabaOn(st); // 人事の「小役」: 領主（大名の画面）が主君から受けた小役を寄子・家臣に割り当てる
 let shoDraft: Record<number, string> | null = null, shoMsg = '';
@@ -1555,7 +1555,7 @@ function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   if (tab === 'shoyaku' && !shoOn(st)) tab = def.tabs.find(([k]) => !RY.isRyoshu(st) || RYO_TABS.has(k))![0];
   curMenu = m; lastTab[m] = tab;
   const caps = Object.values(st.generals).filter((g) => g.status === 'captive' && g.captor === st.player).length;
-  const tabName = (k: string, l: string) => (k === 'yaku' ? `奉行と${tsukaiLabel(st.player)}` : k === 'jinzai' && caps ? `${l} ${caps}` : l);
+  const tabName = (k: string, l: string) => (k === 'yaku' ? (RY.isRyoshu(st) ? '奉行' : `奉行と${tsukaiLabel(st.player)}`) : k === 'jinzai' && caps ? `${l} ${caps}` : l);
   // 束ねたタブは小見出しを切り替えて一つずつ見せる（縦に並べると長くなるため）
   const subs = COMPOSITE[tab];
   const sub = subs ? (subs.some(([, k]) => k === lastSub[tab]) ? lastSub[tab] : subs[0][1]) : null;
@@ -1648,6 +1648,8 @@ const stats4 = (st: GameState, g: General) => { const b = bonusOf(st, g); const 
 const ageCell = (st: GameState, g: General) => { const a = ageOf(st, g); return a === null || a < 0 ? '—' : `${a}`; };
 // 城主に任じられる者（城主は立場: 部隊・奉行・使番と兼ねる。陪臣・城番は外す）
 const canGov = (st: GameState, g: General) => g.clan === st.player && ['free', 'governor', 'army', 'camp', 'bugyo', 'tsukai'].includes(g.status) && !g.liege && st.hero?.id !== g.id && !isBanshu(g);
+// 奉行の受け持ち: 領主（主人公）として治める間は自分の領、ほかは大名の直轄
+const bkey = (st: GameState) => (RY.isRyoshu(st) ? lordKey(st.hero!.id) : st.player);
 const isFree = (st: GameState, g: General) => g.clan === st.player && g.status === 'free' && st.clans[st.player].leader !== g.id && !g.liege;
 
 const onCell = (g: General) => { const v = Math.round(onOf(g)); return `<span class="${v < 30 ? 'bad-t' : v >= 75 ? 'good-t' : ''}" title="${onLabel(v)}">${v}</span>`; };
@@ -1748,7 +1750,7 @@ const statsKnown = (st: GameState, g: General) => g.clan === st.player || g.stat
 // 武将で遊ぶ: 主人公は「城主（〇〇城）」か「主人公」、主人公の家臣は「〇〇の家臣」と呼ぶ（内部の名 hero・kashin を出さない）
 function heroRole(st: GameState, g: General): string | null {
   if (g.status === 'hero') { const c = st.castles.find((x) => x.governor === g.id); return c ? `城主（${c.name}）` : st.hero?.id === g.id ? (g.clan ? '主人公' : '主人公（浪人）') : '待機'; }
-  if (g.status === 'kashin') { const L = g.liege ? st.generals[g.liege] : null; return L ? `${L.name}の家臣` : '家臣'; }
+  if (g.status === 'kashin') { const L = g.liege ? st.generals[g.liege] : null; return (L ? `${L.name}の家臣` : '家臣') + (g.bugyo ? '・奉行' : ''); }
   return null;
 }
 function genStatus(st: GameState, g: General) {
@@ -1758,11 +1760,11 @@ function genStatus(st: GameState, g: General) {
   if (g.status === 'ronin') return '在野';
   if (g.status === 'captive') return `捕虜（${clanName(st, g.captor)}家）`;
   if (g.clan && st.clans[g.clan]?.leader === g.id) return '当主';
-  const gc = govCastle(st, g.id), tail = gc ? `・${gc.name}城主` : ''; // 城主は立場（ほかの務めと兼ねる）
+  const gc = govCastle(st, g.id), bt = isBugyo(g) ? `・奉行（${roleOf(g) === 'com' ? '商業' : roleOf(g) === 'hyoro' ? '兵站' : '農政'}）` : '', tail = (gc ? `・${gc.name}城主` : '') + bt; // 城主・奉行は立場（ほかの務めと兼ねる）
   if (g.status === 'army') return (g.army && st.armies[g.army]?.main === g.id ? '部隊長' : '補佐') + tail;
   if (g.status === 'camp') return (g.army && st.camps?.[g.army]?.main === g.id ? '部隊長（陣払い）' : '補佐（陣払い）') + tail;
-  if (gc) return `城主（${gc.name}）`;
-  if (g.status === 'bugyo') return `奉行（${roleOf(g) === 'com' ? '商業' : '農政'}）`;
+  if (gc) return `城主（${gc.name}）${bt}`;
+  if (bt) return bt.slice(1);
   if (g.status === 'tsukai') return tsukaiLabel(g.clan);
   return '待機';
 }
@@ -1784,14 +1786,14 @@ function genActions(st: GameState, g: General) {
   { const kb = TS.kitsumonBlock(st, g); rows.push(`<dt>詰問</dt><dd><button class="mini" data-act="rw-kitsu" data-id="${g.id}" ${kb ? `disabled title="${esc(kb)}"` : ''}>詰問する</button><span class="hint" style="margin:0">　${kb ? esc(kb) : '恩の薄い家臣を問いただす。改心するか、白を切るか、出奔するか'}</span></dd>`); }
   rows.push(`<dt>金を与える</dt><dd>${GOLD_GIFT.AMOUNTS.map((a) => goldBtn(st, g, a)).join(' ')}<span class="hint" style="margin:0">　手柄に関わらない褒美（月に一度。身分が高いほど効きが薄い）</span></dd>`);
   const role: string[] = [];
+  if (!isBugyo(g) && g.clan === st.player && !['dead', 'captive', 'ronin', 'young'].includes(g.status)) { const why = canBugyo(st, g, bkey(st)); role.push(`<button class="mini" data-act="bugyo-on" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>奉行に</button>`); } // 奉行は兼任
   if (g.status === 'free') {
-    const why = canBugyo(st, g), whyT = canTsukai(st, g);
-    role.push(`<button class="mini" data-act="bugyo-on" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>奉行に</button>`);
+    const whyT = canTsukai(st, g);
     if (g.rank >= R.TSUKAI_MAX_RANK) role.push(`<button class="mini" data-act="tsukai-on" data-id="${g.id}" ${whyT ? `disabled title="${esc(whyT)}"` : ''}>${tsukaiLabel(st.player)}に</button>`);
     role.push(`<select data-govg="${g.id}" aria-label="城主に任じる城"><option value="">城主に任じる…</option>${castleOpts(clanCastles(st, st.player).filter((c) => !frontOfCastle(st, c) || frontOfCastle(st, c)!.vacant), (c) => `<option value="${c.i}">${esc(c.name)}${c.governor ? `（今は${esc(st.generals[c.governor].name)}）` : ''}</option>`)}</select>`);
     role.push(`<select data-move="${g.id}" aria-label="移動先">${castleOpts(clanCastles(st, st.player), (c) => `<option value="${c.i}" ${c.i === g.loc ? 'selected' : ''}>${esc(c.name)}へ移す</option>`)}</select>`);
   }
-  if (g.status === 'bugyo') role.push(`<button class="mini" data-act="bugyo-off" data-id="${g.id}">奉行を解く</button>`);
+  if (isBugyo(g) && bugyoKeyOf(g) === bkey(st)) role.push(`<button class="mini" data-act="bugyo-off" data-id="${g.id}">奉行を解く</button>`);
   if (g.status === 'tsukai') role.push(`<button class="mini" data-act="tsukai-off" data-id="${g.id}">${tsukaiLabel(st.player)}を解く</button>`);
   if (g.status === 'army' || g.status === 'free') role.push(`<button class="mini" data-act="open-corps-m">軍団の編成へ</button>`);
   if (role.length) rows.push(`<dt>役目</dt><dd class="actions" style="margin:0">${role.join(' ')}</dd>`);
@@ -1885,7 +1887,7 @@ const TABS: Record<string, (st: GameState) => string> = {
     const toyo = [...caps.map((g) => `<tr><td>${nameLink(g)}</td><td>捕虜（もと${esc(clanName(st, g.formerClan))}家）</td>${s4(g)}<td>${b('fk-toyo', g.id, `登用 ${Math.round(FKS.captiveP(st, g) * 100)}%`, FKS.toyoBlock(st, g))}</td></tr>`),
       ...ronins.map((g) => `<tr><td>${nameLink(g)}</td><td>浪人・${esc(st.castles[g.loc].name)}</td>${s4(g)}<td>${b('fk-toyo', g.id, `召し抱え ${Math.round(FKS.roninP(st, g) * 100)}%（${FKS.FK.RONIN_GOLD}貫）`, FKS.toyoBlock(st, g))}</td></tr>`)].join('');
     const rs = KS.retainersOf(st).map((g) => `<tr><td>${nameLink(g)}</td><td>家臣・親しさ${rel(g)}</td>${s4(g)}<td>${b('fk-sui', g.id, '直参に推す', FKS.suiBlock(st, g))}</td></tr>`).join('');
-    const post = (g: General) => isGov(st, g) ? `${esc(govCastle(st, g.id)?.name ?? '')}の城主` : g.status === 'army' ? '部隊' : g.status === 'bugyo' ? '奉行' : '待機';
+    const post = (g: General) => isGov(st, g) ? `${esc(govCastle(st, g.id)?.name ?? '')}の城主` : g.status === 'army' ? '部隊' : isBugyo(g) ? '奉行' : '待機';
     const fs = FKS.fukushinOf(st).map((g) => {
       const jb = FKS.joBlock(st, g), ts = jb ? [] : FKS.joTargets(st, g);
       const sel = ts.length ? `<select id="fkjo-${g.id}">${ts.map((c) => `<option value="${c.i}">${esc(c.name)}（${c.governor ? `城主 ${esc(st.generals[c.governor].name)}・統${st.generals[c.governor].lea}` : '城主なし'}・${Math.round(FKS.joP(st, g, c.i) * 100)}%）</option>`).join('')}</select> ` : '';
@@ -2005,23 +2007,23 @@ const TABS: Record<string, (st: GameState) => string> = {
     const need = (role: InvestRole) => all.filter((c) => !RY.withFiefGold(st, () => investBlock(st, st.player, c, role)) || (RY.withFiefGold(st, () => investBlock(st, st.player, c, role)) ?? '').startsWith('金'));
     const bulk = `<div class="actions" style="margin-top:0;flex-wrap:wrap;gap:6px;align-items:center"><span class="hint" style="margin:0">まとめて投資</span><select id="inv-budget" aria-label="投資の予算">${[0.1, 0.3, 0.5, 1].map((r) => `<option value="${r}" ${r === 0.3 ? 'selected' : ''}>金の${r === 1 ? '全額' : `${r * 10}割`}まで（${fmt(Math.floor(me.gold * r))}貫）</option>`).join('')}</select>
       <button class="act" data-act="inv-bulk" data-id="agri" ${need('agri').length ? '' : 'disabled'}>開発の低い城から（${need('agri').length}城）</button><button class="act" data-act="inv-bulk" data-id="com" ${need('com').length ? '' : 'disabled'}>商業の低い城から（${need('com').length}城）</button></div>`;
-    const staff = `<p class="hint" style="margin-top:0">${bugyoLine('農政（開発の伸び）', bugyoCoef(st, st.player))}。${bugyoLine('商業の伸び', bugyoCoef(st, st.player, 'com'))}。奉行${bugyoOf(st, st.player).length}人（任命は「人事」の奉行、城主は「人事」の城主）。</p>`;
+    const staff = `<p class="hint" style="margin-top:0">${bugyoLine('農政（開発の伸び）', bugyoCoef(st, bkey(st)))}。${bugyoLine('商業の伸び', bugyoCoef(st, bkey(st), 'com'))}。奉行${bugyoOf(st, bkey(st)).length}人（任命は「人事」の奉行、城主は「人事」の城主）。</p>`;
     return `${staff}${bulk}${chips}${cs.length ? regionGroups('cast', cs, castleRegion, head, table) : '<p class="hint">当てはまる城はない。</p>'}
       ${hints([`投資: 一度に開発（または商業）+${R.INVEST_STEP * 100}%。上限は治安で決まる（楽市楽座で商業の上限+${R.RAKUICHI_CAP * 100}%）。まとめて投資は、決めた金の範囲で低い城から順に投じる。`, `新田開発は${R.SHINDEN_MONTHS}か月の工事で基本の石高を上げる（一城${R.SHINDEN_MAX}度まで、回を重ねるほど高い）。普請は土塁→石垣→櫓と堀→天守。城の名を押すと地図でその城へ移る。`])}`;
   },
   bugyo: (st) => {
-    const bs = bugyoOf(st, st.player);
-    const cands = Object.values(st.generals).filter((g) => isFree(st, g)).sort((a, b) => b.int - a.int);
-    const full = bs.length >= bugyoSlots(st, st.player);
+    const bk = bkey(st), bs = bugyoOf(st, bk);
+    const cands = Object.values(st.generals).filter((g) => g.clan === st.player && !isBugyo(g) && [null, '枠がない'].includes(canBugyo(st, g, bk))).sort((a, b) => b.int - a.int);
+    const full = bs.length >= bugyoSlots(st, bk);
     const row = (g: General, act: string) => `<tr><td class="gname">${face(g.id, 32, 'face face-sm')}${nameLink(g)}${g.sick ? ' <span class="pill bad">病</span>' : ''}${g.liege ? ` <span class="pill" title="${esc(st.generals[g.liege]?.name ?? '')}の陪臣">陪臣</span>` : ''}</td><td>${rankName(st, g)}</td>${stats4(st, g)}<td>${act}</td></tr>`;
-    return `<p class="hint" style="margin-top:0">奉行 ${bs.length} / ${bugyoSlots(st, st.player)}人。${bugyoLine('農政（石高）', bugyoCoef(st, st.player))}。${bugyoLine('商業', bugyoCoef(st, st.player, 'com'))}。${hyoroLine(st)}。奉行1人で${R.BUGYO_CASTLES}城まで目が届く（今${clanCastles(st, st.player).length}城）。</p>
+    return `<p class="hint" style="margin-top:0">${bk === st.player ? '大名の奉行（直轄の城）' : '自分の領の奉行'} ${bs.length} / ${bugyoSlots(st, bk)}人。${bugyoLine('農政（石高）', bugyoCoef(st, bk))}。${bugyoLine('商業', bugyoCoef(st, bk, 'com'))}。${bk === st.player ? `${hyoroLine(st)}。` : ''}奉行1人で${R.BUGYO_CASTLES}城まで目が届く（今${domainCastles(st, bk).length}城）。</p>
       <div class="tbl-wrap"><table><thead><tr><th>奉行</th><th>身分</th><th class="n">武勇</th><th class="n">知略</th><th class="n">統率</th><th class="n">魅力</th><th>担当</th></tr></thead><tbody>
       ${bs.length ? bs.map((g) => row(g, `${ROLE_NAME[roleOf(g)]} <button class="mini" data-act="bugyo-role" data-id="${g.id}">${ROLE_NAME[roleOf(g) === 'agri' ? 'com' : roleOf(g) === 'com' ? 'hyoro' : 'agri']}へ</button> <button class="mini" data-act="bugyo-off" data-id="${g.id}">奉行を解く</button>`)).join('') : '<tr><td colspan="7" class="hint">奉行はいない。</td></tr>'}
       </tbody></table></div>
-      <h3 style="margin-top:12px">待機中の武将（知略の高い順）</h3>${cands.length ? `<div class="tbl-wrap"><table><thead><tr><th>武将</th><th>身分</th><th class="n">武勇</th><th class="n">知略</th><th class="n">統率</th><th class="n">魅力</th><th></th></tr></thead><tbody>
-      ${cands.map((g) => row(g, `<button class="mini" data-act="bugyo-on" data-id="${g.id}" ${full ? 'disabled title="枠がない"' : ''}>奉行に</button>`)).join('')}
-      </tbody></table></div>` : '<p class="lede">待機中の武将はいない。</p>'}
-      ${hints([`奉行は農政・商業・兵站のどれかを担当する。兵站は知略の最も高い一人の腕で、補給の届く距離（知略75で+1、90で+2）と運送の減り（知略が高いほど少ない）が決まる。どの身分からでも任じられ、部隊・城主には就かず全城の開発を進める。毎月功績+${R.BUGYO_MERIT}。`, `係数＝${R.DEV_NATURAL}＋Σ 重み×知略÷100（重みは知略の高い順に${R.BUGYO_WEIGHT.join('・')}）。城主のいない城は半分、包囲中は進まない。枠は石高で増える。`])}`;
+      <h3 style="margin-top:12px">${bk === st.player ? '任じられる武将' : '任じられる家臣・与力'}（知略の高い順・城主や部隊のまま兼ねる）</h3>${cands.length ? `<div class="tbl-wrap"><table><thead><tr><th>武将</th><th>身分</th><th class="n">武勇</th><th class="n">知略</th><th class="n">統率</th><th class="n">魅力</th><th></th></tr></thead><tbody>
+      ${cands.map((g) => row(g, `<span class="hint" style="margin:0">${esc(genStatus(st, g))}</span> <button class="mini" data-act="bugyo-on" data-id="${g.id}" ${full ? 'disabled title="枠がない"' : ''}>奉行に</button>`)).join('')}
+      </tbody></table></div>` : '<p class="lede">任じられる者はいない。</p>'}
+      ${hints([`奉行は農政・商業・兵站のどれかを担当する。兵站は知略の最も高い一人の腕で、補給の届く距離（知略75で+1、90で+2）と運送の減り（知略が高いほど少ない）が決まる。どの身分からでも任じられ、城主・部隊・使番と兼ねられる。大名の奉行は直轄の城（家臣に与えた城・主人公の領を除く）に、城持ちの奉行はその領の城に効く（城持ちになれば自分の奉行を家臣・与力から置ける）。毎月功績+${R.BUGYO_MERIT}。`, `係数＝${R.DEV_NATURAL}＋Σ 重み×知略÷100（重みは知略の高い順に${R.BUGYO_WEIGHT.join('・')}）。城主のいない城は半分、包囲中は進まない。枠は石高で増える。`])}`;
   },
   deleg: (st) => {
     if (RY.isRyoshu(st)) { // 領主（方面軍団長も）: 自分の領の軍事・内政を任せる
@@ -2330,13 +2332,13 @@ const TABS: Record<string, (st: GameState) => string> = {
     const label = tsukaiLabel(st.player), ts = tsukaiOf(st, st.player);
     const leaderId = st.clans[st.player].leader;
     const statusName = (g: General) => g.status === 'camp' ? (g.army && st.camps?.[g.army]?.main === g.id ? '部隊長（陣払い）' : '補佐（陣払い）') : g.status === 'army' ? (g.army && st.armies[g.army]?.main === g.id ? '部隊長' : '補佐') : isGov(st, g) ? '城主' : g.status === 'free' ? '待機'
-      : g.status === 'bugyo' ? `奉行（${roleOf(g) === 'com' ? '商業' : '農政'}）` : g.status === 'tsukai' ? (ts[0]?.id === g.id ? `${label}筆頭` : label) : g.status === 'young' ? ((g.born ?? 0) > st.year ? `誕生前（${g.born}年生）` : `元服前（${g.genpuku}年）`) : heroRole(st, g) ?? g.status;
+      : isBugyo(g) ? `奉行（${roleOf(g) === 'com' ? '商業' : '農政'}）` : g.status === 'tsukai' ? (ts[0]?.id === g.id ? `${label}筆頭` : label) : g.status === 'young' ? ((g.born ?? 0) > st.year ? `誕生前（${g.born}年生）` : `元服前（${g.genpuku}年）`) : heroRole(st, g) ?? g.status;
     const nextAt = (g: General) => g.rank > 0 ? R.MERIT_AT[g.rank - 1] : null;
     const all = Object.values(st.generals).filter((g) => g.clan === st.player && !g.ikki && g.status !== 'dead' && g.status !== 'captive');
     const isFiefLord = (g: General) => (st.fronts ?? []).some((f) => f.leader === g.id && !f.vacant);
     const ROLES: [string, string, (g: General) => boolean][] = [
       ['all', '全員', () => true], ['free', '待機', (g) => g.status === 'free' && !g.liege], ['governor', '城主', (g) => isGov(st, g) && !g.liege], ['army', '部隊', (g) => (g.status === 'army' || g.status === 'camp') && !g.liege],
-      ['yaku', '奉行・' + label, (g) => g.status === 'bugyo' || g.status === 'tsukai'], ['fief', '城持ち', isFiefLord], ['baishin', '陪臣', (g) => !!g.liege], ['young', '元服前', (g) => g.status === 'young'], ['trait', '特性あり', (g) => !!traitOf(g)],
+      ['yaku', '奉行・' + label, (g) => isBugyo(g) || g.status === 'tsukai'], ['fief', '城持ち', isFiefLord], ['baishin', '陪臣', (g) => !!g.liege], ['young', '元服前', (g) => g.status === 'young'], ['trait', '特性あり', (g) => !!traitOf(g)],
     ];
     const vf = vasFilter;
     const roleF = ROLES.find(([k]) => k === vf.role) ?? ROLES[0];
@@ -2569,7 +2571,7 @@ const TABS: Record<string, (st: GameState) => string> = {
       <section><h3 class="sect-h" style="margin-top:0">名物の下賜</h3>${delegBar(st, 'gift')}${lock(dg.gift, TABS.gift(st))}<h3 class="sect-h">茶会</h3>${TABS.tea(st)}</section></div>`;
   },
   // 人事 › 奉行と使番: PCでは左に奉行、右に使番
-  yaku: (st) => `<div class="two-cols"><section><h3 class="sect-h" style="margin-top:0">奉行</h3>${TABS.bugyo(st)}</section><section><h3 class="sect-h" style="margin-top:0">${esc(tsukaiLabel(st.player))}</h3>${TABS.tsukai(st)}</section></div>`,
+  yaku: (st) => RY.isRyoshu(st) ? TABS.bugyo(st) : `<div class="two-cols"><section><h3 class="sect-h" style="margin-top:0">奉行</h3>${TABS.bugyo(st)}</section><section><h3 class="sect-h" style="margin-top:0">${esc(tsukaiLabel(st.player))}</h3>${TABS.tsukai(st)}</section></div>`,
   // 茶会（恩賞の画面に）
   tea: (st) => {
     const own = Object.values(st.generals).filter((g) => g.clan === st.player && traitOf(g) && g.status !== 'dead' && g.status !== 'captive');
@@ -3520,8 +3522,8 @@ function onModalClick(e: Event) {
   if (!g) return;
   if (act === 'bugyo-role') { const r = roleOf(g); g.role = r === 'agri' ? 'com' : r === 'com' ? 'hyoro' : 'agri'; toast(`${g.name}を${ROLE_NAME[g.role]}の担当にした`); refresh(); reopen(); return; }
   if (act === 'bugyo-on' || act === 'bugyo-off') {
-    if (act === 'bugyo-on' && canBugyo(st, g)) return;
-    setBugyo(st, g, act === 'bugyo-on');
+    if (act === 'bugyo-on' && canBugyo(st, g, bkey(st))) return;
+    setBugyo(st, g, act === 'bugyo-on', bkey(st));
     toast(act === 'bugyo-on' ? `${g.name}を奉行に任じた` : `${g.name}を奉行から外した`);
     refresh(); reopen(); return;
   }

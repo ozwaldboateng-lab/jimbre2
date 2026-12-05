@@ -8,7 +8,7 @@ import type { Act } from './hero';
 import { capOf, KASHIN, retainersOf, take } from './kashin';
 import { initOn } from './on';
 import { recruitChance } from './ops';
-import { addMerit } from './ranks';
+import { addMerit, isBugyo } from './ranks';
 import { addUtagai } from './ryoshin';
 import * as R from './rules';
 import { addLog, clanName, rand } from './state';
@@ -133,7 +133,7 @@ export function joSuikyo(s: GameState, gid: string, ci: number): Act {
 }
 
 // ───────── 毎月: 腹心の出世が返る・要職の多さで疑い ─────────
-const isPost = (s: GameState, g: General) => isGov(s, g) || g.status === 'bugyo' || (g.status === 'army' && g.army !== null && s.armies[g.army]?.main === g.id);
+const isPost = (s: GameState, g: General) => isGov(s, g) || isBugyo(g) || (g.status === 'army' && g.army !== null && s.armies[g.army]?.main === g.id);
 export const postsOf = (s: GameState) => fukushinOf(s).filter((g) => isPost(s, g));
 export function fukushinMonth(s: GameState): string[] {
   if (!s.hero || !freeHero(s) || X(s).story) return [];

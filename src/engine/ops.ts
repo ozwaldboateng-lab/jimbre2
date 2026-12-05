@@ -67,6 +67,7 @@ export function succession(s: GameState, clanId: string) {
   const young = pick.status === 'young';
   if (young) { pick.status = 'free'; pick.genpuku = undefined; if (pick.later) { pick.name = pick.later; pick.later = undefined; } }
   if (pick.status === 'tsukai' || pick.status === 'bugyo') pick.status = 'free';
+  delete pick.bugyo; // 当主は奉行を兼ねない
   // 指名しておいた跡継ぎなら、家中の動揺は半分
   const k = named ? R.HEIR_DESIGNATED : 1;
   const drop = Math.round(R.SUCCESSION_PRESTIGE * (1 + Number(!pick.kin || young)) * k);

@@ -7,7 +7,7 @@ import { clanCannon } from './nanban';
 import { NEIGHBORS } from './map';
 import * as R from './rules';
 import { removeArmy } from './ops';
-import { bugyoCoef } from './ranks';
+import { bugyoCoef, domainKey } from './ranks';
 import { clanGuns, clanIncome, hasProduct } from './money';
 import { taxDef } from './invest';
 import { chianDelta, spendBudget } from './policy';
@@ -26,7 +26,7 @@ export function besieged(s: GameState, c: Castle): boolean {
 export function devRate(s: GameState, c: Castle, coef?: number, role: 'agri' | 'com' = 'agri'): number {
   const cur = role === 'agri' ? c.dev : c.cdev;
   if (!c.owner || besieged(s, c) || cur >= comCap(c, role)) return 0;
-  const k = coef ?? bugyoCoef(s, c.owner, role).coef;
+  const k = coef ?? bugyoCoef(s, domainKey(s, c) ?? c.owner, role).coef; // 受け持つ領の奉行
   return R.BUGYO_RATE * k * (c.governor ? 1 : R.NO_GOV_DEV) * taxDef(s, c.owner).grow * (role === 'com' && c.rakuichi !== undefined ? R.RAKUICHI_GROW : 1);
 }
 // 開発の上限（楽市楽座の城は商業の上限が上がる）
@@ -116,7 +116,8 @@ export function monthEnd(s: GameState) {
     // 治水・施しの予算
     clan.lastBudget = spendBudget(s, clan, income);
     // 城兵回復と内政（奉行の係数で全城の開発が進む。治安が開発の上限を決める）
-    const coef = bugyoCoef(s, clan.id).coef, ccoef = bugyoCoef(s, clan.id, 'com').coef;
+    const kc = new Map<string, [number, number]>(); // 領ごとの係数（直轄・知行の領・主人公の領）
+    const coefOf = (c: Castle): [number, number] => { const k = domainKey(s, c) ?? clan.id; let v = kc.get(k); if (!v) { v = [bugyoCoef(s, k).coef, bugyoCoef(s, k, 'com').coef]; kc.set(k, v); } return v; };
     for (const c of clanCastles(s, clan.id)) {
       const sieged = besieged(s, c);
       c.chian = Math.max(0, Math.min(100, c.chian + chianDelta(s, clan, c, sieged, starving).total));
@@ -129,6 +130,7 @@ export function monthEnd(s: GameState) {
       c.garrison = Math.min(garrisonMax(c), Math.round(c.garrison + garrisonMax(c) * R.GARRISON_REGEN));
       c.gMorale = 1;
       if (c.gate !== undefined) c.gate = Math.min(1, c.gate + 0.2 * (govTrait(s, c) === 'chikujo' ? CHIKUJO_REPAIR : 1)); // 城門の修復（築城の城主なら倍）
+      const [coef, ccoef] = coefOf(c);
       c.dev = Math.min(Math.max(c.dev, cap), c.dev + devRate(s, c, coef));
       c.cdev = Math.min(Math.max(c.cdev, ccap), c.cdev + devRate(s, c, ccoef, 'com'));
     }

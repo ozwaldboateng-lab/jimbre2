@@ -133,6 +133,7 @@ export function absorb(s: GameState, winner: string, loser: string) {
   for (const g of Object.values(s.generals)) {
     // 降った家の奉行・使番はいったん解く（こちらの枠で任じ直す）
     if (g.clan === loser && (g.status === 'bugyo' || g.status === 'tsukai')) g.status = 'free';
+    if (g.clan === loser) delete g.bugyo;
     if (g.clan === loser && g.status !== 'dead') { g.clan = winner; initOn(s, g, true); if (winner === s.player && !s.revealed.includes(g.id)) s.revealed.push(g.id); }
     if (g.captor === loser) g.captor = winner;
   }

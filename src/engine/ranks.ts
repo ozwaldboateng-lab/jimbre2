@@ -9,8 +9,8 @@ import { pushScene } from './lines';
 import { ARRIVAL, TSUKAI_LABEL } from '../data/ranks';
 import { capital } from './ops';
 import * as R from './rules';
-import { addLog, clanKoku } from './state';
-import type { GameState, General } from './types';
+import { addLog, castleKoku, clanKoku } from './state';
+import type { Castle, GameState, General } from './types';
 
 export const tsukaiLabel = (clan: string | null) => (clan && TSUKAI_LABEL[clan]) || '使番';
 export const isLeader = (s: GameState, g: General) => !!g.clan && s.clans[g.clan]?.leader === g.id;
@@ -45,30 +45,69 @@ export function setTsukai(s: GameState, g: General, on: boolean) {
   else if (g.status === 'tsukai') g.status = 'free';
 }
 
-// 奉行（知略の高い順）
-export function bugyoOf(s: GameState, clan: string): General[] {
-  return Object.values(s.generals).filter((g) => g.clan === clan && g.status === 'bugyo').sort((a, b) => b.int - a.int);
+// ───────── 奉行は兼任できる立場 ─────────
+// g.bugyo に受け持つ領の鍵: 大名の直轄は家のid、城持ち（主人公・知行の領主）の領は '@'+城持ちのid。城主・部隊・使番と兼ねられる
+export const lordKey = (id: string) => '@' + id;
+const lordOfKey = (k: string) => (k.startsWith('@') ? k.slice(1) : null);
+// 城の受け持ち: 主人公の領 → 家臣の知行（領主） → 大名の直轄
+export function domainKey(s: GameState, c: Castle): string | null {
+  if (!c.owner) return null;
+  const H = s.hero, me = H ? s.generals[H.id] : null;
+  if (H && me?.clan === c.owner && (H.fuchu === c.i || (H.ryo ?? []).includes(c.i))) return lordKey(H.id);
+  for (const f of s.fronts ?? []) if (!f.vacant && !f.manual && f.castles.includes(c.i) && s.generals[f.leader]?.clan === c.owner) return lordKey(f.leader);
+  return c.owner;
 }
-export const bugyoSlots = (s: GameState, clan: string) => R.bugyoSlots(clanKoku(s, clan));
-// 開発の係数 = 自然増0.2 + Σ 重み×知略/100 × 目の届く割合（奉行1人で4城まで）。農政と商業で別々
+export const domainCastles = (s: GameState, key: string) => s.castles.filter((c) => c.owner && domainKey(s, c) === key);
+const keyClan = (s: GameState, key: string) => { const L = lordOfKey(key); return L ? s.generals[L]?.clan ?? null : key; };
+const GONE = ['dead', 'captive', 'ronin', 'young'];
+export const bugyoKeyOf = (g: General) => g.bugyo ?? (g.status === 'bugyo' ? g.clan ?? undefined : undefined); // 古いセーブの身分 'bugyo' も
+export const isBugyo = (g: General) => !!bugyoKeyOf(g) && !GONE.includes(g.status);
+// 奉行（知略の高い順）。key は家のid（直轄）か lordKey（城持ちの領）
+export function bugyoOf(s: GameState, key: string): General[] {
+  const clan = keyClan(s, key);
+  return Object.values(s.generals).filter((g) => g.clan === clan && bugyoKeyOf(g) === key && !GONE.includes(g.status)).sort((a, b) => b.int - a.int);
+}
+export const bugyoSlots = (s: GameState, key: string) => R.bugyoSlots(domainCastles(s, key).reduce((t, c) => t + castleKoku(c), 0));
+// 開発の係数 = 自然増0.2 + Σ 重み×知略/100 × 目の届く割合（奉行1人で4城まで）。農政と商業で別々。受け持つ領の城だけに効く
 export const roleOf = (g: General) => g.role ?? 'agri';
-export function bugyoCoef(s: GameState, clan: string, role: 'agri' | 'com' | 'hyoro' = 'agri'): { coef: number; base: number; cover: number } {
-  const bs = bugyoOf(s, clan).filter((g) => roleOf(g) === role);
+export function bugyoCoef(s: GameState, key: string, role: 'agri' | 'com' | 'hyoro' = 'agri'): { coef: number; base: number; cover: number } {
+  const bs = bugyoOf(s, key).filter((g) => roleOf(g) === role);
   const base = bs.reduce((t, g, k) => t + (R.BUGYO_WEIGHT[k] ?? 0) * (g.int / 100) * (TRAITS[g.id] === 'sankan' ? SANKAN_BUGYO : 1), 0); // 算勘の奉行はよく働く
-  const castles = s.castles.filter((c) => c.owner === clan).length;
+  const castles = domainCastles(s, key).length;
   const cover = castles ? Math.min(1, (bs.length * R.BUGYO_CASTLES) / castles) : 1;
   return { coef: R.DEV_NATURAL + base * cover, base, cover };
 }
-export function canBugyo(s: GameState, g: General): string | null {
-  if (!g.clan || g.status !== 'free') return '待機中の武将だけ';
-  if (isLeader(s, g)) return '当主は就けない';
-  if (g.liege) return '陪臣は当家の役目に就けない';
-  if (bugyoOf(s, g.clan).length >= bugyoSlots(s, g.clan)) return '枠がない';
+// 奉行に任じられるか（key を省けば大名の直轄）
+export function canBugyo(s: GameState, g: General, key: string | null = g.clan): string | null {
+  if (!g.clan || !key || GONE.includes(g.status)) return '家中で働いている者だけ';
+  if (s.hero?.id === g.id) return '自分は奉行を兼ねない';
+  const cur = bugyoKeyOf(g);
+  if (cur) return cur === key ? 'もう奉行' : 'ほかの奉行を務めている';
+  const L = lordOfKey(key);
+  if (L) {
+    if (g.id === L) return '城持ち自身は奉行を兼ねない';
+    if (g.clan !== s.generals[L]?.clan || (g.liege !== L && g.yoriki !== L)) return '家臣・与力だけ';
+  } else {
+    if (g.clan !== key) return '家中の者だけ';
+    if (isLeader(s, g)) return '当主は就けない';
+    if (g.liege) return '陪臣は当家の役目に就けない';
+  }
+  if (bugyoOf(s, key).length >= bugyoSlots(s, key)) return '枠がない';
   return null;
 }
-export function setBugyo(s: GameState, g: General, on: boolean) {
-  if (on) { g.status = 'bugyo'; const c = capital(s, g.clan!); if (c) g.loc = c.i; }
-  else if (g.status === 'bugyo') g.status = 'free';
+export function setBugyo(s: GameState, g: General, on: boolean, key: string | null = g.clan) {
+  if (g.status === 'bugyo') g.status = 'free'; // 奉行は身分ではない（兼任）
+  if (on && key) g.bugyo = key; else delete g.bugyo;
+}
+// 奉行の名簿を確かめる（古いセーブの身分 'bugyo' を移し、受け持つ領がなくなった・主から離れた者を外す）
+export function normBugyo(s: GameState) {
+  for (const g of Object.values(s.generals)) {
+    if (g.status === 'bugyo') { g.bugyo ??= g.clan ?? undefined; g.status = 'free'; }
+    const k = g.bugyo; if (!k) continue;
+    const L = lordOfKey(k), lord = L ? s.generals[L] : null;
+    const ok = !GONE.includes(g.status) && !!g.clan && (L ? !!lord && !GONE.includes(lord.status) && lord.clan === g.clan && (g.liege === L || g.yoriki === L) && domainCastles(s, k).length > 0 : g.clan === k && !g.liege);
+    if (!ok) delete g.bugyo;
+  }
 }
 
 const paidToo = (s: GameState, id: string, v: number) => { const g = s.generals[id]; if (g) g.paid = (g.paid ?? g.merit - v) + v; };
@@ -100,6 +139,7 @@ export function leaderRanks(s: GameState) {
 // 月末: 元服・城主と使番の功績・昇進
 export function monthlyRanks(s: GameState) {
   leaderRanks(s);
+  normBugyo(s); aiFillLordBugyo(s); // 奉行の名簿（主から離れた者を外し、知行の領主は自分の奉行を置く）
   for (const g of Object.values(s.generals)) {
     if (g.status !== 'young' || (g.genpuku ?? 0) > s.year) continue;
     g.genpuku = undefined;
@@ -119,7 +159,7 @@ export function monthlyRanks(s: GameState) {
   }
   // 城主・奉行の日々の務めの功は、知行・役料で報われている（恩賞の沙汰には入れない）
   for (const c of s.castles) if (c.governor && c.owner) { addMerit(s, c.governor, R.MERIT.GOV); paidToo(s, c.governor, R.MERIT.GOV); }
-  for (const g of Object.values(s.generals)) if (g.status === 'bugyo') { addMerit(s, g.id, R.BUGYO_MERIT); paidToo(s, g.id, R.BUGYO_MERIT); }
+  for (const g of Object.values(s.generals)) if (isBugyo(g)) { addMerit(s, g.id, R.BUGYO_MERIT); paidToo(s, g.id, R.BUGYO_MERIT); }
   for (const clan of Object.values(s.clans)) {
     if (!clan.alive) continue;
     const v = clan.wonTurn === s.turn ? R.MERIT.WIN : clan.foughtTurn === s.turn ? R.MERIT.LOSE : 0;
@@ -162,23 +202,27 @@ function promote(s: GameState, clan: string) {
 function room(s: GameState, clan: string) {
   const active = Object.values(s.generals).filter((g) => g.clan === clan && isActive(g)).length;
   const castles = s.castles.filter((c) => c.owner === clan).length;
-  return active - (castles + 3) - tsukaiOf(s, clan).length - bugyoOf(s, clan).length;
+  return active - (castles + 3) - tsukaiOf(s, clan).length - bugyoOf(s, clan).length; // 大名のAIが奉行・使番を置く数の目安（これまでと同じ）
 }
-export function aiFillBugyo(s: GameState, clan: string) {
-  let n = Math.min(bugyoSlots(s, clan) - bugyoOf(s, clan).length, room(s, clan) + 1); // 奉行は1人目を優先
+export function aiFillBugyo(s: GameState, clan: string, key: string = clan) {
+  let n = Math.min(bugyoSlots(s, key) - bugyoOf(s, key).length, key === clan ? room(s, clan) + 1 : 9); // 大名のAIは家中の人の余裕に合わせて（奉行は1人目を優先）。知行の領主は枠まで
   if (n <= 0) return;
-  const cands = Object.values(s.generals).filter((g) => g.clan === clan && !canBugyo(s, g) && g.int >= 60).sort((a, b) => b.int - a.int);
+  const cands = Object.values(s.generals).filter((g) => g.clan === clan && !canBugyo(s, g, key) && g.int >= (key === clan ? 60 : 50)).sort((a, b) => b.int - a.int);
   for (const g of cands) {
     if (n-- <= 0) break;
-    setBugyo(s, g, true);
+    setBugyo(s, g, true, key);
     // 農政と商業を交互に（農政から）
     // 3人目からは兵站奉行を一人置く（知略の高い順に埋めるので、兵站には残った中の最上位）
-    const others = bugyoOf(s, clan).filter((x) => x !== g);
+    const others = bugyoOf(s, key).filter((x) => x !== g);
     const agri = others.filter((x) => roleOf(x) === 'agri').length;
     const com = others.filter((x) => roleOf(x) === 'com').length;
     const hyoro = others.filter((x) => roleOf(x) === 'hyoro').length;
-    g.role = others.length >= 2 && !hyoro ? 'hyoro' : agri > com ? 'com' : 'agri';
+    g.role = others.length >= 2 && !hyoro && key === clan ? 'hyoro' : agri > com ? 'com' : 'agri';
   }
+}
+// 家臣の知行（領主）の奉行: 領主が自分の陪臣・与力から（月ごと）
+export function aiFillLordBugyo(s: GameState) {
+  for (const f of s.fronts ?? []) { const L = s.generals[f.leader]; if (!f.vacant && !f.manual && L?.clan && !GONE.includes(L.status)) aiFillBugyo(s, L.clan, lordKey(L.id)); }
 }
 export function aiFillTsukai(s: GameState, clan: string) {
   let n = Math.min(tsukaiSlots(s, clan) - tsukaiOf(s, clan).length, room(s, clan));
@@ -189,5 +233,6 @@ export function aiFillTsukai(s: GameState, clan: string) {
 
 // 旧セーブ（身分なし）の読み込み
 export function migrateRanks(s: GameState) {
+  normBugyo(s);
   for (const g of Object.values(s.generals)) if (g.rank === undefined) { g.rank = 1; g.merit = R.MERIT_AT[1]; }
 }

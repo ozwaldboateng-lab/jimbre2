@@ -45,7 +45,7 @@ import * as TK from '../engine/tosyukake';
 import { PORTRAITS } from '../data/portraits';
 import { STORY_PORTRAITS } from '../data/portraits_story';
 import * as R from '../engine/rules';
-import { rankName } from '../engine/ranks';
+import { rankName, bugyoOf, bugyoSlots, bugyoCoef, canBugyo, domainCastles, lordKey, roleOf, isBugyo, setBugyo } from '../engine/ranks';
 import * as LD from '../engine/ladder';
 import * as TB from '../engine/taba';
 import * as RAI from '../engine/raikyaku';
@@ -549,7 +549,7 @@ function dlgHtml0(st: GameState) {
     const tRows = [...caps.map((g) => `<div class="hr-sho"><b>${esc(g.name)}</b><span>捕虜（もと${esc(clanName(st, g.formerClan))}家）・${st4(g)}</span>${btn('fk-toyo', g.id, `登用 ${Math.round(FKS.captiveP(st, g) * 100)}%`, FKS.toyoBlock(st, g))}</div>`),
       ...ronins.map((g) => `<div class="hr-sho"><b>${esc(g.name)}</b><span>浪人・${esc(st.castles[g.loc].name)}・${st4(g)}</span>${btn('fk-toyo', g.id, `召し抱え ${Math.round(FKS.roninP(st, g) * 100)}%（${FKS.FK.RONIN_GOLD}貫）`, FKS.toyoBlock(st, g))}</div>`)].join('') || '<p class="hr-dsub">主家の城に浪人も、主家の捕虜もいない。</p>';
     const rs = KS.retainersOf(st).map((g) => `<div class="hr-sho"><b>${esc(g.name)}</b><span>${st4(g)}・親しさ${rel(g)}</span>${btn('fk-sui', g.id, '直参に推す', FKS.suiBlock(st, g))}</div>`).join('') || '<p class="hr-dsub">家臣がいない。</p>';
-    const post = (g: General) => isGov(st, g) ? `${govCastle(st, g.id)?.name ?? ''}の城主` : g.status === 'army' ? '部隊' : g.status === 'bugyo' ? '奉行' : '待機';
+    const post = (g: General) => isGov(st, g) ? `${govCastle(st, g.id)?.name ?? ''}の城主` : g.status === 'army' ? '部隊' : g.bugyo || g.status === 'bugyo' ? '奉行' : '待機';
     const fs = FKS.fukushinOf(st).map((g) => `<div class="hr-sho"><b>${esc(g.name)}</b><span>${esc(rankName(st, g))}・${post(g)}・親しさ${rel(g)}・恩${Math.round(g.on ?? 50)}・謀反の時ついて来る見込み${Math.round(FKS.followP(st, g) * 100)}%</span>${btn('fk-jo-open', g.id, '城主に推す', FKS.joBlock(st, g))}${btn('recall', g.id, '呼び戻す', KS.recallBlock(st, g))}</div>`).join('') || '<p class="hr-dsub">まだいない。家臣を直参に推すと腹心になる。</p>';
     const n = FKS.postsOf(st).length;
     return `<div class="hr-dlg"><h4 class="hr-sub">人材 ― 家臣${KS.retainersOf(st).length}／${KS.capOf(st)}人・腹心${FKS.fukushinOf(st).length}人</h4><p class="hr-dsub">登用した者は自分の家臣になる。直参に推せば主家の直臣になり、家臣の枠が空く（覚え+${FKS.FK.SUI_FAVOR}）。腹心が主家で取り立てられ、城主になれば、目利きの功が自分にも返る。要職（城主・部隊の将・奉行）に就いた腹心が${FKS.FK.POSTS_FREE}人を超えると、主君の疑いが積もる（いま${n}人）。</p><h4 class="hr-sub">登用</h4>${tRows}<h4 class="hr-sub">家臣</h4>${rs}<h4 class="hr-sub">腹心（直参に推した者）</h4>${fs}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
@@ -589,8 +589,9 @@ function dlgHtml0(st: GameState) {
     const fixed = T?.fixed !== undefined && T.fixed >= (T.turn ?? 0), changed = items.some((it) => dr[it.id] !== it.who);
     const t = LD.tierOf(st), dom = t >= 4 && KS.daikanCands(st).length ? KS.daikanCastles(st) : [];
     const jo = dom.length ? `<h4 class="hr-sub">常の役目（城代）</h4><p class="hr-dsub">城代は小役を受けないが、その城の治めを受け持つ。押すたびに、まだ城代でない家臣・寄子・与力へ順に替わる（一人一城）。</p>${dom.map((ci) => { const gid = st.hero!.daikan?.[ci]; return `<button class="hr-spot" data-h="daikan" data-id="${ci}"><b>${esc(st.castles[ci].name)}の城代: ${gid ? esc(st.generals[gid]?.name ?? '') : 'なし'}</b><span>押すと替える</span></button>`; }).join('')}` : '';
+    const bg = bugyoHtml(st);
     const ryo = t >= 4 ? (myHyojoHtml(st) ? `<h4 class="hr-sub">自領の役目</h4>${myHyojoHtml(st).replace(/<h4 class="hr-sub">[^<]*<\/h4>/, '')}` : `<h4 class="hr-sub">自領の役目</h4><p class="hr-dsub">自分の城の城下にいれば、小役に当たっていない家臣に開発・商業・普請・徴兵・調略・鍛錬を申し付けられる（月に一度）。</p>`) : '';
-    return `<div class="hr-dlg"><h4 class="hr-sub">割り当ての評定 ― 小役${items.length}つ　<span class="${fixed && !changed ? 'ok' : 'warn'}">${fixed && !changed ? '決定済み' : '未決定'}</span></h4><p class="hr-dsub">命ごとに担当を選び、「決定」で決める（★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力。長丁場の途中で替えると一か月分遅れる）。決めなくても、今の担当のまま月の終わりに首尾が出る。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${items.length ? `<div class="tbl-wrap"><table class="hr-taba"><thead><tr><th>命</th><th>種類・期日</th><th>志願</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}<div class="hr-dacts"><button class="hr-btn" data-h="sho-vol">志願のとおりに埋める</button><button class="hr-btn primary" data-h="sho-fix" ${dup.size || !items.length ? 'disabled' : ''}>決定</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>${jo}${ryo}</div>`;
+    return `<div class="hr-dlg"><h4 class="hr-sub">割り当ての評定 ― 小役${items.length}つ　<span class="${fixed && !changed ? 'ok' : 'warn'}">${fixed && !changed ? '決定済み' : '未決定'}</span></h4><p class="hr-dsub">命ごとに担当を選び、「決定」で決める（★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力。長丁場の途中で替えると一か月分遅れる）。決めなくても、今の担当のまま月の終わりに首尾が出る。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${items.length ? `<div class="tbl-wrap"><table class="hr-taba"><thead><tr><th>命</th><th>種類・期日</th><th>志願</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}<div class="hr-dacts"><button class="hr-btn" data-h="sho-vol">志願のとおりに埋める</button><button class="hr-btn primary" data-h="sho-fix" ${dup.size || !items.length ? 'disabled' : ''}>決定</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>${jo}${bg}${ryo}</div>`;
   }
   if (d.kind === 'ronko') { // 論功行賞: 手柄を自分・寄子・家臣に配る
     const r = YO.ronkoOf(st); if (!r) return '<div class="hr-dlg"><p class="hr-none">論功行賞は済んだ。</p><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>';
@@ -724,6 +725,16 @@ function homenHtml(st: GameState) {
   return `${body}<h4 class="hr-sub">主家との縁</h4>${prep}${rebelB}${leaveB}<button class="hr-spot dim" data-h="pane" data-id="spots"><b>城下へ戻る</b><span></span></button>`;
 }
 // 自分の評定: 開いて、家臣に役目を申し付ける（押すたびに役目が替わる）
+// 自分の奉行（城持ちから）: 家臣・与力から置き、自分の領の城すべての開発に効く。城主・部隊と兼ねる
+const ROLE_JP: Record<string, string> = { agri: '農政', com: '商業', hyoro: '兵站' };
+function bugyoHtml(st: GameState): string {
+  const H = st.hero!, me = st.generals[H.id], bk = lordKey(H.id);
+  if (!me.clan || !domainCastles(st, bk).length) return '';
+  const bs = bugyoOf(st, bk), slots = bugyoSlots(st, bk), c = bugyoCoef(st, bk), cc = bugyoCoef(st, bk, 'com');
+  const cands = Object.values(st.generals).filter((g) => g.clan === me.clan && (g.liege === H.id || g.yoriki === H.id) && !isBugyo(g) && [null, '枠がない'].includes(canBugyo(st, g, bk))).sort((a, b) => b.int - a.int).slice(0, 8);
+  const row = (g: General, on: boolean) => `<button class="hr-spot" data-h="${on ? 'bugyo-off' : 'bugyo-on'}" data-id="${g.id}" ${!on && bs.length >= slots ? 'disabled' : ''}><b>${esc(g.name)}（知略${g.int}）${on ? `・${ROLE_JP[roleOf(g)]}` : ''}</b><span>${on ? '外す' : bs.length >= slots ? '枠がない' : '奉行に置く'}</span></button>${on ? `<button class="hr-spot" data-h="bugyo-role" data-id="${g.id}"><b>担当を替える</b><span>${ROLE_JP[roleOf(g)]}→${ROLE_JP[roleOf(g) === 'agri' ? 'com' : 'agri']}</span></button>` : ''}`;
+  return `<h4 class="hr-sub">奉行（${bs.length}／${slots}人）</h4><p class="hr-dsub">自分の領の城すべて（${domainCastles(st, bk).length}城）の開発を進める。家臣・与力から置き、城主・部隊・小役と兼ねられる。農政の係数${c.coef.toFixed(2)}・商業${cc.coef.toFixed(2)}（奉行がいなければ${R.DEV_NATURAL}）。</p>${bs.map((g) => row(g, true)).join('')}${cands.map((g) => row(g, false)).join('')}`;
+}
 function myHyojoHtml(st: GameState) {
   if (MH.canHold(st)) return '';
   const os = MH.ordersOf(st), gs = MH.orderable(st);
@@ -1085,6 +1096,7 @@ function onClick(e: Event) {
   if (h === 'cact') { pane = 'shiro'; void act(() => HC.castleAct(s!, id as HC.CastleAct), 'town'); return; }
   if (h === 'kakae') { void act(() => KS.recruit(s!, id), 'yashiki'); return; }
   if (h === 'proxy') { void act(() => KS.proxy(s!), 'town'); return; }
+  if (h === 'bugyo-on' || h === 'bugyo-off' || h === 'bugyo-role') { const g = s.generals[id], bk = lordKey(s.hero!.id); if (!g) return; if (h === 'bugyo-role') { g.role = roleOf(g) === 'agri' ? 'com' : 'agri'; say = { text: `${g.name}の担当を${ROLE_JP[g.role]}にした。` }; } else if (h === 'bugyo-on') { const why = canBugyo(s, g, bk); if (why) say = { text: why }; else { setBugyo(s, g, true, bk); say = { text: `${g.name}を奉行に置いた（${ROLE_JP[roleOf(g)]}）。` }; } } else { setBugyo(s, g, false); say = { text: `${g.name}を奉行から外した。` }; } if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
   if (h === 'daikan') { pane = 'shiro'; const ci = +id, nx = KS.cycleDaikan(s, ci); say = { text: nx ? `${s.castles[ci].name}の城代に${nx.name}を置いた。` : `${s.castles[ci].name}の城代を外した。` }; if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
   if (h === 'shikan') { if (RK.meetPlain(s)) void act(() => CR.askService(s!), 'tojo'); else ronScene(RK.meetBeats(s), 'tojo'); return; } // 目通り: 当主との問答（家の欲しい働きを答えれば見込みが上がる）
   if (h === 'jingari') { void act(() => RP.jingari(s!, +id), 'town', false, (r) => RK.jingariKake(s!, r.who, r.line)); return; }

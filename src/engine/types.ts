@@ -38,6 +38,7 @@ export interface General {
   kin?: boolean; // 一門
   genpuku?: number; // 元服する年（status 'young' の間）
   role?: 'agri' | 'com' | 'hyoro'; // 奉行の担当（農政・商業・兵站）
+  bugyo?: string; // 奉行として受け持つ領: 家のid（大名の直轄）か '@'+城持ちのid（城持ちの領）。城主・部隊と兼ねる
   tea?: string; sword?: string; nanban?: string; // 持たせている名物
   gifted?: string[]; // 下賜を受けたことのある名物（功績は一度だけ）
   ikki?: boolean; // 一揆勢の頭（仮の武将）
