@@ -23,8 +23,8 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   let done = false;
   for (let i = 0; i < 6 && !done; i++) {
     await closeAll(); await p.click('#hero [data-h="pane"][data-id="yashiki"]').catch(() => {}); await p.waitForTimeout(150);
-    await p.click(`#hero [data-h="meet"][data-id="${g.id}"]`).catch(() => {}); await p.waitForTimeout(150);
-    const k = await p.$('#hero [data-h="hikinuki"]'); if (!k) { errors.push(vp.tag + ' 引き抜きのボタンがない'); break; }
+    await p.evaluate(() => document.querySelector('#hero [data-h="fk-open"]')?.click()); await p.waitForTimeout(200);
+    const k = await p.$(`#hero [data-h="hikinuki"][data-id="${g.id}"]`); if (!k) { errors.push(vp.tag + ' 引き抜きのボタンがない'); break; }
     if (i === 0) { console.log(vp.tag, g.name, await k.textContent()); await p.screenshot({ path: `${out}/hikinuki-${vp.tag}.png` }); }
     await k.click(); await p.waitForTimeout(400);
     done = await p.evaluate((id) => window.__hero.hero.retainers?.includes(id), g.id);

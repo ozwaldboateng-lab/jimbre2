@@ -23,10 +23,10 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   console.log(vp.tag, '寄子:', JSON.stringify(yk));
   if (yk) {
     await closeAll(); await p.click('#hero [data-h="pane"][data-id="yashiki"]').catch(() => {}); await p.waitForTimeout(200);
-    await p.click(`#hero [data-h="meet"][data-id="${yk.id}"]`).catch(() => {}); await p.waitForTimeout(200);
+    await p.evaluate(() => document.querySelector('#hero [data-h="fk-open"]')?.click()); await p.waitForTimeout(200);
     await p.screenshot({ path: `${out}/yk-debug-${vp.tag}.png` });
     console.log(vp.tag, '窓:', (await p.$eval('#hero .hr-dlg', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'なし')).slice(0, 200), '| 会える人', (await p.$$eval('#hero [data-h="meet"]', (es) => es.map((e) => e.getAttribute('data-id')))).join(','));
-    const bt = await p.$('#hero [data-h="yk-sui"]'); console.log(vp.tag, '推挙のボタン:', !!bt, bt ? await bt.isDisabled() : '');
+    const bt = await p.$(`#hero [data-h="yk-sui"][data-id="${yk.id}"]`); console.log(vp.tag, '推挙のボタン:', !!bt, bt ? await bt.isDisabled() : '');
     if (bt) { await bt.click(); await p.waitForTimeout(500); await p.waitForFunction(() => !document.querySelector('.hr-busy'), null, { timeout: 60000 }).catch(() => {}); console.log(vp.tag, '推挙:', await p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => ''), '→ 身分', await p.evaluate((id) => window.__hero.generals[id].rank, yk.id)); await closeAll(); }
   }
   // 論功行賞

@@ -32,8 +32,8 @@ for (const vp of [{ width: 390, height: 844, tag: 'sp' }, { width: 1360, height:
   let oath = [];
   for (let i = 0; i < 6 && rn && !oath.some((x) => x.includes('[主従の盃]')); i++) {
     await closeAll(); await p.click('#hero [data-h="pane"][data-id="yashiki"]').catch(() => {}); await p.waitForTimeout(150);
-    await p.click(`#hero [data-h="meet"][data-id="${rn.id}"]`).catch(() => {}); await p.waitForTimeout(150);
-    const k = await p.$('#hero [data-h="kakae"]:not([disabled])'); if (!k) { console.log(vp.tag, '召し抱えのボタンがない'); break; }
+    await p.evaluate(() => document.querySelector('#hero [data-h="fk-open"]')?.click()); await p.waitForTimeout(200);
+    const k = await p.$(`#hero [data-h="kakae"][data-id="${rn.id}"]:not([disabled])`); if (!k) { console.log(vp.tag, '召し抱えのボタンがない'); break; }
     await k.click(); await p.waitForTimeout(300); await idle();
     if (await p.evaluate((id) => window.__hero.hero.retainers?.includes(id), rn.id)) { await closeAll(); await p.waitForTimeout(200); if (vp.tag === 'sp' && await scene()) await shot('1-oath'); oath = await drain(); if (!oath.length) { await rest(); oath = await drain(); } }
     else await p.evaluate((id) => { window.__hero.hero.rel[id] = 100; window.__hero.hero.jun = 0; }, rn.id);
