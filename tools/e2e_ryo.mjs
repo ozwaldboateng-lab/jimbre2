@@ -1,4 +1,4 @@
-// 領の窓（城主から）: 上部の「内政」から、どこにいても自分の領の城に指図できる（旬は使わない）。城ごとに月の手数（いる3・城代2・いない1）。費えは領の蔵から。手元と蔵の出し入れ
+// 領の窓（城主から）: 上部の「内政」から、どこにいても自分の領の城に指図できる（旬は使わない）。城ごとに月の手数（自分が城主3・与力が城主2・ほか1、奉行で+1）。費えは領の蔵から。手元と蔵の出し入れ
 // 使い方: node tools/e2e_ryo.mjs <城主の保存JSON> <画像の出力先>
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -15,23 +15,27 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.click('[data-act="t-continue"]'); await p.waitForTimeout(600);
   for (const sel of ['#hero [data-h="say-close"]', '#hero [data-h="report-ok"]']) { const x = await p.$(sel); if (x && await x.isVisible()) await x.click(); }
   // 主君の城下にいる形にして（自分の城から離れて）、蔵に金を
-  const info = await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id], L = s.generals[s.clans[me.clan].leader]; s.hero.town = L.loc; s.hero.hex = s.castles[L.loc].hex; s.hero.field = false; s.hero.kura = { gold: 3000, food: 0 }; s.hero.daikan = {}; return { town: s.castles[L.loc].name, fuchu: s.hero.fuchu, fname: s.castles[s.hero.fuchu].name, chian: s.castles[s.hero.fuchu].chian }; });
+  const info = await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id], L = s.generals[s.clans[me.clan].leader]; s.hero.town = L.loc; s.hero.hex = s.castles[L.loc].hex; s.hero.field = false; s.hero.kura = { gold: 3000, food: 0 }; return { town: s.castles[L.loc].name, fuchu: s.hero.fuchu, fname: s.castles[s.hero.fuchu].name, chian: s.castles[s.hero.fuchu].chian }; });
   console.log(vp.tag, 'いま', info.town, '自分の城', info.fname, '治安', Math.round(info.chian));
   await p.click('#hero [data-h="cat"][data-id="naisei"]'); await p.waitForTimeout(200);
   const head = await p.$eval('#hero .hr-dlg h4', (e) => e.textContent).catch(() => ''); console.log(vp.tag, '窓:', head);
   if (!head.includes('領の窓')) { errors.push(vp.tag + ' 領の窓が開かない'); await p.close(); continue; }
   const rows = await p.$$eval('#hero .hr-dlg .hr-sho', (es) => es.map((e) => e.querySelector('b').textContent + ' ' + e.querySelector('span').textContent)); console.log(vp.tag, '城:', rows.join(' ／ ').slice(0, 300));
   await p.screenshot({ path: `${out}/ryo-${vp.tag}.png`, fullPage: vp.tag === 'sp' });
-  // 自分の城に見回り（手数1）→ 二度目は手数が尽きる
+  // 自分が城主の城は手数3: 見回り・締める・火種を消す で尽きる
+  const teOf = () => p.$$eval('#hero .hr-dlg .hr-sho', (es, f) => { const e = es.find((x) => x.querySelector('b').textContent.startsWith(f)); return e?.querySelector('span').textContent.match(/手数 \d／\d/)?.[0] ?? ''; }, info.fname);
+  const te0 = await teOf(); console.log(vp.tag, '自分の城', te0); if (te0 !== '手数 3／3') errors.push(vp.tag + ' 自分が城主の城の手数が3でない');
   await p.click(`#hero [data-h="sashi"][data-id="${info.fuchu}:mimawari"]`); await p.waitForTimeout(150);
   const r1 = await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => ''); console.log(vp.tag, '見回り:', r1.slice(0, 120));
-  const dis = await p.$eval(`#hero [data-h="sashi"][data-id="${info.fuchu}:shimeru"]`, (e) => e.disabled + ' ' + e.title).catch(() => ''); console.log(vp.tag, '二つ目:', dis);
-  if (!r1.includes('指図した')) errors.push(vp.tag + ' 指図できない'); if (!dis.startsWith('true')) errors.push(vp.tag + ' 手数が尽きない');
+  if (!r1.includes('指図した')) errors.push(vp.tag + ' 指図できない');
   const ch = await p.evaluate((i) => window.__hero.castles[i].chian, info.fuchu); if (!(ch > info.chian)) errors.push(vp.tag + ' 治安が上がらない');
-  // 城代を置けば手数2
-  await p.evaluate((i) => { const s = window.__hero; const g = s.hero.retainers?.[0]; if (g) s.hero.daikan = { [i]: g }; s.hero.sashi = undefined; }, info.fuchu);
+  for (const k of ['shimeru', 'hidane']) { const b2 = await p.$(`#hero [data-h="sashi"][data-id="${info.fuchu}:${k}"]:not([disabled])`); if (b2) { await b2.click(); await p.waitForTimeout(120); } }
+  const dis = await p.$eval(`#hero [data-h="sashi"][data-id="${info.fuchu}:chohei"]`, (e) => e.disabled + ' ' + e.title).catch(() => ''); console.log(vp.tag, '四つ目:', dis, await teOf());
+  if (!dis.startsWith('true')) errors.push(vp.tag + ' 手数が尽きない');
+  // 自分の奉行を置けば、どの城も+1
+  await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id]; const g = Object.values(s.generals).find((x) => x.clan === me.clan && x.id !== me.id && x.status === 'free'); g.bugyo = '@' + me.id; s.hero.sashi = undefined; });
   await p.click('#hero [data-h="cat"][data-id="naisei"]').catch(() => {}); await p.waitForTimeout(150);
-  const te = await p.$eval('#hero .hr-dlg .hr-sho span', (e) => e.textContent.match(/手数 \d／\d/)?.[0]).catch(() => ''); console.log(vp.tag, '城代を置いて', te);
+  const te = await teOf(); console.log(vp.tag, '奉行を置いて', te); if (te !== '手数 4／4') errors.push(vp.tag + ' 奉行で手数が増えない');
   // 蔵の出し入れ
   const g0 = await p.evaluate(() => window.__hero.hero.kura.gold);
   await p.click('#hero [data-h="kura-in"]'); await p.waitForTimeout(100);

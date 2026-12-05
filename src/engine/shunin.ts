@@ -115,11 +115,11 @@ export function shuninBeats(s: GameState, e: KumiEv): Beat[] {
       out.push({ head: '同輩', bg: 'zashiki_day', text: fill(K.PEER_NARR, v) });
       ps.forEach((p, i) => out.push({ head: '同輩', who: p.g.id, text: fill(pick((p.how === 'warm' ? K.PEER_WARM : p.how === 'rival' ? K.PEER_RIVAL : K.PEER_WATCH)[temperOf(p.g)], k + i), v) }));
     }
-    // 三 入城（城代が城の様子を言う）
+    // 三 入城（留守居が城の様子を言う）
     const st = fill(K.JODAI_STATE, { chian: String(Math.round(c.chian)), hei: c.garrison.toLocaleString('ja-JP') });
     const bad = c.chian < 50 ? K.JODAI_BAD_CHIAN : (c.ember ?? 0) >= 30 ? K.JODAI_BAD_EMBER : c.garrison < garrisonMax(c) * 0.5 ? fill(K.JODAI_BAD_HEI, v) : K.JODAI_GOOD;
     out.push({ head: c.name, bg: 'ishigaki', text: fill(K.NYUJO_NARR, v) });
-    out.push({ head: c.name, who: 'g_kashin', name: '城代', text: `${K.JODAI_GREET}${st}${bad}` });
+    out.push({ head: c.name, who: 'g_kashin', name: '留守居', text: `${K.JODAI_GREET}${st}${bad}` });
     // 四 一年の目当て（入城の後で思い出す形にせず、広間の去り際として最後に）
     if (m && L) {
       const gv = lordV({ goal: mokuText(s, m) });

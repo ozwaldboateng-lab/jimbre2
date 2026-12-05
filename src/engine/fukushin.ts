@@ -24,7 +24,7 @@ export const FK = {
   FOLLOW_ALL: 80, FOLLOW_MIN: 50, // 謀反の時: 親しさ80からは必ず、50未満はついて来ない
   JO_BASE: 0.25, JO_FAIL_FAVOR: 2, // 城主に推す
 };
-type FX = { retainers?: string[]; azuke?: string[]; daikan?: Record<number, string>; rel: Record<string, number>; favor: number; gold: number; jun: number; fame?: number; mode?: string; story?: string; quest?: { proxy?: string } | null; fkRank?: Record<string, number>; fkGov?: Record<string, boolean>; fkAsk?: number; pact?: string[]; fuchu?: number };
+type FX = { retainers?: string[]; azuke?: string[]; rel: Record<string, number>; favor: number; gold: number; jun: number; fame?: number; mode?: string; story?: string; quest?: { proxy?: string } | null; fkRank?: Record<string, number>; fkGov?: Record<string, boolean>; fkAsk?: number; pact?: string[]; fuchu?: number };
 const X = (s: GameState) => s.hero as unknown as FX;
 const meOf = (s: GameState) => s.generals[s.hero!.id];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -93,7 +93,6 @@ export function suikyo(s: GameState, gid: string): Act {
   if (why) return { ok: false, text: why };
   const H = X(s), me = meOf(s), L = lordOf(s);
   H.retainers = (H.retainers ?? []).filter((x) => x !== gid);
-  for (const [k, v] of Object.entries(H.daikan ?? {})) if (v === gid) delete H.daikan![+k];
   const jo = H.fuchu !== undefined; // 城持ちなら、推した者は自分の与力に付き、自分の城（城番の城）の城主に置ける
   g.liege = undefined; g.status = 'free'; g.loc = jo ? H.fuchu! : L ? L.loc : g.loc; g.rank = Math.max(1, Math.min(g.rank, 3)); initOn(s, g, true);
   (H.azuke ??= []).includes(gid) || H.azuke.push(gid);

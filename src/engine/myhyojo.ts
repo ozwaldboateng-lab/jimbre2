@@ -1,5 +1,5 @@
 // 武将で遊ぶ（物語の外）: 自分の評定。城持ちになったら、治める城の城下で月に一度評定を開き、家臣に役目を申し付ける（太閤立志伝の「城主の評定」を参考に）。
-// 役目は月の終わりに果たされ、首尾が月の報告に出る。費えは主人公の金から。城代・遣わし中・陣中の家臣には申し付けられない
+// 役目は月の終わりに果たされ、首尾が月の報告に出る。費えは主人公の金から。遣わし中・陣中の家臣には申し付けられない
 import type { Act } from './hero';
 import { withHeroGold } from './heroCastle';
 import { investBlock, investCost, invest } from './invest';
@@ -33,11 +33,11 @@ export function canHold(s: GameState): string | null {
   if (H.field || H.army || !domainOf(s).includes(H.town) || s.castles[H.town].owner !== me.clan) return '治める城の城下で開く';
   return null;
 }
-// 役目を申し付けられる家臣: 城代・遣わし中・陣中・病の者を除く
+// 役目を申し付けられる家臣: 遣わし中・陣中・病の者を除く
 export function orderable(s: GameState): General[] {
-  const H = s.hero!, dk = new Set(Object.values(H.daikan ?? {}));
+  const H = s.hero!;
   const sho = new Set(((H as unknown as { taba?: { items: { who?: string; ok?: boolean }[] } }).taba?.items ?? []).filter((x) => x.ok === undefined && x.who).map((x) => x.who!)); // 小役に当たっている者は除く（命の束）
-  return (H.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status === 'kashin' && !dk.has(g.id) && !sho.has(g.id) && H.quest?.proxy !== g.id && !g.sick);
+  return (H.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status === 'kashin' && !sho.has(g.id) && H.quest?.proxy !== g.id && !g.sick);
 }
 export const ordersOf = (s: GameState) => X(s).orders ?? {};
 // 評定を開く（月に一度・1旬）: 開いた月は家臣の役目を決め直せる
@@ -46,7 +46,7 @@ export function hold(s: GameState): Act {
   if (why) return { ok: false, text: why };
   const H = X(s);
   if (H.myHyojo === s.turn) return { ok: false, text: '今月の評定は開いた（役目は申し付けたまま変えられる）' };
-  if (!orderable(s).length) return { ok: false, text: '役目を申し付けられる家臣がいない（城代・遣わし中の者は除く）' };
+  if (!orderable(s).length) return { ok: false, text: '役目を申し付けられる家臣がいない（遣わし中・小役に当たっている者は除く）' };
   H.myHyojo = s.turn; H.jun++;
   return { ok: true, text: `${s.castles[H.town].name}で評定を開いた。家臣に役目を申し付ける（月の終わりに首尾が出る）。` };
 }

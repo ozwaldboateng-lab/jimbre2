@@ -101,7 +101,6 @@ export function succeedSon(s: GameState): Act {
   H.kids = []; H.wife = undefined; // 子の代の家族は、また縁組から
   for (const a of Object.values(s.armies)) { if (a.main === son.id) { const st = (a.staff ?? []).shift(); if (st) a.main = st; } a.staff = (a.staff ?? []).filter((x) => x !== son.id); }
   for (const c of s.castles) if (c.governor === son.id || c.governor === old.id) c.governor = null; // 跡を継ぐ: 先代の城主の欄は空けて、子を城主に（下で）
-  for (const [k, v] of Object.entries(H.daikan ?? {})) if (v === son.id) delete H.daikan![+k];
   son.status = 'hero'; son.liege = undefined; son.army = null;
   son.clan = lostClan ? null : old.clan; son.loc = H.town;
   son.rank = Math.min(son.rank, 1); son.merit = Math.max(son.merit, R.MERIT_AT[1]);

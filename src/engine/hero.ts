@@ -17,7 +17,7 @@ import { ieMonth } from './maeda';
 import { bandits, tradeMonth } from './trade';
 import { frozen } from './story5';
 import { addFame, roninMonth } from './roninplay';
-import { battleBoost, capOf, kashinMonth, retainersOf } from './kashin';
+import { battleBoost, capOf, bugyoMonth, kashinMonth, retainersOf } from './kashin';
 import { leadMonth } from './heroArmy';
 import { upkeepMonth } from './meibutsu';
 import { familyYear } from './family';
@@ -54,7 +54,7 @@ export interface Hero {
   ie?: import('./maeda').Ie; sv?: Record<string, number>; fuchu?: number; ryo?: number[]; until?: number;
   leads?: number; order?: number; leadShu?: number; // 率いている軍勢・命じた出陣先・連れ出した手勢
   selfCommand?: boolean; // 加わった軍勢の合戦で、自分の一隊を自ら采配する（合戦の画面を開く）
-  retainers?: string[]; daikan?: Record<number, string>; lent?: { army: number; shu: number; troops: number }; // 家臣団・城代・陣に連れて行った手勢
+  retainers?: string[]; lent?: { army: number; shu: number; troops: number }; // 家臣団・陣に連れて行った手勢
   fame?: number; kubi?: number; followers?: string[]; scouted?: Record<number, number>; merc?: { army: number; clan: string; since: number; fought: number }; // 名声（世に聞こえた名 0〜100）・首級・配下の浪人・探った国衆の城・陣借り
   wife?: { from: string; name: string; turn: number }; kids?: import('./family').Kid[]; gen?: number; wedTried?: number; heirNamed?: number; // 家族（family.ts）
   pact?: string[]; secret?: { clan: string; turn: number }; plotTried?: Record<string, number>; // 謀反の準備（plot.ts）
@@ -473,7 +473,7 @@ export function questText(s: GameState, q: Quest) {
   const own = c.owner ? `${clanName(s, c.owner)}家の` : '';
   if (q.kind === 'kenkin') return `${c.name}へ金${q.need}貫を納めよ（${c.name}の城下で、主命を果たす）。`;
   if (q.kind === 'kenjo') return `${c.name}へ進物${q.need}つを献上せよ（足りなければ金で調える。1つ${HERO.GOODS_COST * HERO.KENJO_BUY}貫）。`;
-  if (q.kind === 'tsukaiban') return `${c.name}の城代へ主君の文を届けよ。`;
+  if (q.kind === 'tsukaiban') return `${c.name}の城主へ主君の文を届けよ。`;
   if (q.kind === 'monomi') return `${c.name}へ出向き、近くの敵の様子を見てまいれ。`;
   if (q.kind === 'zeriai') { const foe = q.target ? `${clanName(s, q.target)}家の` : '敵の'; return q.sub === 'scout' ? `${c.name}から手勢を連れて出て、${foe}陣の奥まで物見をしてまいれ（盤で、敵の端まで行き着く）。` : q.sub === 'youchi' ? `${c.name}の近くの${foe}砦へ夜討ちをかけよ（盤で、砦の敵を討ち払う）。` : `${c.name}の出城に寄せる${foe}兵から、砦を守れ（盤で、持ちこたえる）。`; }
   if (q.kind === 'toyo') { const g = q.target ? s.generals[q.target] : null; return g ? `${c.name}の城下にいる浪人・${g.name}を口説き、召し抱えよ。` : '口説くはずの浪人は、もういない。'; }
@@ -575,7 +575,7 @@ export function work(s: GameState): Act {
   }
   if (q.kind === 'zeriai') return { ok: false, text: '小競り合いは盤で戦う' };
   used(s, HP.WORK);
-  if (q.kind === 'tsukaiban') { q.done = q.need; q.ok = true; q.note = `${c.name}へ文を届けた。`; return { ok: true, text: `${c.name}の城代に主君の文を届けた。登城して報告せよ。` }; }
+  if (q.kind === 'tsukaiban') { q.done = q.need; q.ok = true; q.note = `${c.name}へ文を届けた。`; return { ok: true, text: `${c.name}の城主に主君の文を届けた。登城して報告せよ。` }; }
   if (q.kind === 'monomi') {
     const seen = s.castles.filter((f) => f.owner && f.owner !== me.clan && hexDist(f.hex, c.hex) <= R.hx(5));
     for (const f of seen) learnCastle(s, f.i, me.clan!);
@@ -690,7 +690,7 @@ export function heroMonth(s: GameState): string[] {
   out.push(...roninMonth(s));
   out.push(...meiseiMonth(s));
   out.push(...sasoiMonth(s));
-  out.push(...kashinMonth(s));
+  out.push(...kashinMonth(s)); bugyoMonth(s);
   out.push(...hyoroMonth(s)); // 兵糧攻め（攻略の軍議）
   out.push(...leadMonth(s));
   out.push(...returnLent(s));

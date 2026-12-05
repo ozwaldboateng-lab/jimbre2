@@ -137,7 +137,7 @@ function store(key: string, value: string | null) {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; } catch { return false; }
 }
 function load(key: string): GameState | null {
-  try { const t = localStorage.getItem(key); const st = t ? (JSON.parse(t) as GameState) : null; if (st) { migrateRanks(st); migrateMoney(st); migrateLife(st); migrateCorps(st); initNanban(st); migrateOn(st); migrateFiefs(st); initBonds(st); migrateBakufu(st); migrateMap(st); initStores(st); st.revealed = (st.revealed ?? []).filter((id) => st.generals[id]); } return st; } catch { return null; }
+  try { const t = localStorage.getItem(key); const st = t ? (JSON.parse(t) as GameState) : null; if (st) { migrateRanks(st); migrateMoney(st); migrateLife(st); migrateCorps(st); initNanban(st); migrateOn(st); migrateFiefs(st); KS.migrateDaikan(st); initBonds(st); migrateBakufu(st); migrateMap(st); initStores(st); st.revealed = (st.revealed ?? []).filter((id) => st.generals[id]); } return st; } catch { return null; }
 }
 
 export function boot(saved?: { state?: GameState }) {

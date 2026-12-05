@@ -1,10 +1,11 @@
 // 武将で遊ぶ: 主人公の家臣団（物語の外）。足軽大将から召し抱えられ、身分と節目で上限が増える。
 // 家臣は主家に属したまま、主人公の家臣（status 'kashin'・liege＝主人公）として、大名のAIには使わせない。
-// 使い道: 城代（城を空けている間の治め）・代わりに働かせる（使い番・物見・普請）・合戦（手勢を率いて働きを上げる）・家中の進言の担い手
+// 使い道: 代わりに働かせる（使い番・物見・普請）・合戦（手勢を率いて働きを上げる）・家中の進言の担い手
 import type { Act } from './hero';
 import { pushKumi } from './kumiev';
 import { hexDist } from './map';
 import { addLog, clamp100, rand } from './kashin_util';
+import { isBanshu, isGov, setGov } from './joshu';
 import type { GameState, General } from './types';
 import { retainerBonus } from './meibutsu';
 import { kinRetainers } from './family';
@@ -15,7 +16,7 @@ export const KASHIN = {
   FUCHI: 30, // 家臣一人の月の扶持（貫）
   SHITAKU: 100, // 召し抱える時の支度金
   REL: 50, // 召し抱えられる親しさ
-  DAIKAN: { chian: 3, ember: 1 }, // 城代の毎月の治め（統率60で1倍）
+  BUGYO_EMBER: 1, // 奉行の毎月の治め: 主人公のいない自分の城の残り火を下げる（一番統率の高い奉行で、統率60で1倍）
   PROXY: ['tsukaiban', 'monomi', 'fushin'] as string[], // 家臣に任せられる主命
 };
 // 抱えられる人数: 足軽組頭0・足軽大将1・侍大将3・城持ち5・国持ち8
@@ -27,21 +28,21 @@ export function capOf(s: GameState): number {
   return ([8, 3, 1, 0][me.rank] ?? 0) + (me.rank <= 2 ? b : 0);
 }
 export const retainersOf = (s: GameState): General[] => (s.hero?.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead');
-export const freeRetainers = (s: GameState) => retainersOf(s).filter((g) => !Object.values(s.hero!.daikan ?? {}).includes(g.id) && s.hero!.quest?.proxy !== g.id);
+export const freeRetainers = (s: GameState) => retainersOf(s).filter((g) => s.hero!.quest?.proxy !== g.id);
 const domain = (s: GameState) => { const H = s.hero!; const hm = (H.career?.steps ?? []).includes('homen') ? (s.fronts ?? []).find((f) => f.leader === H.id && !f.vacant)?.castles ?? [] : []; return [...new Set([...(H.fuchu !== undefined ? [H.fuchu] : []), ...(H.ryo ?? []), ...hm])]; }; // 府中・預かった城・方面の城
-export const daikanCastles = (s: GameState) => domain(s).filter((i) => s.castles[i]?.owner === s.generals[s.hero!.id]?.clan);
-// 城代に置ける者: 家臣と、手の空いた寄子・与力（同じ家・待機中）。一人一城
-export function daikanCands(s: GameState): General[] {
-  const H = s.hero! as unknown as { id: string; yoriko?: string[] }, me = s.generals[H.id];
-  const ext = Object.values(s.generals).filter((g) => g.clan === me.clan && g.id !== me.id && g.status === 'free' && !g.sick && ((H.yoriko ?? []).includes(g.id) || g.yoriki === me.id));
-  return [...retainersOf(s), ...ext].filter((g, i, a) => a.indexOf(g) === i && g.status !== 'captive');
+// 自分の城の城主（府中は自分）: 府中のほかの城。城主に置けるのは自分の与力（推挙した腹心・大名が付けた与力）
+export const govCastles = (s: GameState) => domain(s).filter((i) => i !== s.hero!.fuchu && s.castles[i]?.owner === s.generals[s.hero!.id]?.clan);
+export function govCands(s: GameState, ci: number): General[] {
+  const H = s.hero!, me = s.generals[H.id];
+  return Object.values(s.generals).filter((g) => g.clan === me.clan && g.id !== me.id && g.yoriki === me.id && !g.liege && !isBanshu(g) && ['free', 'governor', 'army', 'camp', 'bugyo', 'tsukai'].includes(g.status) && (!isGov(s, g) || s.castles[ci].governor === g.id)).sort((a, b) => b.cha + b.lea - a.cha - a.lea);
 }
-// 城代を押すたびに: 今の者の次の、まだどこの城代でもない者へ。尽きたら外す
-export function cycleDaikan(s: GameState, ci: number): General | null {
-  const cs = daikanCands(s), cur = s.hero!.daikan?.[ci], used = new Set(Object.entries(s.hero!.daikan ?? {}).filter(([k]) => +k !== ci).map(([, v]) => v));
-  const i = cur ? cs.findIndex((g) => g.id === cur) : -1;
-  const nx = cs.slice(i + 1).find((g) => !used.has(g.id)) ?? null;
-  setDaikan(s, ci, nx ? nx.id : null);
+// 城主を押すたびに: 今の城主の次の与力へ（城の掛け持ちはしない。城主のいない城は作らないので、外すことはない）
+export function cycleGov(s: GameState, ci: number): General | null {
+  const cs = govCands(s, ci), c = s.castles[ci];
+  if (!cs.length) return null;
+  const i = cs.findIndex((g) => g.id === c.governor);
+  const nx = cs[(i + 1) % cs.length];
+  if (nx.id !== c.governor) setGov(s, c, nx);
   return nx;
 }
 const home = (s: GameState) => { const d = domain(s); return d.length ? d[0] : s.hero!.town; };
@@ -87,7 +88,6 @@ export function take(s: GameState, g: General) {
 export function release(s: GameState, gid: string, why = '') {
   const H = s.hero!, g = s.generals[gid];
   H.retainers = (H.retainers ?? []).filter((x) => x !== gid);
-  for (const [k, v] of Object.entries(H.daikan ?? {})) if (v === gid) delete H.daikan![+k];
   if (g && g.status !== 'dead') { g.clan = null; g.status = 'ronin'; g.liege = undefined; }
   if (why) addLog(s, `${g?.name ?? ''}が${why}`, 'info', true);
 }
@@ -101,14 +101,6 @@ export function yoriki(s: GameState): General | null {
   take(s, g);
   return g;
 }
-// 城代を置く（家臣を一人、治める城に。空けている間、毎月見回る）
-export function setDaikan(s: GameState, ci: number, gid: string | null) {
-  const H = s.hero!;
-  H.daikan ??= {};
-  if (!gid) { delete H.daikan[ci]; return; }
-  for (const [k, v] of Object.entries(H.daikan)) if (v === gid) delete H.daikan[+k];
-  H.daikan[ci] = gid; const g = s.generals[gid]; if (g) g.loc = ci;
-}
 // 家臣を遣わして下の主命を果たさせる（翌月に首尾が出る）
 export const canProxy = (s: GameState) => { const q = s.hero?.quest; return !!q && !q.proxy && q.done < q.need && KASHIN.PROXY.includes(q.kind) && freeRetainers(s).length > 0; };
 export function proxy(s: GameState): Act {
@@ -119,7 +111,7 @@ export function proxy(s: GameState): Act {
   return { ok: true, who: g.id, line: 'お任せあれ。', text: `${g.name}を${s.castles[q.castle].name}へ遣わした。来月には首尾が分かる。` };
 }
 
-// 毎月: 扶持・城代の治め・遣わした家臣の首尾・家臣の居場所
+// 毎月: 扶持・遣わした家臣の首尾・家臣の居場所（奉行の治めは bugyoMonth）
 export function kashinMonth(s: GameState): string[] {
   const H = s.hero;
   if (!H) return [];
@@ -134,15 +126,6 @@ export function kashinMonth(s: GameState): string[] {
   const cost = rs.length * KASHIN.FUCHI;
   if (H.gold >= cost) H.gold -= cost;
   else { H.gold = 0; const g = rs[rs.length - 1]; if (rand(s) < 0.5) { release(s, g.id, '扶持が払われず、暇を取った。'); pushKumi(s, { k: 'leave', id: g.id, unpaid: true }); out.push(`扶持が払えず、家臣の${g.name}が去った。`); } }
-  // 城代の治め（主人公がその城下にいない月）
-  for (const [k, gid] of Object.entries(H.daikan ?? {})) {
-    const c = s.castles[+k], g = s.generals[gid];
-    if (!c || !g || g.status === 'dead' || c.owner !== me.clan || !domain(s).includes(c.i) || (!(H.retainers ?? []).includes(gid) && (g.status !== 'free' || g.clan !== me.clan))) { delete H.daikan![+k]; continue; } // 寄子・与力の城代は、出陣・城主などで手がふさがれば外れる
-    g.loc = c.i;
-    if (H.town === c.i) continue;
-    const f = g.lea / 60;
-    c.chian = clamp100(c.chian + KASHIN.DAIKAN.chian * f); c.ember = Math.max(0, (c.ember ?? 0) - KASHIN.DAIKAN.ember * f);
-  }
   // 遣わした家臣の首尾
   const q = H.quest;
   if (q?.proxy && q.proxyAt !== undefined && s.turn > q.proxyAt && q.done < q.need) {
@@ -152,13 +135,13 @@ export function kashinMonth(s: GameState): string[] {
     else { q.proxy = undefined; out.push(`遣わした${g?.name ?? '家臣'}は首尾よくいかなかった。自分で行くか、また遣わすか。`); }
     if (g) g.loc = home(s);
   }
-  // 城代でない家臣は、主人公の城（なければ主人公の町）に
-  for (const g of rs) if (!Object.values(H.daikan ?? {}).includes(g.id) && q?.proxy !== g.id) g.loc = home(s);
+  // 家臣は、主人公の城（なければ主人公の町）に
+  for (const g of rs) if (q?.proxy !== g.id) g.loc = home(s);
   return out;
 }
 // 合戦: 陣に加わる時、家臣の統率で軍勢の士気が上がる（家臣一人ごと、統率に応じて最大+0.05、合わせて+0.15まで）
 export function battleBoost(s: GameState): number {
-  return Math.min(0.15, retainersOf(s).filter((g) => !Object.values(s.hero!.daikan ?? {}).includes(g.id)).reduce((t, g) => t + Math.min(0.05, g.lea / 1600), 0));
+  return Math.min(0.15, retainersOf(s).reduce((t, g) => t + Math.min(0.05, g.lea / 1600), 0));
 }
 // 浪人になる時: 家臣は配下（仲間）になってついて来る
 export function retainersToFollowers(s: GameState) {
@@ -166,7 +149,7 @@ export function retainersToFollowers(s: GameState) {
   for (const g of azukeOf(s)) if (g.clan === me.clan && g.status === 'free') { g.clan = null; g.status = 'ronin'; g.liege = undefined; (H.followers ??= []).includes(g.id) || H.followers!.push(g.id); } // 預けていた者も、縁を頼ってついて来る
   H.azuke = [];
   for (const g of retainersOf(s)) { g.clan = null; g.status = 'ronin'; g.liege = undefined; (H.followers ??= []).includes(g.id) || H.followers!.push(g.id); }
-  H.retainers = []; H.daikan = {};
+  H.retainers = [];
 }
 // 預け: 家臣の枠を超えた配下を、主家の直臣として預けておく（主人公との縁は残り、枠が空けば呼び戻せる）
 export const azukeOf = (s: GameState) => (s.hero?.azuke ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead');
@@ -195,3 +178,27 @@ export function followersToRetainers(s: GameState): string[] {
   return out;
 }
 export const nearRetainer = (s: GameState, ci: number) => retainersOf(s).filter((g) => hexDist(s.castles[g.loc].hex, s.castles[ci].hex) <= 0);
+
+// 毎月: 自分の奉行の治め（主人公がその城下にいない自分の城の残り火を下げる。城代の効き目を移した）
+export function bugyoMonth(s: GameState) {
+  const H = s.hero; if (!H) return;
+  const me = s.generals[H.id]; if (!me?.clan) return;
+  const bs = Object.values(s.generals).filter((g) => g.bugyo === '@' + H.id && g.clan === me.clan && g.status !== 'dead');
+  if (!bs.length) return;
+  const f = Math.max(...bs.map((g) => g.lea)) / 60;
+  for (const i of domain(s)) { const c = s.castles[i]; if (c?.owner !== me.clan || H.town === c.i) continue; c.ember = Math.max(0, (c.ember ?? 0) - KASHIN.BUGYO_EMBER * f); }
+}
+// 古いセーブ: 城代の記録を城主の欄へ。城代が家臣（陪臣）なら、推挙した腹心と同じく直参の与力に引き上げて城主に置く
+export function migrateDaikan(s: GameState) {
+  const H = s.hero as (NonNullable<GameState['hero']> & { daikan?: Record<number, string> }) | undefined;
+  if (!H?.daikan) return;
+  const me = s.generals[H.id];
+  for (const [k, gid] of Object.entries(H.daikan)) {
+    const c = s.castles[+k], g = s.generals[gid];
+    if (!c || !g || !me?.clan || c.owner !== me.clan || g.status === 'dead' || g.clan !== me.clan || c.i === H.fuchu) continue;
+    if ((H.retainers ?? []).includes(gid)) { H.retainers = H.retainers!.filter((x) => x !== gid); (H.azuke ??= []).includes(gid) || H.azuke.push(gid); g.liege = undefined; g.status = 'free'; }
+    if (g.liege) continue;
+    g.yoriki = me.id; setGov(s, c, g);
+  }
+  delete H.daikan;
+}

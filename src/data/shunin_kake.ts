@@ -50,8 +50,8 @@ export const PEER_WATCH: Pool = {
   steady: ['{me}殿か。……城を持つのは、持ってからが難しいぞ。', '……うむ。まずは、働きを見せてもらおう。'],
 };
 
-// 入城（城代が城の様子を言う）
-export const NYUJO_NARR = '{castle}に入った。留守を預かっていた城代が、門の前で頭を下げた。';
+// 入城（留守居が城の様子を言う）
+export const NYUJO_NARR = '{castle}に入った。留守を預かっていた留守居が、門の前で頭を下げた。';
 export const JODAI_GREET = 'お帰りなさいませ。城の様子をお知らせいたしまする。';
 export const JODAI_STATE = '治安は{chian}、兵は{hei}。';
 export const JODAI_BAD_CHIAN = '……近ごろ、村に野盗が出て、民が落ち着きませぬ。まずは見回りを。';

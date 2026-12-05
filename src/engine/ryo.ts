@@ -32,12 +32,12 @@ export function moveKura(s: GameState, toKura: boolean): { ok: boolean; text: st
 }
 
 // ───────── 領の窓（DESIGN_direct.md 3.1・3.2）: どこにいても、自分の領の城に内政の指図を出す ─────────
-// 指図は旬を使わず、その場で効く（新田・普請は月日がかかる）。城ごとに月の手数: 自分がいる3・城代がいる2・どちらもいない1
+// 指図は旬を使わず、その場で効く（新田・普請は月日がかかる）。城ごとに月の手数: 自分が城主の城3・与力が城主の城2・ほか1、自分の奉行がいれば+1（方面軍団長は縛りなし）
 
 export type Sashi = 'inv-agri' | 'inv-com' | 'shinden' | 'fort' | 'rakuichi' | 'mimawari' | 'shimeru' | 'hidane' | 'chohei';
 export const SASHI_NAME: Record<Sashi, string> = { 'inv-agri': '開発に投じる', 'inv-com': '商業に投じる', shinden: '新田を開く', fort: '普請する', rakuichi: '楽市楽座を布く', mimawari: '見回り', shimeru: '締める', hidane: '火元を探る', chohei: '兵を集める' };
-export const TE = { HERE: 3, DAIKAN: 2, NONE: 1, CHOHEI: { cost: 150, add: 300 } };
-type SX = { sashi?: { turn: number; used: Record<number, number>; once?: Record<number, string[]> }; town: number; field?: boolean; fuchu?: number; ryo?: number[]; daikan?: Record<number, string>; career?: { steps: string[] } };
+export const TE = { OWN: 3, YORIKI: 2, NONE: 1, BUGYO: 1, CHOHEI: { cost: 150, add: 300 } }; // 手数: 自分が城主の城・与力が城主の城・どちらでもない城、奉行がいれば+1
+type SX = { sashi?: { turn: number; used: Record<number, number>; once?: Record<number, string[]> }; town: number; field?: boolean; fuchu?: number; ryo?: number[]; career?: { steps: string[] } };
 const SH = (s: GameState) => s.hero as unknown as SX;
 // 自分の領の城（城主: 居城・国持ち: 国の城・方面軍団長から: 方面の城も）
 export function domainCastles(s: GameState): Castle[] {
@@ -48,7 +48,9 @@ export function domainCastles(s: GameState): Castle[] {
 export const TE_FREE = 99; // 方面軍団長（段6以上で方面を預かる）は手数の縛りがない
 const FREE_ONCE: Sashi[] = ['mimawari', 'shimeru', 'hidane'];
 export const teFree = (s: GameState) => tierOf(s) >= 6 && tierOf(s) < 8 && (SH(s).career?.steps ?? []).includes('homen');
-export const teOf = (s: GameState, c: Castle) => { const H = SH(s); if (teFree(s)) return TE_FREE; return H.town === c.i && !H.field ? TE.HERE : H.daikan?.[c.i] ? TE.DAIKAN : TE.NONE; };
+const govOf = (s: GameState, c: Castle) => (c.governor ? s.generals[c.governor] : undefined);
+export const hasBugyo = (s: GameState) => Object.values(s.generals).some((g) => g.bugyo === '@' + s.hero!.id && g.status !== 'dead');
+export const teOf = (s: GameState, c: Castle) => { if (teFree(s)) return TE_FREE; const g = govOf(s, c), id = s.hero!.id; return (g?.id === id ? TE.OWN : g?.yoriki === id ? TE.YORIKI : TE.NONE) + (hasBugyo(s) ? TE.BUGYO : 0); };
 export const teLeft = (s: GameState, c: Castle) => { const H = SH(s), u = H.sashi?.turn === s.turn ? H.sashi.used[c.i] ?? 0 : 0; return Math.max(0, teOf(s, c) - u); };
 // 蔵の金で本体の政を行う（家の金を借りる形。家の金は増えも減りもしない）
 function withKura(s: GameState, cost: number, f: () => boolean): boolean {
@@ -89,7 +91,7 @@ export function doSashi(s: GameState, ci: number, k: Sashi): { ok: boolean; text
   else if (k === 'rakuichi') { const p = s.player; s.player = clan; ok = enactRakuichi(s, c); s.player = p; }
   else if (k === 'mimawari') { c.chian = cl(c.chian + 3); c.ember = cl((c.ember ?? 0) - 2); }
   else if (k === 'shimeru') { c.chian = cl(c.chian + 8); c.ember = cl((c.ember ?? 0) - 5); c.dev = Math.max(0.2, c.dev * 0.96); }
-  else if (k === 'hidane') { const g = s.generals[SH(s).daikan?.[c.i] ?? s.hero!.id]; c.ember = cl((c.ember ?? 0) - Math.round(3 + g.int / 15 + rand(s) * 3)); }
+  else if (k === 'hidane') { const gv = govOf(s, c), g = gv && gv.yoriki === s.hero!.id ? gv : s.generals[s.hero!.id]; c.ember = cl((c.ember ?? 0) - Math.round(3 + g.int / 15 + rand(s) * 3)); }
   else if (k === 'chohei') { addKura(s, -TE.CHOHEI.cost); c.garrison = Math.min(garrisonMax(c), c.garrison + TE.CHOHEI.add); }
   if (!ok) return { ok: false, text: 'できなかった' };
   const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1; if (FREE_ONCE.includes(k)) ((H.sashi.once ??= {})[c.i] ??= []).push(k);
