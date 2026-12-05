@@ -52,12 +52,12 @@ const govOf = (s: GameState, c: Castle) => (c.governor ? s.generals[c.governor] 
 // 費えの財布: 城主（段4）から領の蔵。まだ蔵がない時（利家の物語の府中など）は手元の金
 export const purseGold = (s: GameState) => (hasKura(s) ? kuraGold(s) : SH(s).gold);
 export const purseName = (s: GameState) => (hasKura(s) ? '領の蔵' : '手元');
-function payPurse(s: GameState, n: number) { if (hasKura(s)) addKura(s, -n); else SH(s).gold -= n; }
+export function payPurse(s: GameState, n: number) { if (hasKura(s)) addKura(s, -n); else SH(s).gold -= n; }
 export const hasBugyo = (s: GameState) => Object.values(s.generals).some((g) => g.bugyo === '@' + s.hero!.id && g.status !== 'dead');
 export const teOf = (s: GameState, c: Castle) => { if (teFree(s)) return TE_FREE; const g = govOf(s, c), id = s.hero!.id; return (g?.id === id || c.i === SH(s).fuchu ? TE.OWN : g?.yoriki === id ? TE.YORIKI : TE.NONE) + (hasBugyo(s) ? TE.BUGYO : 0); };
 export const teLeft = (s: GameState, c: Castle) => { const H = SH(s), u = H.sashi?.turn === s.turn ? H.sashi.used[c.i] ?? 0 : 0; return Math.max(0, teOf(s, c) - u); };
 // 蔵の金で本体の政を行う（家の金を借りる形。家の金は増えも減りもしない）
-function withKura(s: GameState, cost: number, f: () => boolean): boolean {
+export function withKura(s: GameState, cost: number, f: () => boolean): boolean {
   const clan = s.generals[s.hero!.id].clan!, C = s.clans[clan];
   if (purseGold(s) < cost) return false;
   const before = C.gold; C.gold = cost; const ok = f(); C.gold = before;

@@ -1,37 +1,41 @@
-// 自分の評定: 治める城の城下で「城の政」から評定を開き、家臣に役目を申し付け（押すたびに替わる）、月を送って首尾が月の報告に出ること
-// 使い方: node tools/e2e_myhyojo.mjs <保存JSON（家臣のいる城持ちが自分の城の城下・上旬）> <画像の出力先>
+// 自領の役目（整理 2）: 評定を開く手間はなく、割り振りの窓の「自領の役目」の段で、家臣に役目を申し付ける（押すたびに替わる。どこからでも。役目の城は、自分の城にいなければ府中）
+// 使い方: node tools/e2e_myhyojo.mjs <画像の出力先>
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const [save, out] = process.argv.slice(2);
-const json = readFileSync(save, 'utf8');
+const [out] = process.argv.slice(2);
 const b = await chromium.launch(); const errors = [];
-const p = await b.newPage({ viewport: { width: 390, height: 844 } });
-p.on('pageerror', (e) => errors.push(e.message));
-await p.addInitScript((j) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('seeded', '1'); } }, json);
-await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
-await p.click('[data-act="t-continue"]'); await p.waitForTimeout(200);
-await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(300);
-const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
-await p.click('#hero [data-h="pane"][data-id="shiro"]'); await p.waitForTimeout(150);
-await p.click('#hero [data-h="myhyo"]'); await p.waitForTimeout(200); console.log('hold:', await say());
-await p.click('#hero [data-h="pane"][data-id="shiro"]').catch(() => {}); await p.waitForTimeout(100);
-const ys = await p.$$('#hero [data-h="yaku"]'); console.log('retainers', ys.length);
-for (let k = 0; k < 5; k++) { await p.click('#hero [data-h="yaku"] >> nth=0'); await p.waitForTimeout(60); } // 一人目に調略
-if (ys.length > 1) await p.click('#hero [data-h="yaku"] >> nth=1'); // 二人目に開発
-await p.waitForTimeout(100);
-console.log('orders:', (await p.$$eval('#hero [data-h="yaku"] b', (es) => es.map((e) => e.textContent))).join(' | '));
-await p.screenshot({ path: `${out}/my-1.png`, fullPage: true });
-for (let k = 0; k < 4; k++) {
-  const sc = await p.$('#hero [data-h="say-close"]'); if (sc) { await sc.click(); await p.waitForTimeout(100); }
-  if (await p.$('#hero [data-h="report-ok"]')) break;
-  await p.click('#hero [data-h="pane"][data-id="spots"]'); await p.click('#hero [data-h="rest"]');
-  await p.waitForFunction(() => !document.querySelector('#hero .hr-busy'), null, { timeout: 120000 }); await p.waitForTimeout(200);
+for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height: 844, tag: 'sp' }]) {
+  const p = await b.newPage({ viewport: { width: vp.width, height: vp.height } });
+  p.on('pageerror', (e) => errors.push(vp.tag + ' ' + e.message));
+  await p.addInitScript(() => { try { localStorage.setItem('sengoku-kake', 'off'); } catch { /* */ } });
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
+  await p.click('[data-act="t-hero"]'); await p.waitForTimeout(300);
+  await p.click('#title [data-act="pick-scen"][data-id="1560"]'); await p.waitForTimeout(400); await p.click('[data-h="pclan"][data-id="oda"]'); await p.waitForTimeout(200);
+  await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800);
+  for (let n = 0; n < 8; n++) { const fx = await p.$('#story:not([hidden]) .st-fx'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(100); continue; } const sk = await p.$('#story:not([hidden]) [data-s="skip"]'); if (sk) { await sk.click().catch(() => {}); await p.waitForTimeout(150); continue; } break; }
+  const setup = await p.evaluate(() => {
+    const s = window.__hero, H = s.hero, me = s.generals[H.id], L = s.clans[me.clan].leader;
+    const own = s.castles.filter((c) => c.owner === me.clan && c.i !== s.generals[L].loc);
+    H.fuchu = own[0].i; H.ryo = [own[1].i]; H.career = H.career ?? { steps: [] }; for (const k of ['ie', 'shiro', 'kuni']) if (!H.career.steps.includes(k)) H.career.steps.push(k);
+    const rs = Object.values(s.generals).filter((g) => g.status === 'ronin').slice(0, 2);
+    for (const g of rs) { g.clan = me.clan; g.status = 'kashin'; g.liege = me.id; g.loc = H.fuchu; } H.retainers = [...(H.retainers ?? []), ...rs.map((g) => g.id)];
+    H.town = s.generals[L].loc; H.myHyojo = undefined;
+    return { fuchu: own[0].name, fi: own[0].i };
+  });
+  await p.evaluate(() => { const bt = document.createElement('button'); bt.dataset.h = 'taba-open'; bt.id = 'x-taba'; document.querySelector('#hero').appendChild(bt); });
+  await p.evaluate(() => document.getElementById('x-taba').click()); await p.waitForTimeout(300);
+  const sec = await p.$$eval('#hero .hr-dlg h4', (es) => es.map((e) => e.textContent)); console.log(vp.tag, '段:', sec.join(' / '));
+  if (!sec[0]?.startsWith('割り振り')) errors.push(vp.tag + ' 窓の名が割り振りでない');
+  if (!sec.some((x) => x.startsWith('自領の役目'))) errors.push(vp.tag + ' 自領の役目の段がない');
+  if (await p.$('#hero [data-h="myhyo"]')) errors.push(vp.tag + ' 評定を開く札が残っている');
+  const tap = () => p.evaluate(() => { const e = document.querySelector('#hero .hr-dlg [data-h="yaku"]'); if (!e) return false; e.click(); return true; });
+  if (!(await tap())) errors.push(vp.tag + ' 役目の札がない');
+  await p.waitForTimeout(150); await tap(); await p.waitForTimeout(150);
+  const os = await p.evaluate(() => Object.values(window.__hero.hero.orders ?? {}).map((o) => `${o.role}@${o.castle}`)); console.log(vp.tag, '役目:', os.join(','));
+  if (os.length !== 1 || os[0] !== `shogyo@${setup.fi}`) errors.push(vp.tag + ' 役目が府中に申し付けられない');
+  await p.screenshot({ path: `${out}/my-${vp.tag}.png`, fullPage: vp.tag === 'sp' });
+  await p.close();
 }
-const sc = await p.$('#hero [data-h="say-close"]'); if (sc) { await sc.click(); await p.waitForTimeout(200); }
-const rep = await p.$eval('#hero .hr-report', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
-const i = rep.indexOf('自分の評定の首尾');
-console.log('report:', i >= 0 ? rep.slice(i, i + 260) : rep.slice(0, 200));
-await p.screenshot({ path: `${out}/my-2.png` });
-console.log('errors', errors); await b.close();
+await b.close();
+console.log('errors', errors);

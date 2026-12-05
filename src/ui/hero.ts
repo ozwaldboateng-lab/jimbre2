@@ -321,7 +321,7 @@ function tabaLine(st: GameState) {
   const T = TB.tabaOf(st), me = st.hero!.id;
   const items = (T?.items ?? []).filter((x) => x.ok === undefined);
   const rows = items.map((x) => { const self = x.who === me, w = self ? '自分' : esc(st.generals[x.who ?? '']?.name ?? '（未定）'); return `${esc(TB.shoText(st, x))}→${w}${x.halt ? '（中断）' : ''}${self ? ` <button class="hr-btn sm" data-h="sho-self" data-id="${x.id}" ${x.selfAt === st.turn ? 'disabled title="今月の分は当たった"' : ''}>自ら当たる</button>` : ''}`; });
-  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}${rows.length ? ` <button class="hr-btn sm" data-h="taba-open">割り振る</button> <em>${T?.fixed !== undefined && T.fixed >= T.turn ? '決定済み' : '未決定'}</em>` : ''}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
+  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}${rows.length ? ` <button class="hr-btn sm" data-h="taba-open">割り振る</button> <em>${T?.fixed !== undefined && T.fixed >= T.turn ? '決定済み' : '未決定'}</em>` : LD.tierOf(st) >= 4 || (!MH.canHold(st) && MH.orderable(st).length) ? ' <button class="hr-btn sm" data-h="taba-open">割り振る</button>' : ''}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
 }
 // 目標・寄親/寄子・主命・領地の帯（町の表示では右の欄の上に）
 function stripsHtml(st: GameState) {
@@ -578,7 +578,7 @@ function dlgHtml0(st: GameState) {
     const all = only !== undefined && RYK.domainCastles(st).length > 1 ? `<button class="hr-btn sm" data-h="ryo-open" data-id="">領の城すべて</button>` : '';
     return `<div class="hr-dlg"><h4 class="hr-sub">${only !== undefined && cs[0] ? `城の政 ― ${esc(cs[0].name)}` : '領の窓'} ― ${purse}</h4><p class="hr-dsub">どこにいても指図できる（旬は使わない）。城ごとに月の手数があり、自分が城主の城は${RYK.TE.OWN}・与力が城主の城は${RYK.TE.YORIKI}・ほかは${RYK.TE.NONE}、自分の奉行がいればどの城も+${RYK.TE.BUGYO}。費えは${kura ? '領の蔵から（知行は蔵に入る）' : '手元の金から（城主になれば領の蔵から）'}。召し抱え・施しは家を立ててから。</p>${ryoMsg ? `<p class="hr-bldres">${esc(ryoMsg)}</p>` : ''}${tiles}${rows}<div class="hr-dacts">${all}${mv}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
-  if (d.kind === 'taba') { // 割り当ての評定: 小役ごとに、寄子・家臣か自分を選ぶ（志願に★）
+  if (d.kind === 'taba') { // 割り振り（小役・城主と奉行・自領の役目）: 小役ごとに、寄子・家臣か自分を選ぶ（志願に★）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YO.yorikoOf(st);
     const items = (T?.items ?? []).filter((x) => x.ok === undefined);
     const dr = tabaDraft ?? Object.fromEntries(items.map((it) => [it.id, it.who ?? me])); tabaDraft = dr;
@@ -593,10 +593,10 @@ function dlgHtml0(st: GameState) {
     }).join('');
     const fixed = T?.fixed !== undefined && T.fixed >= (T.turn ?? 0), changed = items.some((it) => dr[it.id] !== it.who);
     const t = LD.tierOf(st), dom = t >= 4 ? KS.govCastles(st) : [];
-    const jo = dom.length ? `<h4 class="hr-sub">城主（自分の城）</h4><p class="hr-dsub">府中のほかの城の城主は、自分の与力（推挙した腹心・主君が付けた与力）から置く。城主は部隊・奉行・小役と兼ねる。押すたびに次の与力へ替わる（一人一城）。陪臣（家臣）を城主にしたければ、直参に推挙して与力にする。</p>${dom.map((ci) => { const gid = st.castles[ci].governor, n = KS.govCands(st, ci).length; return `<button class="hr-spot" data-h="jogov" data-id="${ci}" ${n > 1 || (n === 1 && KS.govCands(st, ci)[0].id !== gid) ? '' : 'disabled'}><b>${esc(st.castles[ci].name)}の城主: ${gid ? esc(st.generals[gid]?.name ?? '') : 'なし'}${gid && st.generals[gid]?.yoriki === st.hero!.id ? '（与力）' : ''}</b><span>${n ? '押すと替える' : '城主に置ける与力がいない'}</span></button>`; }).join('')}` : '';
+    const jo = dom.length ? `<h4 class="hr-sub">城主と奉行 ― 自分の城の城主</h4><p class="hr-dsub">府中のほかの城の城主は、自分の与力（推挙した腹心・主君が付けた与力）から置く。城主は部隊・奉行・小役と兼ねる。押すたびに次の与力へ替わる（一人一城）。陪臣（家臣）を城主にしたければ、直参に推挙して与力にする。</p>${dom.map((ci) => { const gid = st.castles[ci].governor, n = KS.govCands(st, ci).length; return `<button class="hr-spot" data-h="jogov" data-id="${ci}" ${n > 1 || (n === 1 && KS.govCands(st, ci)[0].id !== gid) ? '' : 'disabled'}><b>${esc(st.castles[ci].name)}の城主: ${gid ? esc(st.generals[gid]?.name ?? '') : 'なし'}${gid && st.generals[gid]?.yoriki === st.hero!.id ? '（与力）' : ''}</b><span>${n ? '押すと替える' : '城主に置ける与力がいない'}</span></button>`; }).join('')}` : '';
     const bg = bugyoHtml(st);
-    const ryo = t >= 4 ? (myHyojoHtml(st) ? `<h4 class="hr-sub">自領の役目</h4>${myHyojoHtml(st).replace(/<h4 class="hr-sub">[^<]*<\/h4>/, '')}` : `<h4 class="hr-sub">自領の役目</h4><p class="hr-dsub">自分の城の城下にいれば、小役に当たっていない家臣に開発・商業・普請・徴兵・調略・鍛錬を申し付けられる（月に一度）。</p>`) : '';
-    return `<div class="hr-dlg"><h4 class="hr-sub">割り当ての評定 ― 小役${items.length}つ　<span class="${fixed && !changed ? 'ok' : 'warn'}">${fixed && !changed ? '決定済み' : '未決定'}</span></h4><p class="hr-dsub">命ごとに担当を選び、「決定」で決める（★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力。長丁場の途中で替えると一か月分遅れる）。決めなくても、今の担当のまま月の終わりに首尾が出る。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${items.length ? `<div class="tbl-wrap"><table class="hr-taba"><thead><tr><th>命</th><th>種類・期日</th><th>志願</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}<div class="hr-dacts"><button class="hr-btn" data-h="sho-vol">志願のとおりに埋める</button><button class="hr-btn primary" data-h="sho-fix" ${dup.size || !items.length ? 'disabled' : ''}>決定</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>${jo}${bg}${ryo}</div>`;
+    const ryo = t >= 4 || !MH.canHold(st) ? (myHyojoHtml(st) ? `<h4 class="hr-sub">自領の役目</h4>${myHyojoHtml(st).replace(/<h4 class="hr-sub">[^<]*<\/h4>/, '')}` : `<h4 class="hr-sub">自領の役目</h4><p class="hr-dsub">小役に当たっていない家臣に、開発・商業・普請・徴兵・調略・鍛錬を申し付けられる（どこからでも。いま自分の城にいればその城、でなければ府中で。費えは領の窓と同じ財布）。いま申し付けられる家臣がいない。</p>`) : '';
+    return `<div class="hr-dlg"><h4 class="hr-sub">割り振り ― 小役${items.length}つ　<span class="${fixed && !changed ? 'ok' : 'warn'}">${fixed && !changed ? '決定済み' : '未決定'}</span></h4><p class="hr-dsub">命ごとに担当を選び、「決定」で決める（★は志願した者。志願を採れば親しさ+3、気の進まない者に押しつければ−2、退けた志願者は−1。能は向いた能力。長丁場の途中で替えると一か月分遅れる）。決めなくても、今の担当のまま月の終わりに首尾が出る。</p>${tabaMsg ? `<p class="hr-bldres">${esc(tabaMsg)}</p>` : ''}${items.length ? `<div class="tbl-wrap"><table class="hr-taba"><thead><tr><th>命</th><th>種類・期日</th><th>志願</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hr-none">いま振る小役はない。上旬の評定で受ける。</p>'}<div class="hr-dacts"><button class="hr-btn" data-h="sho-vol">志願のとおりに埋める</button><button class="hr-btn primary" data-h="sho-fix" ${dup.size || !items.length ? 'disabled' : ''}>決定</button><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>${jo}${bg}${ryo}</div>`;
   }
   if (d.kind === 'ronko') { // 論功行賞: 手柄を自分・寄子・家臣に配る
     const r = YO.ronkoOf(st); if (!r) return '<div class="hr-dlg"><p class="hr-none">論功行賞は済んだ。</p><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>';
@@ -693,9 +693,9 @@ function travelHtml(st: GameState) {
   }).join('')}`;
 }
 // 商い: この城下の特産を仕入れ、持っている荷をここで売る（遠くの町・商いの要所ほど高い）
-// 領主（物語の外）が城下に出ている: 城の政・自分の評定・方面の差配・主家との縁は領主の画面にある
+// 領主（物語の外）が城下に出ている: 城の政・割り振り・方面の差配・主家との縁は領主の画面にある
 const isRyoOut = (st: GameState) => CR.freeHero(st) && st.hero!.mode === 'ryoshu';
-const ryoOutNote = () => '<p class="hr-none">城の政・自分の評定・方面の差配・主家との縁は、領の画面（大名の画面）で行う。「領へ戻る」で戻る。</p><button class="hr-spot dim" data-h="pane" data-id="spots"><b>城下へ戻る</b><span></span></button>';
+const ryoOutNote = () => '<p class="hr-none">城の政・割り振り・方面の差配・主家との縁は、領の画面（大名の画面）で行う。「領へ戻る」で戻る。</p><button class="hr-spot dim" data-h="pane" data-id="spots"><b>城下へ戻る</b><span></span></button>';
 // 城の政は領の窓（その城に絞る）一本。この面は、窓を開く札だけ
 function castleHtml(st: GameState) {
   const c = M.canGovern(st) ? st.castles[st.hero!.town] : null;
@@ -721,7 +721,7 @@ function homenHtml(st: GameState) {
   const prep = `<p class="hr-note"><b>謀反の備え</b> 味方の約束: ${ps.pact.length ? ps.pact.map((g) => `${esc(g.name)}${PL.pactCastles(st).some((i) => st.castles[i].governor === g.id) ? '（城ごと）' : ''}`).join('・') : 'なし（屋敷で「友」の武将を内々に誘う）'}。密約: ${ps.secret ? `${esc(clanName(st, ps.secret))}家（家を立てれば盟を結び、援軍が来る）` : 'なし（他家の当主の城下で持ちかける）'}。</p>`;
   return `${body}<h4 class="hr-sub">主家との縁</h4>${prep}${rebelB}${leaveB}<button class="hr-spot dim" data-h="pane" data-id="spots"><b>城下へ戻る</b><span></span></button>`;
 }
-// 自分の評定: 開いて、家臣に役目を申し付ける（押すたびに役目が替わる）
+// 自領の役目（割り振りの窓の段）: 家臣に役目を申し付ける（押すたびに役目が替わる）
 // 自分の奉行（城持ちから）: 家臣・与力から置き、自分の領の城すべての開発に効く。城主・部隊と兼ねる
 const ROLE_JP: Record<string, string> = { agri: '農政', com: '商業', hyoro: '兵站' };
 function bugyoHtml(st: GameState): string {
@@ -736,9 +736,8 @@ function myHyojoHtml(st: GameState) {
   if (MH.canHold(st)) return '';
   const os = MH.ordersOf(st), gs = MH.orderable(st);
   if (!gs.length && !Object.keys(os).length) return '';
-  if (!MH.holdingNow(st)) return `<h4 class="hr-sub">自分の評定</h4><button class="hr-spot main" data-h="myhyo"><b>評定を開く</b><span>家臣${gs.length}人に役目（${MH.YAKU.map((y) => MH.YAKU_NAME[y]).join('・')}）を申し付ける。月の終わりに首尾が出る（月に一度・1旬）</span></button>`;
   const rows = gs.map((g) => { const o = os[g.id]; return `<button class="hr-spot${o ? ' main' : ''}" data-h="yaku" data-id="${g.id}"><b>${esc(g.name)}: ${o ? MH.YAKU_NAME[o.role] : '役目なし'}${o && MH.YAKU_COST[o.role] ? `（${MH.YAKU_COST[o.role]}貫）` : ''}</b><span>${o ? esc(MH.YAKU_DESC[o.role]) : '押すと役目を申し付ける（押すたびに替わる）'}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}</span></button>`; }).join('');
-  return `<h4 class="hr-sub">自分の評定（今月の役目）</h4>${rows}`;
+  return `<h4 class="hr-sub">自領の役目（今月）</h4>${rows}`;
 }
 function tradeHtml(st: GameState) {
   const Hh = st.hero!, c = st.castles[Hh.town];
@@ -1143,8 +1142,7 @@ function onClick(e: Event) {
   if (h === 'secret') { void act(() => PL.offerSecret(s!), 'tojo'); return; }
   if (h === 'recall') { void act(() => KS.recall(s!, id), 'yashiki'); return; }
   if (h === 'wed') { void act(() => FA.proposeWed(s!, id), 'yashiki'); return; }
-  if (h === 'myhyo') { pane = 'shiro'; void act(() => MH.hold(s!), 'tojo'); return; }
-  if (h === 'yaku') { pane = 'shiro'; say = { text: MH.cycle(s, id) }; if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
+  if (h === 'yaku') { say = { text: MH.cycle(s, id) }; tehRecord(s); if (dlg?.kind === 'taba') tabaMsg = say.text; save(); render(); return; }
   if (h === 'duel-yes') { // 一騎討ちを受ける: 名乗りの幕のあと、二人だけの盤（道場破りと同じ決まり・騎馬）で決着をつける
     const me = H.heroOf(s)!, f = YR.duelOf(s); if (!f) { say = { text: '挑んできた敵将はもういない' }; render(); return; }
     const st = s;
