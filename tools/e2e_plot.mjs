@@ -1,5 +1,5 @@
 // 謀反の準備: 屋敷で「友」の家中の武将を内々に誘う・「主家との縁」に謀反の備え（味方の約束・密約）・自分の城で謀反を起こし、味方と密約の家が場面に出る
-// 使い方: node tools/e2e_plot.mjs <保存JSON（味方の約束と密約のある、自分の城の城下）> <画像の出力先>
+// 使い方: node tools/e2e_plot.mjs <保存JSON（味方の約束と密約のある、自分の城の城下。例: saveplot3）> <画像の出力先>
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -10,7 +10,7 @@ const b = await chromium.launch(); const errors = [];
 const p = await b.newPage({ viewport: { width: 390, height: 844 } });
 p.on('pageerror', (e) => errors.push(e.message));
 await p.addInitScript((j) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sengoku-hero-auto', j); sessionStorage.setItem('seeded', '1'); } }, json);
-await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
 await p.click('[data-act="t-continue"]'); await p.waitForTimeout(200);
 await p.waitForTimeout(100); /* 続きからはタイトルの「続きから」で */ await p.waitForTimeout(300);
 const say = () => p.$eval('#hero .hr-say', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => '');

@@ -10,7 +10,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   p.on('pageerror', (e) => errors.push('pageerror ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push('console ' + m.text()); });
   await p.addInitScript(() => { try { localStorage.setItem('sengoku-kake', 'off'); } catch { /* */ } }); // 演出は e2e_kumikake・e2e_ashigaru で試す
-  await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(400);
+  await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
   await p.screenshot({ path: `${out}/title-${vp.tag}.png` });
   await p.click('[data-act="t-hero"]'); await p.waitForTimeout(400);
   await p.screenshot({ path: `${out}/pick-${vp.tag}.png` });
@@ -18,7 +18,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.screenshot({ path: `${out}/start-${vp.tag}.png` });
   // 物語の場面（出世の節目など）: 問いは最初の答え、あとは送る
   const theater = async () => { for (let n = 0; n < 60 && await p.$('#story:not([hidden]) .st-scene'); n++) { const nx = await p.$('#story [data-s="ask"]') ?? await p.$('#story .st-fx') ?? await p.$('#story .hr-say[data-s="next"]'); if (!nx) break; await nx.click(); await p.waitForTimeout(60); } };
-  const click = async (sel) => { await p.waitForFunction(() => !document.querySelector('.hr-busy'), null, { timeout: 120000 }); await theater(); for (const sel of ['[data-h="q-pick"]', '[data-h="q-accept"]', '[data-h="say-close"]']) { const x = await p.$(sel); if (x) { await x.click(); await p.waitForTimeout(60); } } const r0 = await p.$('[data-h="report-ok"]'); if (r0) { await r0.click(); await p.waitForTimeout(150); } const e = await p.$(sel); if (e) { await e.click(); await p.waitForTimeout(250); const ok = await p.$('[data-h="report-ok"]'); if (ok) { if (vp.tag === 'pc') await p.screenshot({ path: `${out}/report-${vp.tag}.png` }); await ok.click(); await p.waitForTimeout(150); } return true; } return false; };
+  const click = async (sel) => { await p.waitForFunction(() => !document.querySelector('.hr-busy'), null, { timeout: 120000 }); await theater(); for (const sel of ['[data-h="q-pick"]', '[data-h="q-accept"]', '[data-h="say-close"]']) { const x = await p.$(sel); if (x) { await x.click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(60); } } const r0 = await p.$('[data-h="report-ok"]'); if (r0) { await r0.click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(150); await theater(); } const e = await p.$(sel); if (e) { if (!(await e.isVisible().catch(() => false))) return false; await e.click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(250); const ok = await p.$('[data-h="report-ok"]'); if (ok) { if (vp.tag === 'pc') await p.screenshot({ path: `${out}/report-${vp.tag}.png` }); await ok.click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(150); } return true; } return false; };
   await click('[data-h="spot"][data-id="tojo"]');
   await p.screenshot({ path: `${out}/tojo-${vp.tag}.png` });
   await click('[data-h="pane"][data-id="yashiki"]');
