@@ -86,14 +86,24 @@ function genpuku(s: GameState, k: Kid): General {
   return g;
 }
 export const sonsOf = (s: GameState): General[] => (X(s).kids ?? []).filter((k) => k.gid).map((k) => s.generals[k.gid!]).filter((g) => g && g.status !== 'dead' && g.status !== 'captive');
-export const heirSon = (s: GameState): General | null => sonsOf(s).sort((a, b) => (a.born ?? 0) - (b.born ?? 0))[0] ?? null;
+const eldestSon = (s: GameState): General | null => sonsOf(s).sort((a, b) => (a.born ?? 0) - (b.born ?? 0))[0] ?? null;
+// 養子（PLAN_v3 第6段）: 子がいなければ、抱えた家臣のうち親しさが友（70）以上の者を養子に迎えて継がせる（親しさの高い順、同じなら若い順）
+export const YOSHI_REL = 70;
+export function yoshiCand(s: GameState): General | null {
+  const H = s.hero!, kin = new Set((X(s).kids ?? []).map((k) => k.gid));
+  return (H.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && !kin.has(g.id) && g.status !== 'dead' && g.status !== 'captive' && (H.rel[g.id] ?? 0) >= YOSHI_REL)
+    .sort((a, b) => (H.rel[b.id] ?? 0) - (H.rel[a.id] ?? 0) || (b.born ?? 0) - (a.born ?? 0))[0] ?? null;
+}
+export const heirSon = (s: GameState): General | null => eldestSon(s) ?? yoshiCand(s);
+export const heirIsYoshi = (s: GameState) => !eldestSon(s) && !!yoshiCand(s);
 export const kinRetainers = (s: GameState) => (X(s).kids ?? []).filter((k) => k.gid).length;
 
 // ───────── 子が家を継いで続ける（隠居・死） ─────────
 // 子が新しい主人公になる: 家・家の格・金・家臣・城（主家にいれば）を継ぐ。功績と覚えは改めて、名声は半ば
 export function succeedSon(s: GameState): Act {
-  const H = X(s), old = meOf(s), son = heirSon(s);
-  if (!son) return { ok: false, text: '家を継げる子がいない' };
+  const H = X(s), old = meOf(s), son = heirSon(s), yoshi = heirIsYoshi(s);
+  if (!son) return { ok: false, text: '家を継げる子も、養子に迎えられる親しい家臣もいない' };
+  if (yoshi) son.name = surnameOf(old.name) + son.name.slice(surnameOf(son.name).length); /* 養子は家の名字を名乗る */
   const lostClan = !old.clan || !s.clans[old.clan]?.alive;
   if (old.status !== 'dead') old.status = 'dead'; // 隠居（盤から退く）
   H.retainers = (H.retainers ?? []).filter((id) => id !== son.id);
@@ -114,7 +124,7 @@ export function succeedSon(s: GameState): Act {
   s.fronts = (s.fronts ?? []).filter((f) => f.leader !== old.id);
   syncGovernor(s); // 子が居城の城主に
   addLog(s, `${son.name}が${old.name}の跡を継いだ。`, 'info', true);
-  return { ok: true, text: `${old.name}の跡を、${son.name}が継いだ（${H.gen}代目）。家と家臣、城を継ぐ。主君との親しさは改めて50から。` };
+  return { ok: true, text: `${old.name}の跡を、${yoshi ? '養子に迎えた' : ''}${son.name}が継いだ（${H.gen}代目）。家と家臣、城を継ぐ。主君との親しさは改めて50から。` };
 }
 
 // ───────── 主家の後継ぎ ─────────

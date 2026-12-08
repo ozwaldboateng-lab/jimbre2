@@ -2,6 +2,7 @@
 // 家臣を主家の直参に推せる（家臣の枠が空き、縁は残る）。腹心は親しさが「友」（70）以上の直参の呼び名（第4段。預けの枠はなくした）。腹心が主家で出世すれば主人公の覚え・功績にも返り、
 // 城主に推して主家の要職を埋めておけば、謀反の時に親しさと主家への恩に応じて城・軍勢ごとついて来る。
 // 腹心が要職に多く就くと、主君の疑いが積もる（派閥が大きいと睨まれる）
+import { recordOn } from './ongaeshi';
 import { freeHero } from './career';
 import { govCastle, isBanshu, isGov, setGov, syncYoriki } from './joshu';
 import type { Act } from './hero';
@@ -71,7 +72,7 @@ export function toyo(s: GameState, gid: string): Act {
     return { ok: true, who: gid, line: cap ? '……敵の家臣になど、ならぬ。' : '……ありがたい話だが、今は誰にも仕える気はない。', text: `${g.name}は${cap ? '登用' : '召し抱え'}に応じなかった（見込み${Math.round(p * 100)}%）。` };
   }
   const at = g.loc, from = g.formerClan;
-  if (cap) { g.captor = null; g.formerClan = null; }
+  if (cap) { g.captor = null; g.formerClan = null; recordOn(s, g.id, 'toyo'); }
   take(s, g); initOn(s, g, true);
   if (H.mode === 'ryoshu') { g.status = 'free'; g.liege = me.id; g.loc = cap ? g.loc : at; }
   H.rel[g.id] = Math.max(H.rel[g.id] ?? 0, FK.REL_START);
@@ -100,7 +101,7 @@ export function suikyo(s: GameState, gid: string): Act {
   H.retainers = (H.retainers ?? []).filter((x) => x !== gid);
   const jo = H.fuchu !== undefined; // 城持ちなら、推した者は自分の与力に付き、自分の城（城番の城）の城主に置ける
   g.liege = undefined; g.status = 'free'; g.loc = jo ? H.fuchu! : L ? L.loc : g.loc; g.rank = Math.max(1, Math.min(g.rank, 3)); initOn(s, g, true);
-  (H.suishin ??= []).includes(gid) || H.suishin.push(gid);
+  (H.suishin ??= []).includes(gid) || H.suishin.push(gid); recordOn(s, gid, 'suikyo'); // 推した者は恩を負う（ongaeshi.ts）
   const seat = jo ? domain(s).find((c) => c.i !== H.fuchu && (!c.governor || isBanshu(s.generals[c.governor]))) : undefined;
   if (seat) setGov(s, seat, g);
   syncYoriki(s);
@@ -134,7 +135,7 @@ export function joSuikyo(s: GameState, gid: string, ci: number): Act {
   H.fkAsk = s.turn; if (H.mode !== 'ryoshu') H.jun++;
   if (rand(s) >= p) { H.favor = Math.max(0, H.favor - FK.JO_FAIL_FAVOR); return { ok: true, who: L?.id, line: 'その者を城主に、か。……まだ早かろう。', text: `${g.name}を${c.name}の城主に推したが、退けられた（見込み${Math.round(p * 100)}%。主君との親しさ−${FK.JO_FAIL_FAVOR}）。` }; }
   const old = c.governor ? s.generals[c.governor] : null;
-  setGov(s, c, g);
+  setGov(s, c, g); recordOn(s, g.id, 'jo');
   addLog(s, `${g.name}が${c.name}の城主に任じられた。`, 'info', true);
   return { ok: true, who: L?.id, line: 'よかろう。そなたの目利きを信じよう。', text: `${g.name}が${c.name}の城主に任じられた${old ? `（${old.name}は城を出た）` : ''}（見込み${Math.round(p * 100)}%）。` };
 }

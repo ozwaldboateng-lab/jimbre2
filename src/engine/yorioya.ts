@@ -3,6 +3,7 @@
 //   寄親が出世すれば、功績が八割まで来ていれば一緒に引き上げられる。寄親が討たれる・家を離れると、新しい寄親が付く（親しさは初めから）。
 //   懇意（親しさ50）の侍大将以上には、屋敷で寄親の鞍替えを願い出られる（もとの寄親との親しさ−15）。寄親が同じ軍勢にいた合戦は、槍働きの功績が1.5倍（寄親が見ていた）。
 // 同輩: 同じ身分の家中の者を一人。槍働きの盤に味方の駒として出て（自分では動かせない）、首級・一番槍を奪い合う。勝ち負けで寄親の覚え（親しさ）が動く
+import { recordOn } from './ongaeshi';
 import { pushKumi } from './kumiev';
 import * as R from './rules';
 import { addLog, rand, surnameOf } from './state';
@@ -150,7 +151,7 @@ export function suisenYoriko(s: GameState, gid: string): { ok: boolean; text: st
   const g = s.generals[gid], why = g ? yorikoSuisenBlock(s, g) : '相手がいない';
   if (why) return { ok: false, text: why };
   const H = K(s);
-  (H.yorikoSuisen ??= {})[g.id] = s.turn;
+  (H.yorikoSuisen ??= {})[g.id] = s.turn; recordOn(s, g.id, 'yoriko');
   g.rank--; g.merit = Math.max(g.merit, MERIT_AT_OF(g.rank + 1) ?? g.merit);
   H.rel[g.id] = Math.min(100, relOf(s, g.id) + YORIKO.SUISEN_REL);
   addLog(s, `${meOf(s).name}の推挙で、${g.name}が${RANK_OF(g.rank)}に取り立てられた。`, 'info', true);
