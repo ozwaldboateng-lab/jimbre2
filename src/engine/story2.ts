@@ -21,7 +21,7 @@ const at = (y: number, m: number) => y * 12 + m;
 export const ACT2: Ev[] = [
   { id: 'niwa', beats: D.EV2_NIWA, when: '帰参の直後', due: () => true },
   { id: 'horo', beats: D.EV2_HORO, when: '主命を一つ果たすか、帰参から四か月', at: (s) => (s.hero!.storyStart ?? ym(s)) + 4, due: (s) => (s.hero!.done ?? 0) >= 1 || ym(s) - (s.hero!.storyStart ?? ym(s)) >= 4,
-    apply: (s) => { const H = s.hero!, g = s.generals[H.id]; H.favor = Math.min(100, H.favor + 10); addMerit(s, g.id, 10); H.title = '赤母衣衆'; if (g.rank > 2) g.rank = 2; return ['赤母衣衆に選ばれた。主君の覚え+10、功績+10。']; } },
+    apply: (s) => { const H = s.hero!, g = s.generals[H.id]; H.favor = Math.min(100, H.favor + 10); addMerit(s, g.id, 10); H.title = '赤母衣衆'; if (g.rank > 2) g.rank = 2; return ['赤母衣衆に選ばれた。主君との親しさ+10、功績+10。']; } },
   { id: 'aniza', beats: D.EV2_ANIZA, when: '永禄六年（1563年）', at: () => at(1563, 1), due: (s) => ym(s) >= at(1563, 1) },
   { id: 'sannin', beats: D.EV2_SANNIN, when: '永禄九年（1566年）', at: () => at(1566, 1), due: (s) => ym(s) >= at(1566, 1) },
   { id: 'katoku', beats: D.EV2_KATOKU, when: '永禄十二年（1569年）', at: () => at(1569, 1), due: (s) => ym(s) >= at(1569, 1),
@@ -45,7 +45,7 @@ export const ACT2: Ev[] = [
   { id: 'sannin', beats: D2.P2_SANNIN, when: '天正四年二月（三人の理）', at: () => at(1576, 2), due: (s) => ym(s) >= at(1576, 2) },
   { id: 'nokoribi', beats: D2.P2_NOKORIBI, when: '天正四年四月（残り火）', at: () => at(1576, 4), due: (s) => ym(s) >= at(1576, 4) },
   { id: 'motaseru', beats: (s) => [...D2.P2_MOTASERU, ...(fuchuHeld(s) ? D2.P2_RYO : D2.P2_RETRY)], when: '天正四年六月（持たせる）', at: () => at(1576, 6), due: (s) => ym(s) >= at(1576, 6),
-    apply: (s) => { const H = s.hero!; if (fuchuHeld(s)) return endPart2(s, true); H.until = at(1576, 10); H.favor = Math.max(0, H.favor - 8); return ['府中はまだ持っていない。主君の覚え−8。天正四年十月までに、治安五十以上・残り火三十以下に。']; } },
+    apply: (s) => { const H = s.hero!; if (fuchuHeld(s)) return endPart2(s, true); H.until = at(1576, 10); H.favor = Math.max(0, H.favor - 8); return ['府中はまだ持っていない。主君との親しさ−8。天正四年十月までに、治安五十以上・残り火三十以下に。']; } },
   { id: 'saimotase', beats: (s) => fuchuHeld(s) ? D2.P2_RYO : D2.P2_SAI_NG, when: '府中を持たせるか、天正四年十月', at: (s) => s.hero!.until ?? at(1576, 10), due: (s) => (s.hero!.storyDone ?? []).includes('ryo') || fuchuHeld(s) || ym(s) >= (s.hero!.until ?? 0),
     apply: (s) => (s.hero!.storyDone ?? []).includes('ryo') ? [] : endPart2(s, fuchuHeld(s)) },
 ];
@@ -75,7 +75,7 @@ function endPart2(s: GameState, held: boolean): string[] {
   const top = [...roads].sort((a, b) => (sv['road_' + b[0]] ?? 0) - (sv['road_' + a[0]] ?? 0))[0];
   if (held) { addMerit(s, me.id, 40); H.favor = Math.min(100, H.favor + 10); H.gold += 500; }
   else { H.favor = Math.max(0, H.favor - 15); }
-  return [held ? `府中を持たせた。功績+40・主君の覚え+10・金500貫。第二部、了。` : '府中は持たなかった。勝家が自ら締め直した。主君の覚え−15。第二部、了。', `府中で多く選んだ道: ${top[1]}。`];
+  return [held ? `府中を持たせた。功績+40・主君との親しさ+10・金500貫。第二部、了。` : '府中は持たなかった。勝家が自ら締め直した。主君との親しさ−15。第二部、了。', `府中で多く選んだ道: ${top[1]}。`];
 }
 // いま起きる出来事（一つずつ。起きたら印をつける）
 export function storyDue(s: GameState): StoryEvent | null {
@@ -124,14 +124,14 @@ export function storyGuard(s: GameState): string[] {
   const sv = (H.sv ??= {});
   for (const i of dom) {
     const f = s.castles[i], k = i === H.fuchu ? '' : `_${i}`; // 主の城は前の版と同じ鍵
-    // 落とされた（または落とされて取り返した）: 味方の後詰めで取り返し、治めは先月の控えから少し悪くした所へ（主君の覚えは下がる）
+    // 落とされた（または落とされて取り返した）: 味方の後詰めで取り返し、治めは先月の控えから少し悪くした所へ（主君との親しさは下がる）
     const lost = f.owner !== clan || (f.prevTurn !== undefined && f.prevTurn >= (sv['fturn' + k] ?? 0));
     if (lost && sv['fturn' + k] !== undefined) {
       if (f.owner !== clan) captureCastle(s, f, clan);
       s.shioki = (s.shioki ?? []).filter((x) => x.castle !== f.i);
       f.chian = Math.max(0, (sv['fchian' + k] ?? 30) - 15); f.ember = Math.min(100, (sv['fember' + k] ?? 60) + 15); f.prevTurn = undefined;
       H.favor = Math.max(0, H.favor - 8);
-      out.push(`${f.name}を一時、敵に奪われた。味方の後詰めが取り返したが、治めは後戻りした（治安${Math.round(f.chian)}・残り火${Math.round(f.ember)}）。主君の覚え−8。`);
+      out.push(`${f.name}を一時、敵に奪われた。味方の後詰めが取り返したが、治めは後戻りした（治安${Math.round(f.chian)}・残り火${Math.round(f.ember)}）。主君との親しさ−8。`);
     } else if (lost) { f.prevTurn = undefined; }
     sv['fchian' + k] = f.chian; sv['fember' + k] = f.ember ?? 0; sv['fturn' + k] = s.turn;
     // 治める城は普請を固め、城兵を満たす（荒子衆も加わる）。山場は戦ではなく治め方

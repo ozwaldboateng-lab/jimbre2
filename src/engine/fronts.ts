@@ -108,6 +108,7 @@ export function dissolveFront(s: GameState, f: Front, why = '') {
   for (const x of frontsOf(s)) if (x.boss === f.id) x.boss = undefined;
   for (const g of Object.values(s.generals)) if (g.liege === f.leader) g.liege = undefined;
   const C = s.clans[s.player];
+  if (Object.getOwnPropertyDescriptor(f, 'gold')?.get) { delete (f as { gold?: number }).gold; f.gold = 0; } // 領主の領の蔵は家の蔵（ryo.ts の bindPurse）。家の金は主家へ渡さない
   C.gold += Math.max(0, f.gold ?? 0); C.food += Math.max(0, f.food ?? 0);
   s.fronts = frontsOf(s).filter((x) => x !== f);
   addLog(s, `${frontName(s, f)}を解いた${why}。`, 'info', true);

@@ -10,7 +10,7 @@ export const KAKU = {
   COST: [1500, 4000, 8000, 14000, 22000], // 家の格を一つ上げる普請の費え（格1〜5）
   NEED: ['ie', 'ie', 'shiro', 'shiro', 'kuni'] as const, // その格に上げるのに要る出世の節目
   UPKEEP: 25, // 格一つごとの屋敷の掛かり（月・貫）
-  SHU: 80, FAME: 4, FAVOR: 3, // 格一つごとに: 手勢の養える数+80・名声+4・普請の折に主君の覚え+3
+  SHU: 80, FAME: 4, FAVOR: 3, // 格一つごとに: 手勢の養える数+80・名声+4・普請の折に主君との親しさ+3
   NAME: ['並の屋敷', '構えのある屋敷', '門構えの屋敷', '大身の屋敷', '館', '城下第一の館'],
 };
 export const SHU_FUCHI = 8; // 手勢100人ごとの月の扶持（貫）
@@ -55,7 +55,7 @@ export function raiseKaku(s: GameState): Act {
   const H = X(s), k = kakuOf(s), cost = KAKU.COST[k];
   H.gold -= cost; H.kaku = k + 1; H.jun++;
   H.fame = Math.min(100, (H.fame ?? 0) + KAKU.FAME); H.favor = Math.min(100, H.favor + KAKU.FAVOR);
-  return { ok: true, text: `屋敷を普請し、${KAKU.NAME[k + 1]}となった（家の格${k + 1}・${cost.toLocaleString('ja-JP')}貫）。手勢を${KAKU.SHU}人多く養える・名声+${KAKU.FAME}・主君の覚え+${KAKU.FAVOR}。屋敷の掛かりは月${(k + 1) * KAKU.UPKEEP}貫。` };
+  return { ok: true, text: `屋敷を普請し、${KAKU.NAME[k + 1]}となった（家の格${k + 1}・${cost.toLocaleString('ja-JP')}貫）。手勢を${KAKU.SHU}人多く養える・名声+${KAKU.FAME}・主君との親しさ+${KAKU.FAVOR}。屋敷の掛かりは月${(k + 1) * KAKU.UPKEEP}貫。` };
 }
 export const shuCapBonus = (s: GameState) => kakuOf(s) * KAKU.SHU;
 export const retainerBonus = (s: GameState) => Math.floor(kakuOf(s) / 2); // 格2・4で家臣の枠+1
@@ -89,7 +89,7 @@ export function giveMeibutsu(s: GameState, id: string): Act {
   const favor = Math.min(30, Math.round(m.price / 400 * (1 + lv(s, 'sado') * 0.1))), merit = Math.round(m.price / 150);
   H.meibutsu = H.meibutsu!.filter((x) => x !== id); (H.given ??= []).push(id); H.jun++;
   H.favor = Math.min(100, H.favor + favor); me.merit += merit;
-  return { ok: true, who: L, line: m.kind === '茶器' ? `……「${m.name}」か。これは、天下の名物ぞ。` : `よい${m.kind}だ。……${me.name}、覚えておく。`, text: `「${m.name}」を${clanName(s, me.clan!)}家の主君に献上した。主君の覚え+${favor}・功績+${merit}。` };
+  return { ok: true, who: L, line: m.kind === '茶器' ? `……「${m.name}」か。これは、天下の名物ぞ。` : `よい${m.kind}だ。……${me.name}、覚えておく。`, text: `「${m.name}」を${clanName(s, me.clan!)}家の主君に献上した。主君との親しさ+${favor}・功績+${merit}。` };
 }
 // 茶会: 城下の武将を招く（名物が要る）。招いた者みなと親しくなる
 export function chakaiBlock(s: GameState): string | null {

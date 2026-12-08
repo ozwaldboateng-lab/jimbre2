@@ -113,7 +113,7 @@ export function applyNozoku(s: GameState, b: Ban): Act {
   (H.nozoku ??= {})[H.town] = s.turn;
   const hp = b.pieces.find((p) => p.hero);
   if (hp && hp.hp < hp.maxhp) spendHp(s, Math.round((1 - Math.max(0, hp.hp) / hp.maxhp) * 30));
-  if (b.over === 'win' && !isRonin(s)) { c.chian = clamp(c.chian + 5); me(s).merit += MEI.NOZOKU_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOZOKU_FAVOR); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・治安+5・功績+${MEI.NOZOKU_MERIT}・主君の覚え+${MEI.NOZOKU_FAVOR}）。${ykReward(s, b)}` }; } // 仕官した後: 礼金の代わりに功績と覚え
+  if (b.over === 'win' && !isRonin(s)) { c.chian = clamp(c.chian + 5); me(s).merit += MEI.NOZOKU_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOZOKU_FAVOR); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・治安+5・功績+${MEI.NOZOKU_MERIT}・主君との親しさ+${MEI.NOZOKU_FAVOR}）。${ykReward(s, b)}` }; } // 仕官した後: 礼金の代わりに功績と覚え
   if (b.over === 'win') { s.hero!.gold += MEI.NOZOKU_GOLD; c.chian = clamp(c.chian + 5); renown(s, 'chi', MEI.NOZOKU_FAME); return { ok: true, text: `${c.name}の村を荒らす野盗を討ち払った（討ち取り${b.kills}・礼金${MEI.NOZOKU_GOLD}貫・名声+${MEI.NOZOKU_FAME}・治安）。村の治安が上がった。` }; }
   return { ok: true, text: `野盗を討ち払えなかった（討ち取り${b.kills}）。村人は落胆している。` };
 }
@@ -142,7 +142,7 @@ export function applyNobushi(s: GameState, b: Ban): Act {
     const head = `${c.name}の村を荒らす野武士（${nobushiName(s)}）を討ち払った（討ち取り${b.kills}・残り火−${MEI.NOBUSHI_EMBER}・治安+${MEI.NOBUSHI_CHIAN}`;
     if (isRonin(s)) { s.hero!.gold += MEI.NOBUSHI_GOLD; renown(s, 'chi', MEI.NOBUSHI_FAME); return { ok: true, text: `${head}・礼金${MEI.NOBUSHI_GOLD}貫・名声+${MEI.NOBUSHI_FAME}）。` }; }
     me(s).merit += MEI.NOBUSHI_MERIT; s.hero!.favor = Math.min(100, s.hero!.favor + MEI.NOBUSHI_FAVOR);
-    return { ok: true, text: `${head}・功績+${MEI.NOBUSHI_MERIT}・主君の覚え+${MEI.NOBUSHI_FAVOR}）。${ykReward(s, b)}` };
+    return { ok: true, text: `${head}・功績+${MEI.NOBUSHI_MERIT}・主君との親しさ+${MEI.NOBUSHI_FAVOR}）。${ykReward(s, b)}` };
   }
   c.ember = clamp((c.ember ?? 0) + MEI.NOBUSHI_LOSE);
   return { ok: true, text: `野武士を討ち払えなかった（討ち取り${b.kills}）。残党は勢いづいている（残り火+${MEI.NOBUSHI_LOSE}）。` };

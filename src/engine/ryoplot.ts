@@ -1,7 +1,7 @@
 // 武将で遊ぶ（物語の外）: 領主の寝返り（第四段）。領（城・部隊・家臣）ごと、主家の敵の家へ鞍替えする。
-// 持ちかける: 近く（領から hx(8) 以内に城がある）の主家の敵の家に。見込みは名声・領の石高・弁舌・相手との縁・相手が主家より強いかで決まる。しくじると30%で主君の耳に入る（覚え−20）。
-// 受ける: 敵方から誘いの使者が来る（毎月3%、主君の覚えが40を切ると10%）。受ければ本領安堵に加えて領の蔵に1,000貫。
-// 寝返った先でも領主として続く（主君の覚えは50から。方面軍団長・家中第一の臣は主家ごとのものなので解ける）。与力は元の主家に残る
+// 持ちかける: 近く（領から hx(8) 以内に城がある）の主家の敵の家に。見込みは名声・領の石高・弁舌・相手との縁・相手が主家より強いかで決まる。しくじると30%で主君の耳に入る（主君との親しさ−20）。
+// 受ける: 敵方から誘いの使者が来る（毎月3%、主君との親しさが40を切ると10%）。受ければ本領安堵に加えて領の蔵に1,000貫。
+// 寝返った先でも領主として続く（主君との親しさは50から。方面軍団長・家中第一の臣は主家ごとのものなので解ける）。与力は元の主家に残る
 import { pushKumi } from './kumiev';
 import { clanPower } from './diplomacy';
 import { hexDist } from './map';
@@ -60,7 +60,7 @@ export function defect(s: GameState, clan: string, bonus = 0): string {
   H.mode = undefined;
   const nf = toRyoshu(s); if (nf) { for (const c of castles) if (!nf.castles.includes(c.i)) nf.castles.push(c.i); if (bonus) nf.gold = (nf.gold ?? 0) + bonus; }
   addLog(s, `${me.name}が${castles.map((c) => c.name).join('・')}ごと${clanName(s, from)}家から${clanName(s, clan)}家へ寝返った。`, 'castle', true);
-  return `${castles.map((c) => c.name).join('・')}ごと${clanName(s, from)}家を離れ、${clanName(s, clan)}家に寝返った。${clanName(s, clan)}家の領主として、領を治める（主君の覚え${NE.NEW_FAVOR}から${bonus ? `・領の蔵に${bonus}貫` : ''}）。`;
+  return `${castles.map((c) => c.name).join('・')}ごと${clanName(s, from)}家を離れ、${clanName(s, clan)}家に寝返った。${clanName(s, clan)}家の領主として、領を治める（主君との親しさ${NE.NEW_FAVOR}から${bonus ? `・領の蔵に${bonus}貫` : ''}）。`;
 }
 // 持ちかける
 export function offerDefect(s: GameState, clan: string): { ok: boolean; text: string } {
@@ -70,7 +70,7 @@ export function offerDefect(s: GameState, clan: string): { ok: boolean; text: st
   (H.neTried ??= {})[clan] = s.turn;
   const p = defectChance(s, clan);
   if (rand(s) < p) return { ok: true, text: defect(s, clan) };
-  if (rand(s) < NE.LEAK) { H.favor = Math.max(0, H.favor - NE.LEAK_FAVOR); addUtagai(s, 20); addLog(s, `${s.generals[H.id].name}が${clanName(s, clan)}家と通じているとの噂が立った。`, 'info', true); return { ok: true, text: `${clanName(s, clan)}家は応じず、話が主君の耳に入った（覚え−${NE.LEAK_FAVOR}）。` }; }
+  if (rand(s) < NE.LEAK) { H.favor = Math.max(0, H.favor - NE.LEAK_FAVOR); addUtagai(s, 20); addLog(s, `${s.generals[H.id].name}が${clanName(s, clan)}家と通じているとの噂が立った。`, 'info', true); return { ok: true, text: `${clanName(s, clan)}家は応じず、話が主君の耳に入った（主君との親しさ−${NE.LEAK_FAVOR}）。` }; }
   return { ok: true, text: `${clanName(s, clan)}家は応じなかった（見込み${Math.round(p * 100)}%）。` };
 }
 // 誘いが来る（月の終わり）
@@ -89,6 +89,6 @@ export function answerOffer(s: GameState, yes: boolean): { ok: boolean; text: st
   const H = X(s), clan = offerOf(s);
   H.neOffer = undefined;
   if (!clan) return { ok: false, text: '誘いの使者は、もう去った' };
-  if (!yes) { H.favor = Math.min(100, H.favor + 2); return { ok: true, text: `${clanName(s, clan)}家の誘いを断り、使者を追い返した（主君の覚え+2）。` }; }
+  if (!yes) { H.favor = Math.min(100, H.favor + 2); return { ok: true, text: `${clanName(s, clan)}家の誘いを断り、使者を追い返した（主君との親しさ+2）。` }; }
   return { ok: true, text: defect(s, clan, NE.OFFER_GOLD) };
 }

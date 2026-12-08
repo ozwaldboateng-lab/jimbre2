@@ -16,10 +16,10 @@ import type { GameState, General } from './types';
 import { KACHU } from './kachu';
 
 export const FK = {
-  RONIN_GOLD: 200, // 登用の支度金（手元の金から）
+  RONIN_GOLD: 200, // 登用の支度金（家の蔵の金から）
   RONIN_BASE: 0.35, CAP_FAVOR: 0, // 浪人の見込みの基
   REL_START: 50, // 登用した者の親しさの下限（取り立ての恩。直参に推せば+5で、謀反の時ついて来る見込みが4割ほどから）
-  SUI_REL: 5, SUI_FAVOR: 2, SUI_MERIT: 5, // 直参に推した時: その者との親しさ・主君の覚え・功績
+  SUI_REL: 5, SUI_FAVOR: 2, SUI_MERIT: 5, // 直参に推した時: その者との親しさ・主君との親しさ・功績
   UP_FAVOR: 2, UP_MERIT: 5, GOV_FAVOR: 1, GOV_MERIT_MONTH: 1, GOV_MERIT_CAP: 3, // 腹心の出世が返る（取り立て1つごと・城主になった時・城主でいる間の毎月）
   POSTS_FREE: 2, POSTS_UTAGAI: 1, // 要職（城主・部隊の将・奉行）に就いた腹心がこれを超えると、超えた数×1の疑いが毎月積もる
   FOLLOW_ALL: 80, FOLLOW_MIN: 50, // 謀反の時: 親しさ80からは必ず、50未満はついて来ない
@@ -108,7 +108,7 @@ export function suikyo(s: GameState, gid: string): Act {
   H.rel[gid] = Math.min(100, (H.rel[gid] ?? 0) + FK.SUI_REL);
   H.favor = Math.min(100, H.favor + FK.SUI_FAVOR); addMerit(s, me.id, FK.SUI_MERIT);
   addLog(s, `${me.name}の推挙で、${g.name}が${clanName(s, me.clan!)}家の直参に取り立てられた。`, 'info', true);
-  return { ok: true, who: gid, line: '殿のお引き立て、生涯忘れませぬ。……どこにおりましても、それがしは殿の者にござる。', text: `${g.name}を主家の直参に推した（家臣の枠が一つ空いた。縁は残り、親しさが友（${KACHU.FRIEND}）なら腹心${jo ? `。自分の与力に付いた${seat ? `（${seat.name}の城主に）` : ''}` : ''}。主君の覚え+${FK.SUI_FAVOR}・功績+${FK.SUI_MERIT}・${g.name}との親しさ+${FK.SUI_REL}）。` };
+  return { ok: true, who: gid, line: '殿のお引き立て、生涯忘れませぬ。……どこにおりましても、それがしは殿の者にござる。', text: `${g.name}を主家の直参に推した（家臣の枠が一つ空いた。縁は残り、親しさが友（${KACHU.FRIEND}）なら腹心${jo ? `。自分の与力に付いた${seat ? `（${seat.name}の城主に）` : ''}` : ''}。主君との親しさ+${FK.SUI_FAVOR}・功績+${FK.SUI_MERIT}・${g.name}との親しさ+${FK.SUI_REL}）。` };
 }
 
 // ───────── 城主に推す ─────────
@@ -132,7 +132,7 @@ export function joSuikyo(s: GameState, gid: string, ci: number): Act {
   const c = s.castles[ci]; if (!joTargets(s, g).includes(c)) return { ok: false, text: 'その城には推せない' };
   const H = X(s), p = joP(s, g, ci), L = lordOf(s);
   H.fkAsk = s.turn; if (H.mode !== 'ryoshu') H.jun++;
-  if (rand(s) >= p) { H.favor = Math.max(0, H.favor - FK.JO_FAIL_FAVOR); return { ok: true, who: L?.id, line: 'その者を城主に、か。……まだ早かろう。', text: `${g.name}を${c.name}の城主に推したが、退けられた（見込み${Math.round(p * 100)}%。覚え−${FK.JO_FAIL_FAVOR}）。` }; }
+  if (rand(s) >= p) { H.favor = Math.max(0, H.favor - FK.JO_FAIL_FAVOR); return { ok: true, who: L?.id, line: 'その者を城主に、か。……まだ早かろう。', text: `${g.name}を${c.name}の城主に推したが、退けられた（見込み${Math.round(p * 100)}%。主君との親しさ−${FK.JO_FAIL_FAVOR}）。` }; }
   const old = c.governor ? s.generals[c.governor] : null;
   setGov(s, c, g);
   addLog(s, `${g.name}が${c.name}の城主に任じられた。`, 'info', true);
@@ -149,9 +149,9 @@ export function fukushinMonth(s: GameState): string[] {
   const rk = (H.fkRank ??= {}), gv = (H.fkGov ??= {});
   let govMerit = 0;
   for (const g of suishinOf(s)) {
-    if (rk[g.id] !== undefined && g.rank < rk[g.id]) { H.favor = Math.min(100, H.favor + FK.UP_FAVOR); addMerit(s, me.id, FK.UP_MERIT); out.push(`推挙した${g.name}が${R.RANK_NAME[g.rank]}に取り立てられた。目利きの功で覚え+${FK.UP_FAVOR}・功績+${FK.UP_MERIT}。`); }
+    if (rk[g.id] !== undefined && g.rank < rk[g.id]) { H.favor = Math.min(100, H.favor + FK.UP_FAVOR); addMerit(s, me.id, FK.UP_MERIT); out.push(`推挙した${g.name}が${R.RANK_NAME[g.rank]}に取り立てられた。目利きの功で主君との親しさ+${FK.UP_FAVOR}・功績+${FK.UP_MERIT}。`); }
     rk[g.id] = g.rank;
-    if (isGov(s, g)) { if (!gv[g.id]) { gv[g.id] = true; H.favor = Math.min(100, H.favor + FK.GOV_FAVOR); out.push(`推挙した${g.name}が${govCastle(s, g.id)?.name ?? '城'}の城主になった（覚え+${FK.GOV_FAVOR}）。`); } govMerit++; }
+    if (isGov(s, g)) { if (!gv[g.id]) { gv[g.id] = true; H.favor = Math.min(100, H.favor + FK.GOV_FAVOR); out.push(`推挙した${g.name}が${govCastle(s, g.id)?.name ?? '城'}の城主になった（主君との親しさ+${FK.GOV_FAVOR}）。`); } govMerit++; }
     else gv[g.id] = false;
   }
   if (govMerit) addMerit(s, me.id, Math.min(FK.GOV_MERIT_CAP, govMerit) * FK.GOV_MERIT_MONTH);

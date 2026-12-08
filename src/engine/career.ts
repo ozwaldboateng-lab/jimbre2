@@ -26,12 +26,12 @@ import type { Castle, FrontPolicy, Front, GameState } from './types';
 export type Step = 'ie' | 'shiro' | 'kuni' | 'homen' | 'hitto';
 export const STEP_NAME: Record<Step, string> = { ie: '家を立てる', shiro: '城を預かる', kuni: '国持ち', homen: '方面軍団長', hitto: '家中第一の臣' };
 export const CAREER = {
-  SHIRO_MERIT: 180, SHIRO_FAVOR: 60, // 城を預かる: 侍大将で、功績180・覚え60
+  SHIRO_MERIT: 180, SHIRO_FAVOR: 60, // 城を預かる: 侍大将で、功績180・主君との親しさ60
   RETURN_MONTHS: 24, // 出奔した家に戻れるまで
-  REGRANT_MONTHS: 6, REGRANT_FAVOR: 15, // 城を失った者の預け直し: 半年後、覚え45で（功績は問わない）
-  KUNI_MONTHS: 12, KUNI_CHIAN: 60, KUNI_FAVOR: 70, // 国持ち: 宿老で、城を一年持ち、治安60・覚え70
-  HOMEN_FAVOR: 85, HOMEN_KASHIN: 1, HOMEN_CASTLES: 5, // 方面軍団長: 国持ちで覚え85・家臣1人。主人公の城と近くの城をまとめて5城まで
-  HITTO_FAVOR: 95, HITTO_MERIT: 900, HITTO_MONTHS: 24, // 家中第一の臣: 国持ちになって2年、覚え95・功績900
+  REGRANT_MONTHS: 6, REGRANT_FAVOR: 15, // 城を失った者の預け直し: 半年後、主君との親しさ45で（功績は問わない）
+  KUNI_MONTHS: 12, KUNI_CHIAN: 60, KUNI_FAVOR: 70, // 国持ち: 宿老で、城を一年持ち、治安60・主君との親しさ70
+  HOMEN_FAVOR: 85, HOMEN_KASHIN: 1, HOMEN_CASTLES: 5, // 方面軍団長: 国持ちで主君との親しさ85・家臣1人。主人公の城と近くの城をまとめて5城まで
+  HITTO_FAVOR: 95, HITTO_MERIT: 900, HITTO_MONTHS: 24, // 家中第一の臣: 国持ちになって2年、主君との親しさ95・功績900
   CHIGYO: 12, // 知行: 治める城の石高1万石ごとに、月に金12貫（俸禄に加えて）
   RETIRE_AGE: 50, // この年からは隠居できる（国持ちになれば年に関わらず）
 };
@@ -51,10 +51,10 @@ export function goalText(s: GameState): string {
   if (!freeHero(s)) return '';
   if (!me.clan) return `浪人の身。名を上げ、大名の城下で仕官を願うか、配下と手勢を集めて国衆の城で旗揚げする（名声${fameOf(s)}・配下${followersOf(s).length}・手勢${H.ie?.shu ?? 0}。これまでの到達: ${topOf(s)}）`;
   if (!hasStep(s, 'ie')) return `侍大将に取り立てられ、自分の家を立てる（いま${R.RANK_NAME[me.rank]}・功績${Math.round(me.merit)}／${R.MERIT_AT[1]}）`;
-  if (!hasStep(s, 'shiro')) return `城を預かる（功績${Math.round(me.merit)}／${CAREER.SHIRO_MERIT}・主君の覚え${H.favor}／${CAREER.SHIRO_FAVOR}。登城して願い出るか、主君から声がかかる）`;
-  if (!hasStep(s, 'kuni')) { const c = domain(s)[0], held = H.career!.since !== undefined ? s.turn - H.career!.since : 0; return `宿老に取り立てられ、一国を任される（功績${Math.round(me.merit)}／${R.MERIT_AT[0]}・${c ? `${c.name}を${Math.min(held, CAREER.KUNI_MONTHS)}／${CAREER.KUNI_MONTHS}か月持ち、治安${Math.round(c.chian)}／${CAREER.KUNI_CHIAN}` : '城を取り戻す'}・覚え${H.favor}／${CAREER.KUNI_FAVOR}）。治安は領の窓（上の「内政」）の指図の見回り・締める、城主の魅力で上がる`; }
-  if (!hasStep(s, 'homen') && !hasStep(s, 'hitto')) { const k = sekiOf(s); return `方面軍団長に任じられる（主君の覚え${H.favor}／${CAREER.HOMEN_FAVOR}・家臣${(H.retainers ?? []).length}／${CAREER.HOMEN_KASHIN}人・評定の席次${k.seki}／${k.of}人のうち上の半分）`; }
-  if (!hasStep(s, 'hitto')) return `家中第一の臣となる（国持ちになって${Math.min(CAREER.HITTO_MONTHS, s.turn - (H.career!.kuniAt ?? s.turn))}／${CAREER.HITTO_MONTHS}か月・主君の覚え${H.favor}／${CAREER.HITTO_FAVOR}・功績${Math.round(me.merit)}／${CAREER.HITTO_MERIT}）`;
+  if (!hasStep(s, 'shiro')) return `城を預かる（功績${Math.round(me.merit)}／${CAREER.SHIRO_MERIT}・主君との親しさ${H.favor}／${CAREER.SHIRO_FAVOR}。登城して願い出るか、主君から声がかかる）`;
+  if (!hasStep(s, 'kuni')) { const c = domain(s)[0], held = H.career!.since !== undefined ? s.turn - H.career!.since : 0; return `宿老に取り立てられ、一国を任される（功績${Math.round(me.merit)}／${R.MERIT_AT[0]}・${c ? `${c.name}を${Math.min(held, CAREER.KUNI_MONTHS)}／${CAREER.KUNI_MONTHS}か月持ち、治安${Math.round(c.chian)}／${CAREER.KUNI_CHIAN}` : '城を取り戻す'}・主君との親しさ${H.favor}／${CAREER.KUNI_FAVOR}）。治安は領の窓（上の「内政」）の指図の見回り・締める、城主の魅力で上がる`; }
+  if (!hasStep(s, 'homen') && !hasStep(s, 'hitto')) { const k = sekiOf(s); return `方面軍団長に任じられる（主君との親しさ${H.favor}／${CAREER.HOMEN_FAVOR}・家臣${(H.retainers ?? []).length}／${CAREER.HOMEN_KASHIN}人・評定の席次${k.seki}／${k.of}人のうち上の半分）`; }
+  if (!hasStep(s, 'hitto')) return `家中第一の臣となる（国持ちになって${Math.min(CAREER.HITTO_MONTHS, s.turn - (H.career!.kuniAt ?? s.turn))}／${CAREER.HITTO_MONTHS}か月・主君との親しさ${H.favor}／${CAREER.HITTO_FAVOR}・功績${Math.round(me.merit)}／${CAREER.HITTO_MERIT}）`;
   return '登り詰めた。家と国を持たせ、いずれ隠居して家を譲る';
 }
 
@@ -91,7 +91,7 @@ export function careerMonth(s: GameState): CareerEvent | null {
     H.favor = Math.max(0, H.favor - 15);
     // 治める城を全部失ったら、城を預かるところから登り直す（越えた節目は「これまでの到達」に残す）
     if (H.fuchu === undefined) { car.lostAt = s.turn; car.lostKuni = car.steps.includes('kuni') || undefined; car.best = [...new Set([...(car.best ?? []), ...car.steps])]; car.steps = car.steps.filter((k) => k === 'ie'); car.kuniAt = undefined; H.title = undefined; }
-    return { beats: [], lines: [`預かっていた${c.name}を敵に奪われた。主君の覚え−15。${H.fuchu === undefined ? `治める城がなくなった。半年たって主君の覚え${CAREER.SHIRO_FAVOR - CAREER.REGRANT_FAVOR}あれば、また城を預けられる${car.lostKuni ? '（国持ちだったので、二つの城を）' : ''}。` : ''}`] };
+    return { beats: [], lines: [`預かっていた${c.name}を敵に奪われた。主君との親しさ−15。${H.fuchu === undefined ? `治める城がなくなった。半年たって主君との親しさ${CAREER.SHIRO_FAVOR - CAREER.REGRANT_FAVOR}あれば、また城を預けられる${car.lostKuni ? '（国持ちだったので、二つの城を）' : ''}。` : ''}`] };
   }
   const L = lordId(s), lord = L ? s.generals[L] : null, fam = houseName(s);
   if (!hasStep(s, 'ie') && me.rank <= 1) {
@@ -230,7 +230,7 @@ export function lifeSummary(s: GameState, how: 'retire' | 'death' | 'fall' | 'te
   const how0 = how === 'tenka' ? `主家の${clanName(s, me.clan ?? s.player)}家が天下を一つにした。${me.name}はその世を見届けた` : how === 'retire' ? `${me.name}は家督を譲って隠居した` : how === 'death' ? `${me.name}は世を去った` : `${clanName(s, me.clan ?? s.player)}家は滅んだ`;
   const kc = ((H as { kubicho?: { name: string }[] }).kubicho ?? []), kubi = kc.length ? `討ち取った名のある将: ${kc.map((k) => k.name).join('・')}。` : ''; // 首帳
   return [`${how0}（${s.year}年・${ageOf(s)}歳、${years}年を生きた）。到達: ${top}。${verdict}${serve}${kubi}`,
-    `功績${Math.round(me.merit)}・主君の覚え${H.favor}・果たした主命${H.done}${H.ie ? `・家中${H.ie.kachu}・手勢${H.ie.shu}` : ''}${chian !== null ? `・治めた城の治安${chian}` : ''}・友${friends}人`];
+    `功績${Math.round(me.merit)}・主君との親しさ${H.favor}・果たした主命${H.done}${H.ie ? `・家中${H.ie.kachu}・手勢${H.ie.shu}` : ''}${chian !== null ? `・治めた城の治安${chian}` : ''}・友${friends}人`];
 }
 export const canRetire = (s: GameState) => freeHero(s) && !s.hero!.over && (ageOf(s) >= CAREER.RETIRE_AGE || hasStep(s, 'kuni'));
 export function retire(s: GameState): string[] {

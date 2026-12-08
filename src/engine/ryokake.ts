@@ -166,7 +166,7 @@ export function shinBeats(s: GameState, ev: ShinEv): Beat[] {
   }
   return [];
 }
-// 詰問の申し開き: 誓紙はいつでも+0.05、働きは覚え50からなら+0.15（でなければ−0.05）、讒言だと訴えるのはこの一年に讒言が通っていれば+0.20（でなければ−0.10）
+// 詰問の申し開き: 誓紙はいつでも+0.05、働きは主君との親しさ50からなら+0.15（でなければ−0.05）、讒言だと訴えるのはこの一年に讒言が通っていれば+0.20（でなければ−0.10）
 export function kitsuBonus(s: GameState, id: string): number {
   const H = X(s);
   if (id === 'seishi') return 0.05;
@@ -209,12 +209,12 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
   }
   return [];
 }
-// 寝返りの密使を捕らえて主君に知らせる: 主君の覚え+6・疑い−10。その家との仲は冷える（主人公の家から見て）
+// 寝返りの密使を捕らえて主君に知らせる: 主君との親しさ+6・疑い−10。その家との仲は冷える（主人公の家から見て）
 export const REPORT = { FAVOR: 6, UTAGAI: 10 };
 export function reportOffer(s: GameState, clan: string): string {
   const H = s.hero!; (H as unknown as { neOffer?: unknown }).neOffer = undefined;
   H.favor = Math.min(100, H.favor + REPORT.FAVOR); addUtagai(s, -REPORT.UTAGAI);
-  return `${clanName(s, clan)}家の密使を捕らえて主君に差し出した（主君の覚え+${REPORT.FAVOR}・疑い−${REPORT.UTAGAI}）。`;
+  return `${clanName(s, clan)}家の密使を捕らえて主君に差し出した（主君との親しさ+${REPORT.FAVOR}・疑い−${REPORT.UTAGAI}）。`;
 }
 // 権六の隠居の願い（初めて城を預かった時。「もう少し」なら一年後にまた）と、隠居のあとの便り（一年ごと）
 export const GON = { ASK_AGAIN: 12, LETTER_EVERY: 12 };

@@ -41,7 +41,7 @@ export function takeHead(s: GameState, g: General, how: 'ban' | 'duel', where: s
       (H.kubicho ??= []).push({ id: g.id, name: g.name, turn: s.turn, grade, clan: clan ?? undefined });
       for (const k of Object.values(s.generals)) if (k.status !== 'dead' && k.id !== g.id && k.clan === clan && (k.kin || (g.kin && k.kin))) H.rel[k.id] = Math.max(0, (H.rel[k.id] ?? 0) - KUBI.GRUDGE); // 一門の仇
       addLog(s, `${me.name}が${where}で${clan ? `${clanName(s, clan)}家の` : ''}${g.name}を討ち取った${wasLeader ? '。天下にその名が響いた' : ''}。`, 'battle', true);
-      return `${KUBI_NAME[grade]}！ ${g.name}を討ち取った（功績+${rw.merit}・名声+${rw.fame}${me.clan && rw.favor ? `・主君の覚え+${rw.favor}` : ''}）。${clan ? `${clanName(s, clan)}家の一門は、仇として恨んでいる。` : ''}`;
+      return `${KUBI_NAME[grade]}！ ${g.name}を討ち取った（功績+${rw.merit}・名声+${rw.fame}${me.clan && rw.favor ? `・主君との親しさ+${rw.favor}` : ''}）。${clan ? `${clanName(s, clan)}家の一門は、仇として恨んでいる。` : ''}`;
     }
     // 物語に守られた人物は深手で止まる（killGeneral が知らせる）
   }

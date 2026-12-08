@@ -119,7 +119,7 @@ export function roninMonth(s: GameState): string[] {
   for (const g of followersOf(s)) { g.loc = H.town; g.status = 'ronin'; }
   const fol = followersOf(s), shu = H.ie?.shu ?? 0;
   const cost = Math.round(RONIN.UPKEEP_SELF + fol.length * RONIN.UPKEEP_FOLLOWER + shu * RONIN.UPKEEP_SHU);
-  if (H.gold >= cost) { H.gold -= cost; out.push(`浪人の暮らし: 扶持${cost}貫（配下${fol.length}人・牢人衆${shu}人）。手元${H.gold}貫。`); }
+  if (H.gold >= cost) { H.gold -= cost; out.push(`浪人の暮らし: 扶持${cost}貫（配下${fol.length}人・牢人衆${shu}人）。家の蔵${H.gold}貫。`); }
   else {
     H.gold = 0;
     if (H.ie && shu) { const lost = Math.ceil(shu / 3); H.ie.shu -= lost; out.push(`扶持が払えず、牢人衆が${lost}人去った。`); }

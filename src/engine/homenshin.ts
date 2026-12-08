@@ -1,6 +1,6 @@
 // 武将で遊ぶ（物語の外）: 方面軍団長（領主）の与力の親しさ・方面の目標・兵の取り合い。方面ごとの謀反（親しい与力だけがついて来る）は career.ts の rebel と ryoplot.ts の defect で
-// 与力の親しさ（主人公との親しさをそのまま）: 方面の軍勢が城を落とした月は与力みな+3。率いていた部隊を失った与力は−5（捨て駒にされた）。親しさ20未満の与力は月に6%で主君に讒言（疑い+5・覚え−3）。
-// 方面の目標: 任じられたら、方面の近く（6マス）の敵の城を三つまで、三年のうちに落とせと命じられる。果たせば覚え+20・名声+10・功績+100で、落とした城は領に。果たせなければ解任（方面の城と与力を失い、覚え−15）。
+// 与力の親しさ（主人公との親しさをそのまま）: 方面の軍勢が城を落とした月は与力みな+3。率いていた部隊を失った与力は−5（捨て駒にされた）。親しさ20未満の与力は月に6%で主君に讒言（疑い+5・主君との親しさ−3）。
+// 方面の目標: 任じられたら、方面の近く（6マス）の敵の城を三つまで、三年のうちに落とせと命じられる。果たせば主君との親しさ+20・名声+10・功績+100で、落とした城は領に。果たせなければ解任（方面の城と与力を失い、主君との親しさ−15）。
 // 兵の取り合い: 方面軍団長の間、月に4%で主君が「ほかの方面が危うい。兵を回せ」と命じる（主君との出来事の窓で、従うか渋るか）
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
@@ -47,7 +47,7 @@ export function homenMonth(s: GameState): string[] {
     } else if (gone || done >= g.castles.length) {
       H.favor = Math.min(100, H.favor + HOMEN.OK_FAVOR); H.fame = Math.min(100, (H.fame ?? 0) + HOMEN.OK_FAME); me(s).merit += HOMEN.OK_MERIT;
       for (const i of g.castles) if (s.castles[i].owner === clan) { if (!(H.ryo ??= []).includes(i) && i !== H.fuchu) H.ryo.push(i); if (!f.castles.includes(i)) f.castles.push(i); }
-      out.push(`方面の目標（${g.castles.map((i) => s.castles[i].name).join('・')}）を果たした！ 主君の覚え+${HOMEN.OK_FAVOR}・名声+${HOMEN.OK_FAME}・功績+${HOMEN.OK_MERIT}。落とした城は領に加えられた。`);
+      out.push(`方面の目標（${g.castles.map((i) => s.castles[i].name).join('・')}）を果たした！ 主君との親しさ+${HOMEN.OK_FAVOR}・名声+${HOMEN.OK_FAME}・功績+${HOMEN.OK_MERIT}。落とした城は領に加えられた。`);
       addLog(s, `${me(s).name}が方面の目標を果たし、大きく加増された。`, 'info', true);
       pushKumi(s, { k: 'homenOk', ids: g.castles.map(String) }); H.homenGoal = undefined; // 次の目標は来月言い渡される
     } else if (s.turn > g.until) { pushKumi(s, { k: 'homenNg', ids: yorikiOf(s).map((y) => y.id) }); out.push(...dismiss(s)); } // 解任の場面（去る与力の名は、解く前に）
@@ -57,7 +57,7 @@ export function homenMonth(s: GameState): string[] {
   // 落とした城の行き先（fronts.ts で分けたもの）
   const cap = (H as { capTo?: { name: string; to: string }[] }).capTo;
   const rv = revOf(s);
-  if (cap?.length) { for (const x of cap) { rv.took++; if (x.to === 'homen') rv.goalTook++; } for (const x of cap) out.push(x.to === 'homen' ? `${x.name}は目標勢力の城ゆえ、方面に加えられた。` : `${x.name}は主家の直轄に召し上げられた（働きは主君の覚えに）。`); (H as { capTo?: unknown }).capTo = undefined; }
+  if (cap?.length) { for (const x of cap) { rv.took++; if (x.to === 'homen') rv.goalTook++; } for (const x of cap) out.push(x.to === 'homen' ? `${x.name}は目標勢力の城ゆえ、方面に加えられた。` : `${x.name}は主家の直轄に召し上げられた（働きは主君との親しさに）。`); (H as { capTo?: unknown }).capTo = undefined; }
   // 与力の親しさ
   const ys = yorikiOf(s);
   const took = s.castles.some((c) => c.owner === clan && c.prevOwner && c.prevOwner !== clan && c.prevTurn !== undefined && s.turn - c.prevTurn <= 1 && f.castles.some((i) => hexDist(s.castles[i].hex, c.hex) <= R.hx(HOMEN.GOAL_RANGE)));
@@ -71,7 +71,7 @@ export function homenMonth(s: GameState): string[] {
   out.push(...shinMonth(s, ys)); // 与力の心服: 渋る・病と称する（shinpuku.ts）
   { const u = homenUtagaiOf(s); if (u.n > 0) addUtagai(s, u.n); } // 疑いの積もり（一つにまとめた）
   const sour = ys.filter((g) => (H.rel[g.id] ?? 0) < HOMEN.ZAN_REL);
-  if (sour.length && rand(s) < HOMEN.ZAN_P) { const g = sour[Math.floor(rand(s) * sour.length)]; pushKumi(s, { k: 'gonjo', id: g.id }); addUtagai(s, HOMEN.ZAN_UTA); H.favor = Math.max(0, H.favor - HOMEN.ZAN_FAVOR); out.push(`与力の${g.name}が、主君に方面の差配への不満を言上した（覚え−${HOMEN.ZAN_FAVOR}・疑い+${HOMEN.ZAN_UTA}）。`); }
+  if (sour.length && rand(s) < HOMEN.ZAN_P) { const g = sour[Math.floor(rand(s) * sour.length)]; pushKumi(s, { k: 'gonjo', id: g.id }); addUtagai(s, HOMEN.ZAN_UTA); H.favor = Math.max(0, H.favor - HOMEN.ZAN_FAVOR); out.push(`与力の${g.name}が、主君に方面の差配への不満を言上した（主君との親しさ−${HOMEN.ZAN_FAVOR}・疑い+${HOMEN.ZAN_UTA}）。`); }
   // 先鋒の願い（新しい出来事）: 目標がある間、月に8%で与力の一人が次の城攻めの先鋒を願い出る（ryokake.ts の場面で許すか退けるか）
   if (ys.length && H.homenGoal && rand(s) < HOMEN.SENPO_P) pushKumi(s, { k: 'senpo', id: ys[Math.floor(rand(s) * ys.length)].id });
   out.push(...homenReview(s));
@@ -93,7 +93,7 @@ function dismiss(s: GameState): string[] {
   if (f) f.castles = f.castles.filter((i) => dom.includes(i));
   H.favor = Math.max(0, H.favor - HOMEN.NG_FAVOR); H.homenGoal = undefined;
   addLog(s, `${me(s).name}が方面の目標を果たせず、方面軍団長を解かれた。`, 'info', true);
-  return [`方面の目標を果たせず、方面軍団長を解かれた。与力と方面の城を失い、主君の覚え−${HOMEN.NG_FAVOR}。`];
+  return [`方面の目標を果たせず、方面軍団長を解かれた。与力と方面の城を失い、主君との親しさ−${HOMEN.NG_FAVOR}。`];
 }
 // 兵を回す（従う）: 方面の城の城兵から、多い城から順に
 export function heiObey(s: GameState): string {
@@ -104,14 +104,14 @@ export function heiObey(s: GameState): string {
   for (const c of cs) { if (left <= 0) break; const t = Math.min(left, Math.floor(c.garrison * 0.5)); c.garrison -= t; left -= t; }
   const lc = L ? s.castles[s.generals[L].loc] : null; if (lc && lc.owner === clan) lc.garrison = Math.min(garrisonMax(lc), lc.garrison + (need - left));
   H.favor = Math.min(100, H.favor + HOMEN.HEI_OK); if (L) H.rel[L] = Math.min(100, (H.rel[L] ?? 0) + HOMEN.HEI_OK_REL);
-  return `主君の命に従い、方面から兵${need - left}を回した（主君の覚え+${HOMEN.HEI_OK}・主君との親しさ+${HOMEN.HEI_OK_REL}）。方面は手薄になった。`;
+  return `主君の命に従い、方面から兵${need - left}を回した（主君との親しさ+${HOMEN.HEI_OK}・主君との親しさ+${HOMEN.HEI_OK_REL}）。方面は手薄になった。`;
 }
 // 兵を回すのを渋る: 覚え−・疑い+。ほかの方面軍団長がいれば、主君はその者に兵を出させ、正月の評でその者の働きに+1（張り合う相手が得をする）
 export function heiRefuse(s: GameState): string {
   const H = X(s) as HX & { hrev?: Rev }; H.shinEv = undefined; H.favor = Math.max(0, H.favor - HOMEN.HEI_NG); addUtagai(s, HOMEN.HEI_NG_UTA);
   const o = othersOf(s).sort((a, b) => b.castles.length - a.castles.length)[0], og = o ? s.generals[o.leader] : null;
-  let t = `兵を回すのを渋った（主君の覚え−${HOMEN.HEI_NG}・疑い+${HOMEN.HEI_NG_UTA}）。`;
-  if (o && og) { const v = revOf(s); v.snap[o.id] = (v.snap[o.id] ?? o.castles.length) - HOMEN.HEI_RIVAL; og.merit += HOMEN.HEI_RIVAL_MERIT; t += `代わりに${og.name}が兵を出し、主君の覚えを得た（正月の評で${og.name}の働きに+${HOMEN.HEI_RIVAL}）。`; }
+  let t = `兵を回すのを渋った（主君との親しさ−${HOMEN.HEI_NG}・疑い+${HOMEN.HEI_NG_UTA}）。`;
+  if (o && og) { const v = revOf(s); v.snap[o.id] = (v.snap[o.id] ?? o.castles.length) - HOMEN.HEI_RIVAL; og.merit += HOMEN.HEI_RIVAL_MERIT; t += `代わりに${og.name}が兵を出し、主君との親しさを得た（正月の評で${og.name}の働きに+${HOMEN.HEI_RIVAL}）。`; }
   return t;
 }
 // 疑いの種（SPEC_v3 13.3・PLAN_v3 2-4）: 毎月これだけ主君の疑いが積もる。方面が直轄より大きい・与力が自分にばかり心服する・預かり金が貯まりすぎる。
@@ -155,15 +155,15 @@ export function homenReview(s: GameState): string[] {
     const cand = s.castles.filter((c) => c.owner === clan && !(s.fronts ?? []).some((x) => x.castles.includes(c.i)) && c.i !== s.generals[s.clans[clan].leader ?? '']?.loc && f.castles.some((i) => hexDist(s.castles[i].hex, c.hex) <= R.hx(3)));
     const add = cand.sort((a, b) => castleKoku(b) - castleKoku(a))[0];
     if (add) f.castles.push(add.i);
-    line = '此度の働き、家中に並ぶ者なし。よくやった。'; text = `評は一番。主君の覚え+${REVIEW.BEST_FAVOR}・名声+${REVIEW.BEST_FAME}${add ? `。加増として${add.name}を方面に加えられた` : ''}。`;
+    line = '此度の働き、家中に並ぶ者なし。よくやった。'; text = `評は一番。主君との親しさ+${REVIEW.BEST_FAVOR}・名声+${REVIEW.BEST_FAME}${add ? `。加増として${add.name}を方面に加えられた` : ''}。`;
   } else if (bottom || v.took === 0) {
     grade = '叱責'; v.scold++; v.best = 0; H.favor = Math.max(0, H.favor - REVIEW.SCOLD_FAVOR);
     line = 'この一年、何をしておった。方面を任せたのは遊ばせるためではないぞ。';
-    text = `評は叱責。主君の覚え−${REVIEW.SCOLD_FAVOR}。`;
+    text = `評は叱責。主君との親しさ−${REVIEW.SCOLD_FAVOR}。`;
     if (v.scold >= 2 && H.homenGoal) { H.homenGoal.until -= REVIEW.SCOLD_CUT; text += `二年続けての叱責ゆえ、目標の期日を${REVIEW.SCOLD_CUT}か月縮められた。`; }
-  } else { grade = '並'; v.best = 0; v.scold = 0; H.favor = Math.min(100, H.favor + REVIEW.MID_FAVOR); line = 'まずまずの働きよ。次はいっそう励め。'; text = `評は並。主君の覚え+${REVIEW.MID_FAVOR}。`; }
-  if (v.took >= 2 && v.took - v.goalTook > v.took / 2) { H.favor = Math.max(0, H.favor - REVIEW.NEGLECT_FAVOR); line += '主家のための働きは認めるが、任せた相手はどうした。'; text += `目標勢力をおろそかにしたと見られた（覚え−${REVIEW.NEGLECT_FAVOR}）。`; }
-  // 家中第一の臣へ: 二年続けて一番で、覚え80以上
+  } else { grade = '並'; v.best = 0; v.scold = 0; H.favor = Math.min(100, H.favor + REVIEW.MID_FAVOR); line = 'まずまずの働きよ。次はいっそう励め。'; text = `評は並。主君との親しさ+${REVIEW.MID_FAVOR}。`; }
+  if (v.took >= 2 && v.took - v.goalTook > v.took / 2) { H.favor = Math.max(0, H.favor - REVIEW.NEGLECT_FAVOR); line += '主家のための働きは認めるが、任せた相手はどうした。'; text += `目標勢力をおろそかにしたと見られた（主君との親しさ−${REVIEW.NEGLECT_FAVOR}）。`; }
+  // 家中第一の臣へ: 二年続けて一番で、主君との親しさ80以上
   const steps = H.career?.steps ?? [];
   if (grade === '一番' && v.best >= REVIEW.HITTO_BEST && H.favor >= REVIEW.HITTO_FAVOR && !steps.includes('hitto') && H.career) {
     H.career.steps.push('hitto'); H.title = `家中第一の臣（${H.title ?? ''}）`; text += '二年続けての一番により、家中第一の臣に取り立てられた。';

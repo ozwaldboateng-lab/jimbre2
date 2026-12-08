@@ -29,7 +29,7 @@ export const TABA = {
   LONG: { fushin: 2, chian: 2, chohei: 2 } as Partial<Record<ShoKind, number>>, // 長丁場（か月）
   MERIT: 6, REL_OK: 2, REL_NG: 1, // 果たした者の功績・親しさ
   FAVOR_OK: 2, MERIT_OK: 3, FAVOR_NG: 1, GOLD_OK: 40, // 振った自分への褒美（一つ果たすごと）・不首尾（一つごと）
-  DAISAN: 0.7, MISS: 1, // 代参の月は覚えの上がり方を七割に。上旬の評定に出なかった月は覚え−1
+  DAISAN: 0.7, MISS: 1, // 代参の月は覚えの上がり方を七割に。上旬の評定に出なかった月は主君との親しさ−1
 };
 // 向いた能力（0〜100）・見込み・進みは役目の式（yakume.ts）。小役の種類は役目の種類と同じ名
 export const fitOf = (k: ShoKind, g: General) => ykFit(k as YakuKind, g);
@@ -157,7 +157,7 @@ function report(s: GameState, fac: number): string {
   const fav = Math.round(ok.length * TABA.FAVOR_OK * fac) - ng.length * TABA.FAVOR_NG;
   H.favor = Math.max(0, Math.min(100, H.favor + fav)); addMerit(s, me.id, ok.length * TABA.MERIT_OK); H.gold += ok.length * TABA.GOLD_OK;
   T.rep = [];
-  return `小役の首尾を申し上げた（果たした${ok.length}・しくじり${ng.length}${halt.length ? `・中断${halt.length}` : ''}）。主君の覚え${fav >= 0 ? '+' : ''}${fav}${ok.length ? `・功績+${ok.length * TABA.MERIT_OK}・金+${ok.length * TABA.GOLD_OK}貫` : ''}。`;
+  return `小役の首尾を申し上げた（果たした${ok.length}・しくじり${ng.length}${halt.length ? `・中断${halt.length}` : ''}）。主君との親しさ${fav >= 0 ? '+' : ''}${fav}${ok.length ? `・功績+${ok.length * TABA.MERIT_OK}・金+${ok.length * TABA.GOLD_OK}貫` : ''}。`;
 }
 // 主君の評定に出た時（上旬・主君の城下）: 前の束の報告と、この月の束の受け取りを一度に。返すのは知らせの文（なければ空）
 export function tabaHyojo(s: GameState): string {
@@ -198,7 +198,7 @@ export function tabaMonth(s: GameState): string[] {
     { const ids = fresh.filter((x) => x.ok !== undefined && x.who && x.who !== H.id && !x.halt).slice(-3).map((x) => `${x.ok ? 'ok' : 'ng'}:${x.who}:${x.kind}:${x.long ? 1 : 0}`); if (ids.length) pushKumi(s, { k: 'sho', ids }); } // 首尾を場面に（三件まで）
     T.items = T.items.filter((x) => x.ok === undefined && !(x.halt && !x.long));
     for (const it of T.items) it.selfAt = undefined;
-    if (T.at !== s.turn && T.daisan !== s.turn && T.turn !== s.turn) { H.favor = Math.max(0, H.favor - TABA.MISS); out.push(`今月は主君の評定に出なかった（覚え−${TABA.MISS}）。`); }
+    if (T.at !== s.turn && T.daisan !== s.turn && T.turn !== s.turn) { H.favor = Math.max(0, H.favor - TABA.MISS); out.push(`今月は主君の評定に出なかった（主君との親しさ−${TABA.MISS}）。`); }
   }
   // 代参: 主君の城下にいない（陣中・旅・よその城下）なら、家臣か寄子が代わりに出て、報告と次の月の束の受け取りを使いで済ませる
   const L = me.clan ? s.generals[s.clans[me.clan].leader ?? ''] : null;

@@ -1,7 +1,7 @@
 // 武将で遊ぶ（物語の外）: 家族と跡継ぎ、主家の後継ぎ。
 // 懇意の重臣に縁組を申し込み、妻を迎えると年ごとに子が生まれる。男子は十五で元服し、一門の家臣になる。
 // 隠居するか世を去った時、元服した男子がいれば、その子が家を継いで続けられる（城と家・家臣・金は引き継ぐ）。
-// 家中第一の臣で主君の覚え厚く、主君に成人した一門がなければ、主君は主人公を跡継ぎに指名する。主君が世を去れば家督を継ぎ、大名プレイへ
+// 家中第一の臣で主君との親しさ厚く、主君に成人した一門がなければ、主君は主人公を跡継ぎに指名する。主君が世を去れば家督を継ぎ、大名プレイへ
 import type { Act } from './hero';
 import { lv } from './skill';
 import { initOn } from './on';
@@ -13,7 +13,7 @@ import type { GameState, General } from './types';
 export const FAM = {
   WED_REL: 50, WED_RANK: 1, WED_AGE: 35, WED_COST: 500, WED_BASE: 0.4, WED_REL_K: 0.005, WED_FAME_K: 0.003, WED_BOND: 15, // 縁組: 懇意の侍大将以上（35歳以上）に。婚礼500貫
   BIRTH_P: 0.35, MAX_KIDS: 5, FERTILE_AGE: 55, GENPUKU: 15, // 子: 年ごとに35%、5人まで、主人公55歳まで。男子は15で元服
-  HEIR_FAVOR: 95, HEIR_LORD_AGE: 50, // 主家の跡継ぎに指名される: 家中第一の臣・覚え95・主君50歳以上で成人した一門がいない
+  HEIR_FAVOR: 95, HEIR_LORD_AGE: 50, // 主家の跡継ぎに指名される: 家中第一の臣・主君との親しさ95・主君50歳以上で成人した一門がいない
 };
 export interface Kid { name: string; born: number; son: boolean; gid?: string }
 type FamX = { wife?: { from: string; name: string; turn: number }; kids?: Kid[]; gen?: number; wedTried?: number; heirNamed?: number };
@@ -114,7 +114,7 @@ export function succeedSon(s: GameState): Act {
   s.fronts = (s.fronts ?? []).filter((f) => f.leader !== old.id);
   syncGovernor(s); // 子が居城の城主に
   addLog(s, `${son.name}が${old.name}の跡を継いだ。`, 'info', true);
-  return { ok: true, text: `${old.name}の跡を、${son.name}が継いだ（${H.gen}代目）。家と家臣、城を継ぐ。主君の覚えは改めて50から。` };
+  return { ok: true, text: `${old.name}の跡を、${son.name}が継いだ（${H.gen}代目）。家と家臣、城を継ぐ。主君との親しさは改めて50から。` };
 }
 
 // ───────── 主家の後継ぎ ─────────

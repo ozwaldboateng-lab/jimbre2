@@ -33,7 +33,7 @@ export function ieMonth(s: GameState): string[] {
   return out;
 }
 
-// 選択の効き目を、家・府中の城・主君の覚え・縁・戦の点に効かせる
+// 選択の効き目を、家・府中の城・主君との親しさ・縁・戦の点に効かせる
 export function applyEff(s: GameState, e: Eff | undefined, tag?: string): string[] {
   const H = s.hero!, me = s.generals[H.id], out: string[] = [];
   if (!e) return out;
@@ -65,7 +65,7 @@ export function applyEff(s: GameState, e: Eff | undefined, tag?: string): string
   if (e.mura) parts.push(`村の疲れ${e.mura > 0 ? '+' : ''}${e.mura}`);
   if (e.chian && c) parts.push(`${H.story === 'toshiie' ? '府中' : c.name}の治安${e.chian > 0 ? '+' : ''}${e.chian}`);
   if (e.ember && c) parts.push(`残り火${e.ember > 0 ? '+' : ''}${e.ember}`);
-  if (e.favor) parts.push(`主君の覚え${e.favor > 0 ? '+' : ''}${e.favor}`);
+  if (e.favor) parts.push(`主君との親しさ${e.favor > 0 ? '+' : ''}${e.favor}`);
   if (e.gold) parts.push(`金${e.gold > 0 ? '+' : ''}${e.gold}`);
   if (parts.length) out.push(parts.join('・'));
   return out;
@@ -98,8 +98,8 @@ function battleEnd(s: GameState, k: 'kanegasaki' | 'anegawa' | string): Beat[] {
   if (k === 'kanegasaki') { if (good) { ie.kachu = clamp(ie.kachu + 6); addMerit(s, me.id, 15); H.favor = clamp(H.favor + 5); } else { ie.shu = Math.max(80, ie.shu - 80); ie.kachu = clamp(ie.kachu - 8); } }
   else { if (good) { ie.kachu = clamp(ie.kachu + 10); addMerit(s, me.id, 30); H.favor = clamp(H.favor + 8); H.gold += 200; } else { ie.shu = Math.max(80, ie.shu - 40); addMerit(s, me.id, 10); } }
   storyNotes.push((k === 'kanegasaki'
-    ? (good ? '（前田の列は崩れずに退き口を抜けた。家中+6・功績+15・主君の覚え+5）' : '（退き口は抜けたが、荒子衆を多く失った。荒子衆−80・家中−8）')
-    : (good ? '（前田の列は崩れず、押し返す流れの中にいた。家中+10・功績+30・主君の覚え+8・金+200）' : '（前田の列は戦場に立ったが、名は残らなかった。荒子衆−40・功績+10）')).replace(/^（|）$/g, ''));
+    ? (good ? '（前田の列は崩れずに退き口を抜けた。家中+6・功績+15・主君との親しさ+5）' : '（退き口は抜けたが、荒子衆を多く失った。荒子衆−80・家中−8）')
+    : (good ? '（前田の列は崩れず、押し返す流れの中にいた。家中+10・功績+30・主君との親しさ+8・金+200）' : '（前田の列は戦場に立ったが、名は残らなかった。荒子衆−40・功績+10）')).replace(/^（|）$/g, ''));
   return good ? end.good : end.bad;
 }
 

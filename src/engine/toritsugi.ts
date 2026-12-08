@@ -19,7 +19,7 @@ export const TORI = {
   BASE_W: 0.6, // 主家の勧告の見込みの六割（大名が自ら勧めるより重くない）
   YO: 400, // 相手の当主の誼÷400
   LORD0: 0.3, LORD_FAVOR: 200, GOAL: 0.2, // 和睦の許し: 0.3＋覚え÷200、方面の目標の家なら−0.2（攻めよと命じた家）、ほかの家なら+0.2
-  OK_FAVOR: 5, OK_MERIT: 20, NG_FAVOR: 1, // 成れば覚え+5・功+20。断られれば覚え−1
+  OK_FAVOR: 5, OK_MERIT: 20, NG_FAVOR: 1, // 成れば主君との親しさ+5・功+20。断られれば主君との親しさ−1
 };
 export type ToriKind = 'kosan' | 'waboku';
 export const TORI_NAME: Record<ToriKind, string> = { kosan: '降伏の勧め', waboku: '和睦の取り次ぎ' };
@@ -79,16 +79,16 @@ export function doTori(s: GameState, to: string, kind: ToriKind): { ok: boolean;
   const log = (ok: boolean) => { H.toriLog = [...(H.toriLog ?? []).filter((x) => x.turn >= s.turn - 12), { turn: s.turn, clan: to, kind, ok }]; }; // 役目の一覧に「自ら直に」の取次として出す
   if (kind === 'waboku' && rand(s) >= t.waboku.lord) { // 主君の許しが出ない（費えはかからない）
     H.favor = Math.max(0, H.favor - TORI.NG_FAVOR); log(false);
-    return { ok: false, tried: true, text: `${nm}家との和睦を主君に願い出たが、許されなかった（覚え−${TORI.NG_FAVOR}）。` };
+    return { ok: false, tried: true, text: `${nm}家との和睦を主君に願い出たが、許されなかった（主君との親しさ−${TORI.NG_FAVOR}）。` };
   }
   payKura(s, TORI.COST[kind]);
   const p = kind === 'kosan' ? t.kosan.p : t.waboku.p;
-  if (rand(s) >= p) { H.favor = Math.max(0, H.favor - TORI.NG_FAVOR); log(false); return { ok: false, tried: true, text: `${nm}家に${TORI_NAME[kind]}を行ったが、聞き入れられなかった（費え${TORI.COST[kind]}貫・覚え−${TORI.NG_FAVOR}）。` }; }
+  if (rand(s) >= p) { H.favor = Math.max(0, H.favor - TORI.NG_FAVOR); log(false); return { ok: false, tried: true, text: `${nm}家に${TORI_NAME[kind]}を行ったが、聞き入れられなかった（費え${TORI.COST[kind]}貫・主君との親しさ−${TORI.NG_FAVOR}）。` }; }
   H.favor = Math.min(100, H.favor + TORI.OK_FAVOR); me.merit += TORI.OK_MERIT; log(true);
-  if (kind === 'waboku') { sign(s, clan, to, 'alliance'); addLog(s, `${me.name}の取り次ぎで、主家は${nm}家と和睦した。`, 'info', true); return { ok: true, text: `${nm}家との和睦がまとまった（主家と同盟。覚え+${TORI.OK_FAVOR}・功+${TORI.OK_MERIT}）。` }; }
+  if (kind === 'waboku') { sign(s, clan, to, 'alliance'); addLog(s, `${me.name}の取り次ぎで、主家は${nm}家と和睦した。`, 'info', true); return { ok: true, text: `${nm}家との和睦がまとまった（主家と同盟。主君との親しさ+${TORI.OK_FAVOR}・功+${TORI.OK_MERIT}）。` }; }
   const got = intoHomen(s, to);
   addLog(s, `${me.name}の勧めで、${nm}家が主家に降った。`, 'info', true);
-  return { ok: true, text: `${nm}家が降った（${got}城が戦わずに${homenOf(s) ? '方面' : '主家'}に入った。覚え+${TORI.OK_FAVOR}・功+${TORI.OK_MERIT}）。` };
+  return { ok: true, text: `${nm}家が降った（${got}城が戦わずに${homenOf(s) ? '方面' : '主家'}に入った。主君との親しさ+${TORI.OK_FAVOR}・功+${TORI.OK_MERIT}）。` };
 }
 // 降った家を吸収し、本領安堵の領を方面に合わせる（当主と家臣は方面の与力に）。入った城の数を返す
 function intoHomen(s: GameState, loser: string): number {

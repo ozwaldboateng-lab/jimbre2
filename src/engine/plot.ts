@@ -12,7 +12,7 @@ import type { Army, GameState, General } from './types';
 export const EN = {
   PACT_REL: 70, // 内々に誘えるのは「友」から
   PACT_BASE: 0.2, PACT_REL_K: 0.015, PACT_FAME_K: 0.003, PACT_ON_K: 0.004, PACT_TOZAMA: 0.15, PACT_MAX: 0.85,
-  LEAK: 0.25, LEAK_FAVOR: 20, LEAK_REL: 20, // しくじって漏れた時: 主君の覚え−20・その者との親しさ−20
+  LEAK: 0.25, LEAK_FAVOR: 20, LEAK_REL: 20, // しくじって漏れた時: 主君との親しさ−20・その者との親しさ−20
   SECRET_GOLD: 1000, SECRET_BASE: 0.15, SECRET_FAME_K: 0.004, SECRET_REL_K: 0.004, SECRET_FOE: 0.2, SECRET_MAX: 0.8,
   SECRET_LEAK: 0.3, SECRET_LEAK_FAVOR: 25, ALLY_MONTHS: 24,
 };
@@ -49,7 +49,7 @@ export function invitePact(s: GameState, gid: string): Act {
   if (rand(s) < EN.LEAK * (1 - lv(s, 'ninjutsu') * 0.15)) { // 忍術で漏れにくい
     H.favor = Math.max(0, H.favor - EN.LEAK_FAVOR); H.rel[gid] = Math.max(0, relOf(s, gid) - EN.LEAK_REL);
     addLog(s, `${meOf(s).name}に謀反の企みありとの噂が立った。`, 'info', true);
-    return { ok: true, who: gid, line: '……そのような話、わしは聞きとうない。殿に申し上げぬわけにはいかぬ。', text: `${g.name}は首を縦に振らず、話は主君の耳に入った。主君の覚え−${EN.LEAK_FAVOR}・${g.name}との親しさ−${EN.LEAK_REL}。` };
+    return { ok: true, who: gid, line: '……そのような話、わしは聞きとうない。殿に申し上げぬわけにはいかぬ。', text: `${g.name}は首を縦に振らず、話は主君の耳に入った。主君との親しさ−${EN.LEAK_FAVOR}・${g.name}との親しさ−${EN.LEAK_REL}。` };
   }
   H.rel[gid] = Math.max(0, relOf(s, gid) - 5);
   return { ok: true, who: gid, line: '……今の話は、酒の上の戯れとしておこう。', text: `${g.name}は話をはぐらかした（親しさ−5）。` };
@@ -87,7 +87,7 @@ export function offerSecret(s: GameState): Act {
   if (rand(s) < EN.SECRET_LEAK * (1 - lv(s, 'ninjutsu') * 0.15)) {
     H.favor = Math.max(0, H.favor - EN.SECRET_LEAK_FAVOR); addUtagai(s, 20);
     addLog(s, `${me.name}が${clanName(s, clan)}家と通じているとの噂が立った。`, 'info', true);
-    return { ok: true, who: L, line: '面白い話だが、乗れぬな。……せいぜい、主に気取られぬことだ。', text: `密約はならず、他家と通じているとの噂が主君の耳に入った（礼物${EN.SECRET_GOLD}貫は戻らない）。主君の覚え−${EN.SECRET_LEAK_FAVOR}。` };
+    return { ok: true, who: L, line: '面白い話だが、乗れぬな。……せいぜい、主に気取られぬことだ。', text: `密約はならず、他家と通じているとの噂が主君の耳に入った（礼物${EN.SECRET_GOLD}貫は戻らない）。主君との親しさ−${EN.SECRET_LEAK_FAVOR}。` };
   }
   return { ok: true, who: L, line: '今はまだ、その時ではあるまい。', text: `密約はならなかった（礼物${EN.SECRET_GOLD}貫は戻らない）。` };
 }

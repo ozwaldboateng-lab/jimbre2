@@ -1,7 +1,7 @@
 // 武将で遊ぶ（物語の外）: 領主と主君のあいだ（城主・国持ち）。主君の疑い・加増と国替え・家中の競争（席次と讒言）。
 // 疑い（0〜100）: 覚えが低い・領が大きすぎる・密約や味方の約束がある・噂が立つ・讒言で募り、覚えがよければ薄れる。
 //   50で詰問（出向けば申し開き、拒めば疑いが極まる）、80で減封（領の城を一つ召し上げ）、100で討手（謀反・出奔・最後の申し開き）。
-// 加増: 覚え75以上・疑い30未満で、年に一度ほど、領の隣の自家の城を一つ加える。国替え: 三年に一度ほど、主君の都合で領を別の土地へ移す（従うか背くか）。
+// 加増: 主君との親しさ75以上・疑い30未満で、年に一度ほど、領の隣の自家の城を一つ加える。国替え: 三年に一度ほど、主君の都合で領を別の土地へ移す（従うか背くか）。
 // 家中の競争: 家中の城持ちのうち、領の石高と功績で席次を付ける。張り合う城主（親しくない者）が主君に讒言することがある（主君と懇意なら退けられる）
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
@@ -85,7 +85,7 @@ export function ryoshinMonth(s: GameState): string[] {
   if (r && L && (H.rel[r.id] ?? 0) < SHIN.ZAN_REL && rand(s) < SHIN.ZAN_P) {
     pushKumi(s, { k: 'zan', id: r.id, ok: (H.rel[L.id] ?? 0) >= SHIN.ZAN_GUARD }); // 讒言の場面
     if ((H.rel[L.id] ?? 0) >= SHIN.ZAN_GUARD) out.push(`${r.name}が主君に讒言したが、${L.name}は取り合わなかった（主君と懇意だった）。`);
-    else { d += SHIN.ZAN_UP; H.favor = Math.max(0, H.favor - SHIN.ZAN_FAVOR); out.push(`${r.name}が主君に讒言した。主君の覚え−${SHIN.ZAN_FAVOR}、疑いが募った。`); }
+    else { d += SHIN.ZAN_UP; H.favor = Math.max(0, H.favor - SHIN.ZAN_FAVOR); out.push(`${r.name}が主君に讒言した。主君との親しさ−${SHIN.ZAN_FAVOR}、疑いが募った。`); }
   }
   H.utagai = clamp((H.utagai ?? 0) + d);
   for (const e of gonMonth(s)) pushKumi(s, e); // 権六の隠居の願い（もう一度）・便り
@@ -102,7 +102,7 @@ export function ryoshinMonth(s: GameState): string[] {
   }
   return out;
 }
-// 減封: 府中を除く領の城のうち、いちばん小さい城を召し上げる（なければ府中のまま覚え−10）
+// 減封: 府中を除く領の城のうち、いちばん小さい城を召し上げる（なければ府中のまま主君との親しさ−10）
 function genpo(s: GameState): string[] {
   const H = X(s); H.genpoTurn = s.turn; H.utagai = clamp((H.utagai ?? 0) - 20);
   const cs = (H.ryo ?? []).map((i) => s.castles[i]).filter((c) => c.owner === me(s).clan).sort((a, b) => castleKoku(a) - castleKoku(b));
@@ -149,10 +149,10 @@ export function kitsumonGo(s: GameState, bonus = 0): { ok: boolean; text: string
   const H = X(s), p = Math.max(0.05, Math.min(0.95, benmeiChance(s) + bonus)); H.shinEv = undefined;
   if (rand(s) < p) { H.utagai = clamp((H.utagai ?? 0) - 30); H.favor = Math.min(100, H.favor + 3); return { ok: true, line: '……わかった。疑うたのは早計であったか。励め。', text: `申し開きが通った（見込み${Math.round(p * 100)}%）。疑いが薄れた（−30）。` }; }
   H.utagai = clamp((H.utagai ?? 0) + 10); H.favor = Math.max(0, H.favor - 10);
-  return { ok: false, line: '言い訳は聞き飽きた。……下がれ。', text: `申し開きは通らなかった（見込み${Math.round(p * 100)}%）。覚え−10、疑い+10。` };
+  return { ok: false, line: '言い訳は聞き飽きた。……下がれ。', text: `申し開きは通らなかった（見込み${Math.round(p * 100)}%）。主君との親しさ−10、疑い+10。` };
 }
 export function kitsumonRefuse(s: GameState): string { const H = X(s); H.utagai = 100; H.shinEv = { kind: 'uchite', turn: s.turn }; return '呼び出しを拒んだ。主君は謀反を確信し、討手を差し向けた。'; }
-// 討手に最後の申し開き: 通れば疑い60・覚え20に。通らなければ領を召し上げられ、足軽大将に落とされる
+// 討手に最後の申し開き: 通れば疑い60・主君との親しさ20に。通らなければ領を召し上げられ、足軽大将に落とされる
 export function uchiteBenmei(s: GameState): { ok: boolean; text: string; line: string; lost?: boolean } {
   const H = X(s), p = benmeiChance(s, true); H.shinEv = undefined;
   if (rand(s) < p) { H.utagai = 60; H.favor = 20; return { ok: true, line: '首の皮一枚でつながったな。二度目はないぞ。', text: `命がけの申し開きが通った（見込み${Math.round(p * 100)}%）。討手は引き揚げた。` }; }
@@ -160,7 +160,7 @@ export function uchiteBenmei(s: GameState): { ok: boolean; text: string; line: s
   H.fuchu = undefined; H.ryo = []; me(s).rank = Math.max(me(s).rank, 2); H.favor = 10; H.utagai = 40;
   return { ok: false, lost: true, line: '城は返してもらう。命があるだけありがたく思え。', text: `申し開きは通らなかった（見込み${Math.round(p * 100)}%）。領をすべて召し上げられ、足軽大将に落とされた。` };
 }
-// 国替えに従う: 領を移す（府中は先頭の城。家臣の城主は新しい府中へ）。覚え+10・疑い−20
+// 国替えに従う: 領を移す（府中は先頭の城。家臣の城主は新しい府中へ）。主君との親しさ+10・疑い−20
 export function kunigaeObey(s: GameState): string {
   const H = X(s), ev = H.shinEv; H.shinEv = undefined;
   if (!ev?.to) return '';
@@ -174,6 +174,6 @@ export function kunigaeObey(s: GameState): string {
   for (const id of H.retainers ?? []) { const g = s.generals[id]; if (g && g.status === 'free') g.loc = to[0].i; }
   H.favor = Math.min(100, H.favor + 10); H.utagai = clamp((H.utagai ?? 0) - 20);
   addLog(s, `${me(s).name}が${old.map((c) => c.name).join('・')}から${to.map((c) => c.name).join('・')}へ国替えとなった。`, 'info', true);
-  return `国替えに従い、${to.map((c) => c.name).join('・')}へ移った。育てた領は手放したが、主君の覚え+10、疑いが薄れた。`;
+  return `国替えに従い、${to.map((c) => c.name).join('・')}へ移った。育てた領は手放したが、主君との親しさ+10、疑いが薄れた。`;
 }
 export function kunigaeDefy(s: GameState): string { const H = X(s); H.utagai = 100; H.shinEv = { kind: 'uchite', turn: s.turn }; return `国替えを拒んだ。${clanName(s, me(s).clan!)}家の主君は激怒し、討手を差し向けた。`; }

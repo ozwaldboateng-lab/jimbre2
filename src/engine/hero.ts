@@ -4,7 +4,7 @@ import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
 import { shukuroBlock, tierOf, TIER_HEI } from './ladder';
 import { tabaHyojo, tabaMonth, tabaOn } from './taba';
-import { addKura, hasKura, kuraGold } from './ryo';
+import { hasKura } from './ryo';
 import { autoMarch } from './heroArmy';
 export const KURA_CHIGYO = 2.5; // 領の蔵に入る知行の倍率（年貢・商いの取り分として）
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
@@ -83,9 +83,9 @@ export const HERO = {
   // 身分ごとに出る主命（宿老・侍大将・足軽大将・足軽組頭）。上の身分ほど格の高い主命、下の主命は出なくなる
   QUESTS: [['fushin', 'choryaku', 'negaeri', 'kouryaku', 'joban', 'shutsujin', 'kenkin', 'kenjo'], ['fushin', 'teisatsu', 'toyo', 'choryaku', 'kouryaku', 'joban', 'shutsujin', 'kenkin', 'kenjo'], ['fushin', 'monomi', 'tsukaiban', 'teisatsu', 'toyo', 'choryaku', 'shutsujin', 'kenkin', 'kenjo', 'zeriai'], ['fushin', 'monomi', 'tsukaiban', 'shutsujin', 'kenjo']] as QuestKind[][],
   KOURYAKU_MONTHS: 6, JOBAN_JUN: 3,
-  // 献金・献上: 身分ごとの基の額（宿老〜足軽組頭）。手元の金が多いほど額が上がる（手元の3割まで、基の8倍まで）。功績と覚えは額に応じて足す
+  // 献金・献上: 身分ごとの基の額（宿老〜足軽組頭）。家の蔵の金が多いほど額が上がる（家の蔵の3割まで、基の8倍まで）。功績と覚えは額に応じて足す
   KENKIN: [800, 400, 200, 100], KENKIN_SHARE: 0.3, KENKIN_MAX: 8, KENJO: [6, 4, 3, 2], KENJO_BUY: 2, // 献上の進物が足りなければ、市の2倍の値で調えて納める
-  KENKIN_RICH: 1500, // 手元にこれ以上あると、献金の主命が出やすい // 出陣は合戦そのものの功績が別に入る
+  KENKIN_RICH: 1500, // 家の蔵にこれ以上あると、献金の主命が出やすい // 出陣は合戦そのものの功績が別に入る
   VISIT: 8, GIFT_COST: 50, GIFT_REL: 12, GOODS_COST: 50, FRIEND: 70, TRAIN_COST: 30, TRAIN_P: 0.35, STAT_CAP: 95,
   MP: R.hx(6), // 1旬に進める道のり（平地1・森と川2・山3。部隊の一月より少し多い）
 };
@@ -305,7 +305,7 @@ export function leaveCamp(s: GameState): Act {
   if (!a) return { ok: false, text: '陣にいない' };
   const sick = (me.sick ?? 0) > 0 || hpOf(s) <= HP.TIRED; // 病か疲れ果てていれば、敵が近くても後送される
   const q = H.quest, done = !!q && (q.kind === 'shutsujin' || q.kind === 'kouryaku') && q.done >= q.need; // 主命を果たしたなら、陣を辞して登城へ（逃げたことにならない）
-  const flee = !sick && !done && Object.values(s.armies).some((x) => hostile(s, me.clan!, x.clan) && hexDist(x.hex, a.hex) <= 2); // 敵が近いのに離れる: 逃げたと見なされる（覚え−8・名声−1）
+  const flee = !sick && !done && Object.values(s.armies).some((x) => hostile(s, me.clan!, x.clan) && hexDist(x.hex, a.hex) <= 2); // 敵が近いのに離れる: 逃げたと見なされる（主君との親しさ−8・名声−1）
   if (flee) { H.favor = Math.max(0, H.favor - LEAVE.FAVOR); H.fame = Math.max(0, (H.fame ?? 0) - LEAVE.FAME); }
   if (!leaveArmy(s, me)) removeArmy(s, a);
   H.army = null; me.army = null; me.boss = undefined; me.status = 'hero';
@@ -315,10 +315,10 @@ export function leaveCamp(s: GameState): Act {
   if (sick) { const c = sickBack(s); return { ok: true, text: `${(me.sick ?? 0) > 0 ? '病の身' : '疲れ果てた身'}で陣を離れ、${c ? `${c.name}の城下へ下がった` : '野で養生する'}。${back.join('')}休んで${(me.sick ?? 0) > 0 ? '治す' : '体力を戻す'}。` }; }
   if (flee) note(s, '敵を前に陣を離れ、逃げたと陰で言われた。');
   if (done) return { ok: true, text: `主命を果たしたので、陣を辞した。${back.join('')}${H.field ? '野にいる。主君の城下へ向かい、登城して報告せよ。' : `${s.castles[H.town].name}の城下にいる。主君の城下で登城して報告せよ。`}` };
-  return { ok: true, text: `陣を離れた。${flee ? `敵を前にしての離脱で、逃げたと見なされた（主君の覚え−${LEAVE.FAVOR}・名声−${LEAVE.FAME}）。` : ''}${back.join('')}${H.field ? '野にいる。旅を続けよ。' : `${s.castles[H.town].name}の城下にいる。`}` };
+  return { ok: true, text: `陣を離れた。${flee ? `敵を前にしての離脱で、逃げたと見なされた（主君との親しさ−${LEAVE.FAVOR}・名声−${LEAVE.FAME}）。` : ''}${back.join('')}${H.field ? '野にいる。旅を続けよ。' : `${s.castles[H.town].name}の城下にいる。`}` };
 }
 export const LEAVE = { FAVOR: 8, FAME: 1 }; // 敵を前に陣を離れた時
-export const leaveCampNote = (s: GameState) => { const me = heroOf(s)!, a = inArmy(s); if (!a) return ''; if ((me.sick ?? 0) > 0) return '病の身なら、敵が近くても離れて近くの城へ下がる'; { const q = s.hero!.quest; if (q && (q.kind === 'shutsujin' || q.kind === 'kouryaku') && q.done >= q.need) return '主命を果たした。陣を辞して登城へ（敵が近くても咎められない）'; } if (hpOf(s) <= HP.TIRED) return '疲れ果てている。敵が近くても、離れて近くの城へ下がれる'; return Object.values(s.armies).some((x) => hostile(s, me.clan!, x.clan) && hexDist(x.hex, a.hex) <= 2) ? `敵が近い。いま離れれば逃げたと見なされる（主君の覚え−${LEAVE.FAVOR}・名声−${LEAVE.FAME}）` : '軍勢を離れて城下へ'; };
+export const leaveCampNote = (s: GameState) => { const me = heroOf(s)!, a = inArmy(s); if (!a) return ''; if ((me.sick ?? 0) > 0) return '病の身なら、敵が近くても離れて近くの城へ下がる'; { const q = s.hero!.quest; if (q && (q.kind === 'shutsujin' || q.kind === 'kouryaku') && q.done >= q.need) return '主命を果たした。陣を辞して登城へ（敵が近くても咎められない）'; } if (hpOf(s) <= HP.TIRED) return '疲れ果てている。敵が近くても、離れて近くの城へ下がれる'; return Object.values(s.armies).some((x) => hostile(s, me.clan!, x.clan) && hexDist(x.hex, a.hex) <= 2) ? `敵が近い。いま離れれば逃げたと見なされる（主君との親しさ−${LEAVE.FAVOR}・名声−${LEAVE.FAME}）` : '軍勢を離れて城下へ'; };
 // 病で陣を離れた時: 近くの自家の城下へ下がる（野に出たまま動けなくならないように）
 export function sickBack(s: GameState): Castle | null {
   const H = s.hero!, me = heroOf(s)!;
@@ -382,7 +382,7 @@ function tojoMain(s: GameState, L: General): Act {
   if (q) return { ok: true, who: L.id, line: `${QUEST_NAME[q.kind]}の件、${s.castles[q.castle].name}の首尾はいかがした。期日は${monthsLeft(s, q)}か月のうちぞ。`, text: '主君に目通りした。' };
   return hyojoOpen(s, L.id);
 }
-// 果たした主命の報告（主君へ: fav 1。寄親へ: 主君の覚えは寄親の言上を通すので半分、代わりに寄親との親しさが動く）
+// 果たした主命の報告（主君へ: fav 1。寄親へ: 主君との親しさは寄親の言上を通すので半分、代わりに寄親との親しさが動く）
 function reportQuest(s: GameState, who: string, fav: number, yori?: General, away = false): Act {
   const H = s.hero!, me = heroOf(s)!, L = lordOf(s)!, q = H.quest!;
   {
@@ -396,12 +396,12 @@ function reportQuest(s: GameState, who: string, fav: number, yori?: General, awa
       addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
       note(s, `主命（${QUEST_NAME[q.kind]}・${s.castles[q.castle].name}）を果たし、${to || L.name + 'に'}報告した。${HERO.PAYOUT[q.kind] ? `褒美に金${HERO.PAYOUT[q.kind]}貫。` : ''}`);
       H.quest = null; H.declines = 0;
-      return { ok: true, who, line: yori ? pickLine(s, YORI_PRAISE) : pickLine(s, PRAISE[q.kind]), text: `${to}主命の首尾を申し上げた。功績+${merit}、主君の覚え+${favor}${yori ? `（寄親の言上で）・寄親との親しさ+${YORI_MEI.REL_OK}` : ''}${HERO.PAYOUT[q.kind] ? `、金+${HERO.PAYOUT[q.kind]}貫` : ''}。${q.note ?? ''}` };
+      return { ok: true, who, line: yori ? pickLine(s, YORI_PRAISE) : pickLine(s, PRAISE[q.kind]), text: `${to}主命の首尾を申し上げた。功績+${merit}、主君との親しさ+${favor}${yori ? `（寄親の言上で）・寄親との親しさ+${YORI_MEI.REL_OK}` : ''}${HERO.PAYOUT[q.kind] ? `、金+${HERO.PAYOUT[q.kind]}貫` : ''}。${q.note ?? ''}` };
     }
     H.favor = clamp(H.favor - 3); H.failed++; H.quest = null;
     if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) - YORI_MEI.REL_NG);
     note(s, `主命（${QUEST_NAME[q.kind]}）は不首尾に終わったと${to}報告した。`);
-    return { ok: true, who, line: yori ? pickLine(s, YORI_SCOLD) : pickLine(s, SCOLD), text: `${to}不首尾を報告した。主君の覚え−3${yori ? `・寄親との親しさ−${YORI_MEI.REL_NG}` : ''}。${q.note ?? ''}` };
+    return { ok: true, who, line: yori ? pickLine(s, YORI_SCOLD) : pickLine(s, SCOLD), text: `${to}不首尾を報告した。主君との親しさ−3${yori ? `・寄親との親しさ−${YORI_MEI.REL_NG}` : ''}。${q.note ?? ''}` };
   }
 }
 // 評定を開く（主君）か、寄親が命を示す（who が寄親）
@@ -466,9 +466,9 @@ export function declineQuest(s: GameState): Act {
   const what = fromHyojo ? (Y ? `寄親${Y.name}の示した役目` : '評定の主命') : `主命（${QUEST_NAME[q!.kind]}・${s.castles[q!.castle].name}）`;
   if (fromHyojo) H.hyojo = undefined; else H.quest = null; H.declined = s.turn; H.declines = n + 1;
   H.favor = clamp(H.favor - loss);
-  note(s, `${what}を断った。主君の覚え−${loss}。`);
+  note(s, `${what}を断った。主君との親しさ−${loss}。`);
   const line = n === 0 ? '……そうか。ならば他の者に申し付ける。' : n === 1 ? 'また断るか。……わしの命は、そんなに軽いか。' : '下がれ。しばらく顔を見せるな。';
-  return { ok: true, who: Y?.id ?? L.id, line, text: `主命を断った。主君の覚え−${loss}${n ? '（続けて断ったので重い）' : ''}${Y ? '・寄親との親しさ−3' : ''}。今月はもう主命は出ない。` };
+  return { ok: true, who: Y?.id ?? L.id, line, text: `主命を断った。主君との親しさ−${loss}${n ? '（続けて断ったので重い）' : ''}${Y ? '・寄親との親しさ−3' : ''}。今月はもう主命は出ない。` };
 }
 const monthsLeft = (s: GameState, q: Quest) => Math.max(0, q.until - s.turn);
 export function questText(s: GameState, q: Quest) {
@@ -527,7 +527,7 @@ function questPool(s: GameState): Quest[] {
   // 寝返り（宿老）: 敵の城主に内応を持ちかける
   const govd = near.filter((c) => c.governor);
   if (govd[0]) pool.push({ kind: 'negaeri', castle: govd[0].i, need: 1, done: 0, until });
-  // 献金・献上: 主君の城へ納める（手元の金が多いほど出やすく、額も上がる）
+  // 献金・献上: 主君の城へ納める（家の蔵の金が多いほど出やすく、額も上がる）
   const L = lordOf(s), H0 = s.hero!;
   if (L) {
     const base = HERO.KENKIN[me.rank] ?? 100;
@@ -566,9 +566,9 @@ export function work(s: GameState): Act {
   if (!canWork(s)) return { ok: false, text: 'ここでできる主命はない' };
   const c = s.castles[q.castle];
   if (q.kind === 'kenkin') {
-    if (H.gold < q.need) return { ok: false, text: `金が足りない（${q.need}貫。手元${H.gold}貫）` };
+    if (H.gold < q.need) return { ok: false, text: `金が足りない（${q.need}貫。家の蔵${H.gold}貫）` };
     used(s); H.gold -= q.need; q.done = q.need; q.ok = true; q.note = `金${q.need}貫を納めた。`;
-    return { ok: true, text: `${c.name}の蔵へ金${q.need}貫を納めた（手元${H.gold}貫）。登城して報告せよ。` };
+    return { ok: true, text: `${c.name}の蔵へ金${q.need}貫を納めた（家の蔵${H.gold}貫）。登城して報告せよ。` };
   }
   if (q.kind === 'kenjo') {
     const lack = Math.max(0, q.need - H.goods), cost = lack * HERO.GOODS_COST * HERO.KENJO_BUY;
@@ -680,9 +680,9 @@ export function heroMonth(s: GameState): string[] {
   const H = s.hero!, me = heroOf(s)!;
   if (!me || me.status === 'dead') return out;
   const pay = me.clan ? (HERO.PAY[me.rank] ?? 50) + ((H as { payExtra?: number }).payExtra ?? 0) : 0; // 浪人に俸禄はない。誘いで迎えられた時の上乗せ（payExtra）
-  const chi = chigyo(s), toKura = hasKura(s) && chi > 0; // 城主から: 知行は領の蔵へ（内政の費えを蔵から払う分、多めに）
-  if (toKura) addKura(s, Math.round(chi * KURA_CHIGYO));
-  H.gold += pay + (toKura ? 0 : chi); out.push(`俸禄 ${pay}貫を受け取った（手元 ${H.gold}貫）。${toKura ? `知行 ${Math.round(chi * KURA_CHIGYO)}貫は領の蔵へ（蔵 ${kuraGold(s)}貫）。` : chi ? `知行 ${chi}貫も手元に。` : ''}`);
+  const chi = chigyo(s), big = hasKura(s) && chi > 0; // 城主から: 知行は年貢・商いの取り分として多めに（内政の費えも家の蔵から払う）
+  const chiIn = big ? Math.round(chi * KURA_CHIGYO) : chi;
+  H.gold += pay + chiIn; out.push(`俸禄 ${pay}貫${chiIn ? `・知行 ${chiIn}貫` : ''}を家の蔵に納めた（家の蔵 ${H.gold}貫）。`); /* 金の置き場は家の蔵一つ（第5段） */
   out.push(...ieMonth(s));
   out.push(...upkeepMonth(s));
   if (freeHero(s)) syncGovernor(s);
@@ -703,14 +703,14 @@ export function heroMonth(s: GameState): string[] {
   checkQuestWorld(s);
   const q = H.quest;
   if (q && q.kind === 'shutsujin' && q.done < q.need && H.army !== q.army && q.army !== undefined && !s.armies[q.army]) { H.quest = null; out.push('加わるはずの軍勢が陣を払い、出陣の主命は取りやめになった。'); }
-  else if (q && q.done < q.need && s.turn >= q.until) { H.favor = clamp(H.favor - HERO.FAVOR_NG); H.failed++; H.quest = null; out.push(`主命（${QUEST_NAME[q.kind]}）の期日が過ぎた。主君の覚え−${HERO.FAVOR_NG}。`); note(s, `主命（${QUEST_NAME[q.kind]}）の期日を過ぎてしまった。`); }
+  else if (q && q.done < q.need && s.turn >= q.until) { H.favor = clamp(H.favor - HERO.FAVOR_NG); H.failed++; H.quest = null; out.push(`主命（${QUEST_NAME[q.kind]}）の期日が過ぎた。主君との親しさ−${HERO.FAVOR_NG}。`); note(s, `主命（${QUEST_NAME[q.kind]}）の期日を過ぎてしまった。`); }
   // 寄親と同輩（足軽組頭・足軽大将）。寄親の出世で引き上げられることもある
   out.push(...autoMarch(s)); // 自動の進軍（月の終わり、大名たちの月の処理の前）
   out.push(...tabaMonth(s)); // 命の束: 小役の首尾・長丁場の進み・代参
   out.push(...mournMonth(s)); // 寄親・寄子・家臣の訃報（前の月の顔ぶれと見比べる。寄親の付け直しより先に）
   out.push(...yoriMonth(s, () => H.favor >= 30 + (3 - me.rank) * 10));
   out.push(...yorikoMonth(s)); // 侍大将からは寄子が付く
-  // 取り立て（功績が満ちて、主君の覚えがよく、寄親の推挙があれば）
+  // 取り立て（功績が満ちて、主君との親しさがよく、寄親の推挙があれば）
   { const sb = me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 ? suisenBlock(s) : null; if (sb) { out.push(`功績は満ちたが、取り立てられない: ${sb}。`); const KX = H as unknown as { kkSuisen?: number }; if (KX.kkSuisen !== me.rank) { KX.kkSuisen = me.rank; pushKumi(s, { k: 'suisen' }); } } } // 寄親の言い分は身分ごとに一度
   { const kb = me.rank === 1 && me.merit >= R.MERIT_AT[0] && H.favor >= 60 ? shukuroBlock(s) : null; const KX = H as unknown as { kkShuku?: number }; if (kb && KX.kkShuku !== s.year) { KX.kkShuku = s.year; out.push(`功績は宿老に届いたが、取り立てられない: ${kb}。`); } } // 宿老には城主であることが要る（年に一度知らせる）
   while (me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 && !suisenBlock(s) && !(me.rank === 1 && shukuroBlock(s))) {

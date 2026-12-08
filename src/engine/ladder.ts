@@ -25,7 +25,7 @@ export function tierName(s: GameState): string {
   const t = tierOf(s), me = s.hero ? s.generals[s.hero.id] : null;
   return t === 3 && me?.rank === 0 ? '宿老格' : TIER_NAME[t];
 }
-// 宿老への取り立ての縛り（物語の外）: 城主で、城を一年持ち、治安60・覚え70（今の国持ちの条件。宿老に上がると一国を任される）
+// 宿老への取り立ての縛り（物語の外）: 城主で、城を一年持ち、治安60・主君との親しさ70（今の国持ちの条件。宿老に上がると一国を任される）
 export function shukuroBlock(s: GameState): string | null {
   if (!freeHero(s)) return null;
   const H = s.hero!;
@@ -33,6 +33,6 @@ export function shukuroBlock(s: GameState): string | null {
   const held = H.career?.since !== undefined ? s.turn - H.career.since : 0, c = s.castles[H.fuchu];
   if (held < CAREER.KUNI_MONTHS) return `宿老に上がるには、城を一年持つ（${held}／${CAREER.KUNI_MONTHS}か月）`;
   if (c.chian < CAREER.KUNI_CHIAN) return `宿老に上がるには、${c.name}の治安${CAREER.KUNI_CHIAN}（いま${Math.round(c.chian)}）`;
-  if (H.favor < CAREER.KUNI_FAVOR) return `宿老に上がるには、主君の覚え${CAREER.KUNI_FAVOR}（いま${H.favor}）`;
+  if (H.favor < CAREER.KUNI_FAVOR) return `宿老に上がるには、主君との親しさ${CAREER.KUNI_FAVOR}（いま${H.favor}）`;
   return null;
 }

@@ -48,7 +48,7 @@ export function toRyoshu(s: GameState): Front | null {
     f = { id: (s.nextFrontId = (s.nextFrontId ?? 0) + 1), leader: me.id, castles: [], policy: 'defend', target: null, seat: dom[0], gold: (H as { kura?: unknown }).kura ? 0 : RYO.SEED_GOLD, food: 0 }; // 元手は初めての時だけ
     frontsOf(s).push(f);
   }
-  kuraToFront(s, f); // 武将の画面の領の蔵を、領の蔵へ
+  kuraToFront(s, f); (H as { kura?: { gold: number; food: number } }).kura ??= { gold: 0, food: 0 }; // 領の蔵を家の蔵に結ぶ（元手は家の蔵に入る。次からは元手なし）
   for (const i of dom) { for (const o of frontsOf(s)) if (o !== f) o.castles = o.castles.filter((x) => x !== i); if (!f.castles.includes(i)) f.castles.push(i); }
   f.manual = true; f.seat = f.castles.includes(H.fuchu ?? -1) ? H.fuchu : f.castles[0];
   // 家臣は領の陪臣（部隊を率い、城主になれる）に。主人公に仕えるまま
@@ -109,7 +109,7 @@ export function ryoshuAfter(s: GameState): { lines: string[]; back: boolean; bea
   if (me.status === 'free' || me.status === 'governor') me.status = 'hero'; // 率いていた部隊を解いた
   syncGovernor(s);
   const pay = HERO.PAY[me.rank] ?? 50; H.gold += pay;
-  out.push(`俸禄${pay}貫を受け取った（手元${H.gold}貫）。`);
+  out.push(`俸禄${pay}貫を受け取った（家の蔵${H.gold}貫）。`);
   if (s.month === 1) out.push(...familyYear(s));
   out.push(...hpMonth(s, () => rand(s)));
   out.push(...gunyakuMonth(s));
@@ -130,13 +130,13 @@ export function ryoshuAfter(s: GameState): { lines: string[]; back: boolean; bea
   return { lines: out, back: false, beats: cev?.beats ?? [] };
 }
 
-// 領主が自分の領の城にいる浪人を、自分の家臣として召し抱える（支度金は手元の金から。家臣の枠まで）
+// 領主が自分の領の城にいる浪人を、自分の家臣として召し抱える（支度金は家の蔵から。家臣の枠まで）
 export function recruitRonin(s: GameState, g: General): { ok: boolean; text: string } {
   const f = ryoshuOf(s), H = s.hero!;
   if (!f) return { ok: false, text: '領主でない' };
   if (g.status !== 'ronin' || !f.castles.includes(g.loc)) return { ok: false, text: '自分の領の城にいる浪人だけ' };
   if (retainersOf(s).length >= capOf(s)) return { ok: false, text: `家臣はいま${capOf(s)}人まで（出世や屋敷の格で増える）` };
-  if (H.gold < KASHIN.SHITAKU) return { ok: false, text: `支度金${KASHIN.SHITAKU}貫が要る（手元の金から）` };
+  if (H.gold < KASHIN.SHITAKU) return { ok: false, text: `支度金${KASHIN.SHITAKU}貫が要る（家の蔵から）` };
   const me = s.generals[H.id], rel = H.rel[g.id] ?? 0;
   const p = Math.min(0.9, 0.3 + (H.fame ?? 0) / 150 + me.cha / 300 + rel / 200);
   if (rand(s) >= p) { H.rel[g.id] = Math.max(0, rel - 5); return { ok: true, text: `${g.name}は召し抱えに応じなかった（見込み${Math.round(p * 100)}%）。` }; }
@@ -171,7 +171,7 @@ export function tributeOf(s: GameState): { gold: number } {
   return { gold: Math.round(cs.reduce((t, c) => t + castleCom(c), 0) * R.FIEF_TRIBUTE * tx) };
 }
 // 軍役: 主家が戦を構えている（狙う家がある）と、ときどき「〇〇家攻めに兵を出せ」と申し付けられる。
-// 期日（3か月）までに、その家との合戦に領の部隊が加わるか、兵を差し出せば果たす（覚え+5・功績+20）。怠れば覚え−10
+// 期日（3か月）までに、その家との合戦に領の部隊が加わるか、兵を差し出せば果たす（主君との親しさ+5・功績+20）。怠れば主君との親しさ−10
 export const GUNYAKU = { P: 0.3, SHARE: 0.3, MIN: 500, MONTHS: 3, FAVOR_OK: 5, MERIT_OK: 20, FAVOR_NG: 10 };
 type GX = { gunyaku?: { clan: string; troops: number; until: number; done?: boolean } };
 const GXo = (s: GameState) => s.hero as (NonNullable<GameState['hero']> & GX) | undefined;
@@ -182,8 +182,8 @@ export function gunyakuMonth(s: GameState): string[] {
   const C = s.clans[s.player], out: string[] = [], me = s.generals[H.id];
   const g = H.gunyaku;
   if (g) {
-    if (g.done) { H.gunyaku = undefined; H.favor = Math.min(100, H.favor + GUNYAKU.FAVOR_OK); me.merit += GUNYAKU.MERIT_OK; out.push(`軍役（${clanName(s, g.clan)}家攻め）を果たした。主君の覚え+${GUNYAKU.FAVOR_OK}・功績+${GUNYAKU.MERIT_OK}。`); }
-    else if (s.turn > g.until || !s.clans[g.clan]?.alive) { H.gunyaku = undefined; if (s.clans[g.clan]?.alive) { H.favor = Math.max(0, H.favor - GUNYAKU.FAVOR_NG); out.push(`軍役（${clanName(s, g.clan)}家攻めに兵${g.troops}）を怠った。主君の覚え−${GUNYAKU.FAVOR_NG}。`); } }
+    if (g.done) { H.gunyaku = undefined; H.favor = Math.min(100, H.favor + GUNYAKU.FAVOR_OK); me.merit += GUNYAKU.MERIT_OK; out.push(`軍役（${clanName(s, g.clan)}家攻め）を果たした。主君との親しさ+${GUNYAKU.FAVOR_OK}・功績+${GUNYAKU.MERIT_OK}。`); }
+    else if (s.turn > g.until || !s.clans[g.clan]?.alive) { H.gunyaku = undefined; if (s.clans[g.clan]?.alive) { H.favor = Math.max(0, H.favor - GUNYAKU.FAVOR_NG); out.push(`軍役（${clanName(s, g.clan)}家攻めに兵${g.troops}）を怠った。主君との親しさ−${GUNYAKU.FAVOR_NG}。`); } }
     return out;
   }
   if (C.target && s.clans[C.target]?.alive && rand(s) < GUNYAKU.P) {
@@ -204,7 +204,7 @@ export function sendTroops(s: GameState): { ok: boolean; text: string } {
   for (const i of [...f.castles].sort((a, b) => s.castles[b].garrison - s.castles[a].garrison)) { const c = s.castles[i]; const k = Math.min(need, Math.max(0, c.garrison - 100)); c.garrison -= k; need -= k; if (need <= 0) break; }
   if (to) to.garrison += g.troops - need;
   g.done = true;
-  return { ok: true, text: `軍役として、兵${g.troops - need}を${to ? to.name : '主家'}へ差し出した（来月、主君の覚え+${GUNYAKU.FAVOR_OK}）。` };
+  return { ok: true, text: `軍役として、兵${g.troops - need}を${to ? to.name : '主家'}へ差し出した（来月、主君との親しさ+${GUNYAKU.FAVOR_OK}）。` };
 }
 // 合戦の記録（hooks.ts から）: 軍役の家との合戦に領の部隊が加わったら果たした
 export function gunyakuBattle(s: GameState, armies: { front?: number; clan: string }[], foeClan: string | null) {

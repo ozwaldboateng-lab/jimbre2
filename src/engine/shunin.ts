@@ -72,7 +72,7 @@ export function shuninStart(s: GameState, c: number | undefined): string[] {
   const m = makeMoku(s, c); X(s).moku = m;
   for (const p of peersOf(s)) { const H = X(s); H.rel[p.g.id] = Math.max(-100, Math.min(100, (H.rel[p.g.id] ?? 0) + SHUNIN.PEER_REL[p.how])); }
   pushKumi(s, { k: 'shunin', c, clan: f?.clan });
-  return [`主君から一年の目当てを言い渡された: ${mokuText(s, m)}（${SHUNIN.MONTHS}か月のうち。果たせば覚え+${SHUNIN.OK_FAVOR}・功績+${SHUNIN.OK_MERIT}）。`];
+  return [`主君から一年の目当てを言い渡された: ${mokuText(s, m)}（${SHUNIN.MONTHS}か月のうち。果たせば主君との親しさ+${SHUNIN.OK_FAVOR}・功績+${SHUNIN.OK_MERIT}）。`];
 }
 
 // 月ごと（武将の画面・領主の画面の月の終わり）: 目当ての首尾
@@ -84,12 +84,12 @@ export function shuninMonth(s: GameState): string[] {
   if (ok) {
     m.done = true; H.favor = Math.min(100, H.favor + SHUNIN.OK_FAVOR); addMerit(s, me.id, SHUNIN.OK_MERIT); addFame(s, SHUNIN.OK_FAME);
     pushKumi(s, { k: 'mokuOk' });
-    return [`一年の目当て（${mokuText(s, m)}）を果たした。覚え+${SHUNIN.OK_FAVOR}・功績+${SHUNIN.OK_MERIT}・名声+${SHUNIN.OK_FAME}。`];
+    return [`一年の目当て（${mokuText(s, m)}）を果たした。主君との親しさ+${SHUNIN.OK_FAVOR}・功績+${SHUNIN.OK_MERIT}・名声+${SHUNIN.OK_FAME}。`];
   }
   if (s.turn >= m.until) {
     m.done = true; H.favor = Math.max(0, H.favor - SHUNIN.NG_FAVOR);
     pushKumi(s, { k: 'mokuNg' });
-    return [`一年の目当て（${mokuText(s, m)}）は果たせなかった。覚え−${SHUNIN.NG_FAVOR}。`];
+    return [`一年の目当て（${mokuText(s, m)}）は果たせなかった。主君との親しさ−${SHUNIN.NG_FAVOR}。`];
   }
   return [];
 }

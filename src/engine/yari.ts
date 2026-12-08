@@ -98,14 +98,14 @@ export function reward(s: GameState, lordId: string): Act {
     const m = MEIBUTSU.filter((x) => !taken.has(x.id)).sort((a, b) => a.price - b.price)[0];
     if (m) (H.meibutsu ??= []).push(m.id);
     H.favor = Math.min(100, H.favor + 10); H.fame = Math.min(100, (H.fame ?? 0) + 8);
-    return { ok: true, who: lordId, line: 'この度の働き、家中に並ぶ者はおらぬ。……これを取らせる。', text: `論功行賞（${what}）。感状と${m ? `${m.kind}の名物「${m.name}」` : '金'}を賜った。主君の覚え+10・名声+8・功績+${Math.round(sc * 5)}。` };
+    return { ok: true, who: lordId, line: 'この度の働き、家中に並ぶ者はおらぬ。……これを取らせる。', text: `論功行賞（${what}）。感状と${m ? `${m.kind}の名物「${m.name}」` : '金'}を賜った。主君との親しさ+10・名声+8・功績+${Math.round(sc * 5)}。` };
   }
   if (sc >= YARI.REWARD.KANJO) {
     const gold = Math.round(sc * 300);
     H.gold += gold; H.favor = Math.min(100, H.favor + 6); H.fame = Math.min(100, (H.fame ?? 0) + 4);
-    return { ok: true, who: lordId, line: 'よう働いた。感状を取らせる。', text: `論功行賞（${what}）。感状と金${gold}貫を賜った。主君の覚え+6・名声+4・功績+${Math.round(sc * 5)}。` };
+    return { ok: true, who: lordId, line: 'よう働いた。感状を取らせる。', text: `論功行賞（${what}）。感状と金${gold}貫を賜った。主君との親しさ+6・名声+4・功績+${Math.round(sc * 5)}。` };
   }
   const gold = Math.round(sc * 100);
   H.gold += gold; H.favor = Math.min(100, H.favor + 3);
-  return { ok: true, who: lordId, line: 'この度の働き、聞いておる。', text: `論功行賞（${what}）。金${gold}貫を賜った。主君の覚え+3・功績+${Math.round(sc * 5)}。` };
+  return { ok: true, who: lordId, line: 'この度の働き、聞いておる。', text: `論功行賞（${what}）。金${gold}貫を賜った。主君との親しさ+3・功績+${Math.round(sc * 5)}。` };
 }

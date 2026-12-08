@@ -2,8 +2,8 @@
 // - 評定を仕切る: 主君が60歳から・病・出陣中の月は、主人公が主家の評定を開く。献策はそのまま通り（決めるのは自分）、割り振りの顔ぶれに家中の重臣が加わる（taba.ts）。
 // - 人事に口を出す: 家中の誰でも、主家の城の城主に推せる（主君の居城と自分の領を除く）。方面軍団長の替えも願い出られる。替えた者は味方に、外された者は敵になる。
 // - 派閥: 家中の重臣（城主・方面軍団長）を、自分との親しさで味方（40から）・中立・敵（0未満）に分ける。
-// - 密告: 謀反を企てる同輩（他家に寝返りを約した者・主家への恩20未満）を主君に知らせる。当たれば覚え+8・その者は城と方面を解かれる。外れれば覚え−6・その者と親しさ−20。
-//   主人公が味方の約束・密約を持っていれば、敵の重臣が月に4%で主人公を密告する（覚え−8・疑い+15）。
+// - 密告: 謀反を企てる同輩（他家に寝返りを約した者・主家への恩20未満）を主君に知らせる。当たれば主君との親しさ+8・その者は城と方面を解かれる。外れれば主君との親しさ−6・その者と親しさ−20。
+//   主人公が味方の約束・密約を持っていれば、敵の重臣が月に4%で主人公を密告する（主君との親しさ−8・疑い+15）。
 import { tierOf } from './ladder';
 import { pledgeOf } from './rihan';
 import { setGov, unsetGov, syncYoriki } from './joshu';
@@ -13,7 +13,7 @@ import type { Castle, Front, GameState, General } from './types';
 
 export const HITTO = {
   OLD: 60, // 主君がこの歳から評定を仕切る
-  JO0: 0.35, JO_FAVOR: 150, JO_LEA: 150, SHIKIRU: 0.15, // 城主に推す: 0.35＋(覚え−50)÷150＋(推す者の統率−今の城主の統率)÷150。評定を仕切る月は+0.15
+  JO0: 0.35, JO_FAVOR: 150, JO_LEA: 150, SHIKIRU: 0.15, // 城主に推す: 0.35＋(主君との親しさ−50)÷150＋(推す者の統率−今の城主の統率)÷150。評定を仕切る月は+0.15
   HOMEN_CUT: 0.15, // 方面軍団長の替えは見込み−0.15
   MIKATA: 40, TEKI: 0, NEW_REL: 10, OUT_REL: -15, // 派閥の境・替えた者+10・外された者−15
   MIK_ON: 20, MIK_OK_FAVOR: 8, MIK_NG_FAVOR: 6, MIK_NG_REL: -20, // 密告
@@ -73,7 +73,7 @@ export function jinji(s: GameState, gid: string, seat: string): { ok: boolean; t
   if (cur?.id === g.id) return { ok: false, text: 'すでにその座にいる' };
   H.jinjiAt = s.turn;
   const p = jinjiP(s, g, cur, !!f), where = c ? `${c.name}の城主` : `方面軍団長（${s.generals[f!.leader]?.name ?? ''}の方面）`;
-  if (rand(s) >= p) { H.favor = Math.max(0, H.favor - 2); return { ok: false, text: `${g.name}を${where}に推したが、主君は容れなかった（見込み${Math.round(p * 100)}%・覚え−2）。` }; }
+  if (rand(s) >= p) { H.favor = Math.max(0, H.favor - 2); return { ok: false, text: `${g.name}を${where}に推したが、主君は容れなかった（見込み${Math.round(p * 100)}%・主君との親しさ−2）。` }; }
   const oldGov = (gg: General) => s.castles.find((x) => x.governor === gg.id);
   if (c) { const o = oldGov(g); if (o) unsetGov(s, o); setGov(s, c, g); }
   else { const o = oldGov(g); if (o) unsetGov(s, o); f!.leader = g.id; if (f!.seat !== undefined) setGov(s, s.castles[f!.seat], g); }
@@ -90,14 +90,14 @@ export function mikkoku(s: GameState, gid: string): { ok: boolean; text: string 
   const why = mikBlock(s); if (why) return { ok: false, text: why };
   const g = s.generals[gid]; if (!g || !jushinOf(s).includes(g)) return { ok: false, text: '家中の重臣だけ' };
   const H = X(s); H.mikAt = s.turn;
-  if (!plotting(s, g)) { H.favor = Math.max(0, H.favor - HITTO.MIK_NG_FAVOR); H.rel[g.id] = Math.max(-100, (H.rel[g.id] ?? 0) + HITTO.MIK_NG_REL); return { ok: false, text: `${g.name}に謀反の企てありと主君に告げたが、証は出なかった。讒言と見られた（覚え−${HITTO.MIK_NG_FAVOR}・${g.name}との親しさ${HITTO.MIK_NG_REL}）。` }; }
+  if (!plotting(s, g)) { H.favor = Math.max(0, H.favor - HITTO.MIK_NG_FAVOR); H.rel[g.id] = Math.max(-100, (H.rel[g.id] ?? 0) + HITTO.MIK_NG_REL); return { ok: false, text: `${g.name}に謀反の企てありと主君に告げたが、証は出なかった。讒言と見られた（主君との親しさ−${HITTO.MIK_NG_FAVOR}・${g.name}との親しさ${HITTO.MIK_NG_REL}）。` }; }
   H.favor = Math.min(100, H.favor + HITTO.MIK_OK_FAVOR);
   const c = s.castles.find((x) => x.governor === g.id); if (c) unsetGov(s, c);
   const f = frontOfLeader(s, g); if (f) { f.vacant = true; }
   (g as General & { pledge?: unknown }).pledge = undefined; g.on = 50; H.rel[g.id] = Math.max(-100, (H.rel[g.id] ?? 0) - 30);
   syncYoriki(s);
   addLog(s, `${g.name}の謀反の企てが露見し、${c ? `${c.name}の城主` : ''}${c && f ? 'と' : ''}${f ? '方面軍団長' : ''}を解かれた。`, 'info', true);
-  return { ok: true, text: `${g.name}の企てを主君に告げた。証が出て、${g.name}は${c ? `${c.name}の城主` : ''}${c && f ? 'と' : ''}${f ? '方面軍団長' : ''}${c || f ? 'を' : ''}解かれた（覚え+${HITTO.MIK_OK_FAVOR}）。` };
+  return { ok: true, text: `${g.name}の企てを主君に告げた。証が出て、${g.name}は${c ? `${c.name}の城主` : ''}${c && f ? 'と' : ''}${f ? '方面軍団長' : ''}${c || f ? 'を' : ''}解かれた（主君との親しさ+${HITTO.MIK_OK_FAVOR}）。` };
 }
 // 毎月: 主人公が密告される
 export function hittoMonth(s: GameState): string[] {
@@ -105,7 +105,7 @@ export function hittoMonth(s: GameState): string[] {
   const H = X(s), out: string[] = [];
   if (((H.pact ?? []).length || H.secret) && rand(s) < HITTO.BETRAY_P) {
     const t = jushinOf(s).filter((g) => haOf(s, g) === 'teki')[0];
-    if (t) { H.favor = Math.max(0, H.favor - HITTO.BETRAY_FAVOR); addUtagai(s, HITTO.BETRAY_UTA); out.push(`${t.name}が、主君に「第一の臣に二心あり」と密告した（覚え−${HITTO.BETRAY_FAVOR}・疑い+${HITTO.BETRAY_UTA}）。`); }
+    if (t) { H.favor = Math.max(0, H.favor - HITTO.BETRAY_FAVOR); addUtagai(s, HITTO.BETRAY_UTA); out.push(`${t.name}が、主君に「第一の臣に二心あり」と密告した（主君との親しさ−${HITTO.BETRAY_FAVOR}・疑い+${HITTO.BETRAY_UTA}）。`); }
   }
   const w = shikiruWhy(s); if (w && s.month === 1) out.push(`${w}、今年の評定は第一の臣が仕切る。`);
   return out;

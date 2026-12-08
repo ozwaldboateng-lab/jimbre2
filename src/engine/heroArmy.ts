@@ -9,7 +9,7 @@ import { orderAttack } from './orders';
 import * as R from './rules';
 import { castleAt, garrisonMax, hexOwner, hostile, occupancy, rand } from './state';
 import { tierOf } from './ladder';
-import { addKura, hasKura, kuraGold } from './ryo';
+import { addKura, azuFront, hasKura, kuraGold } from './ryo';
 import type { Army, Castle, GameState } from './types';
 
 export const LEAD = { SHARE: 0.6, MIN: 500, SHARES: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], FOOD_COST: 0.02 }; // 城兵の何割を連れるか（既定6割）。五百人に満たなければ出られない。兵糧は兵×か月×0.02貫を領の蔵から
@@ -66,8 +66,8 @@ export function lead(s: GameState, opt: LeadOpt = {}): Act {
   const take = Math.min(Math.round(Math.min(c.garrison, garrisonMax(c)) * share), cap - shu);
   const months = Math.max(1, Math.min(4, opt.food ?? R.CARRY_MONTHS));
   const foodCost = hasKura(s) ? Math.round((take + shu) * months * LEAD.FOOD_COST) : 0;
-  const fromKura = Math.min(foodCost, kuraGold(s)), fromHand = foodCost - fromKura; // 蔵で足りない分は手元から
-  if (fromHand > H.gold) return { ok: false, text: `兵糧${months}か月分に${foodCost}貫が要る（領の蔵${kuraGold(s)}・手元${H.gold}）` };
+  const azu = !!azuFront(s), fromKura = azu ? Math.min(foodCost, kuraGold(s)) : 0, fromHand = foodCost - fromKura; // 方面軍団長は方面の蔵から、足りない分と、ほかは家の蔵から
+  if (fromHand > H.gold) return { ok: false, text: `兵糧${months}か月分に${foodCost}貫が要る（${azu ? `方面の蔵${kuraGold(s)}・` : ''}家の蔵${H.gold}）` };
   const at = musterHex(s, c);
   if (at === null) return { ok: false, text: '城にも城の周りにも軍勢がひしめいていて、軍勢を出す場所がない' };
   me.status = 'free'; // 本体の軍勢の主将として立てる（立てたあと主人公に戻す）
@@ -88,7 +88,7 @@ export function lead(s: GameState, opt: LeadOpt = {}): Act {
   H.march = tg ? { why: tg.why, castle: tg.castle, army: tg.army, auto: opt.auto ?? true, stopOnArmy: opt.stopOnArmy } : undefined;
   if (H.quest && tg?.why === 'mei') H.quest.joined = true;
   H.jun++;
-  return { ok: true, text: `${ride ? `${c.name}へ早馬で駆けつけ、` : ''}${c.name}の城兵${take}・手勢${shu}、合わせて${take + shu}の軍勢を率いて出陣した（兵糧${months}か月${fromKura ? `・蔵から${fromKura}貫` : ''}${fromHand ? `・手元から${fromHand}貫` : ''}${dep ? `・副将${dep.name}` : ''}）。${tg ? `目当ては${tg.label}。${H.march?.auto ? '月の終わりごとに自動で進み、着けば攻めかかる。' : '地図で動かす。'}` : ''}` };
+  return { ok: true, text: `${ride ? `${c.name}へ早馬で駆けつけ、` : ''}${c.name}の城兵${take}・手勢${shu}、合わせて${take + shu}の軍勢を率いて出陣した（兵糧${months}か月${fromKura ? `・方面の蔵から${fromKura}貫` : ''}${fromHand ? `・家の蔵から${fromHand}貫` : ''}${dep ? `・副将${dep.name}` : ''}）。${tg ? `目当ては${tg.label}。${H.march?.auto ? '月の終わりごとに自動で進み、着けば攻めかかる。' : '地図で動かす。'}` : ''}` };
 }
 // 副将を軍勢から外す（軍勢を解く・散った時）
 function releaseDeputy(s: GameState) {

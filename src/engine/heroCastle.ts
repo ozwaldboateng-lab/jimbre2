@@ -35,7 +35,7 @@ export function castleView(s: GameState, c: Castle): CastleView {
   if (c.fortBuild) pills.push(`${FORT_NAME[fortOf(c) + 1]}を普請中 あと${c.fortBuild.until - s.turn}か月`);
   if (c.rakuichi !== undefined) pills.push('楽市楽座');
   for (const [, n] of productsAt(c)) pills.push(`特産 ${n}`);
-  const gold = (cost: number) => (H.gold < cost ? `金${cost.toLocaleString('ja-JP')}貫が要る（手元${H.gold}）` : null);
+  const gold = (cost: number) => (H.gold < cost ? `金${cost.toLocaleString('ja-JP')}貫が要る（家の蔵${H.gold}）` : null);
   const blk = (b: string | null) => (b && b.startsWith('金') ? null : b); // 金の不足は主人公の金で見る
   const kuni = (H.career?.steps ?? []).includes('kuni') || H.story === 'toshiie';
   const acts: CastleView['acts'] = [

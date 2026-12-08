@@ -64,7 +64,7 @@ STORY_ENDS.shizu_hiku = (s) => {
   }
   (H.storyDone ??= []).push('ryo3');
   H.title = '能登国主（七尾城）・羽柴に従う'; H.favor = 60;
-  storyNotes.push('前田家は羽柴に従った。主君は羽柴秀吉。縁と覚えは引き継ぎ、主君の覚えは60から');
+  storyNotes.push('前田家は羽柴に従った。主君は羽柴秀吉。縁と覚えは引き継ぎ、主君との親しさは60から');
   return D3.P3_RYO;
 };
 // 賤ヶ岳: 勝家とともに → もう一つの終わり

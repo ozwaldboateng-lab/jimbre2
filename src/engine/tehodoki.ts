@@ -37,7 +37,7 @@ export const TEH: Record<Chap, Goal[]> = {
     { id: 'gungi', label: '軍議を開く', hint: '攻略の主命を受けたら、上の「軍事」の札から。家臣の進言を聞いて攻め方を決める', cat: 'gunji', keys: ['gungi-open'], favor: 3 },
   ],
   bu3: [
-    { id: 'favor', label: '主君の覚えを60より上に保つ', hint: '主命を果たし、登城して報告する。名物の献上でも上がる。覚えが低いと疑われ、詰問される', test: (s) => (s.hero!.favor ?? 0) >= 60, gold: 100 },
+    { id: 'favor', label: '主君との親しさを60より上に保つ', hint: '主命を果たし、登城して報告する。名物の献上でも上がる。覚えが低いと疑われ、詰問される', test: (s) => (s.hero!.favor ?? 0) >= 60, gold: 100 },
     { id: 'mei', label: '名物を求める', hint: '名物が売りに出ている町の市で。茶会に使え、主君への献上は覚えを上げる', bld: 'ichi', keys: ['buymei'] },
     { id: 'chakai', label: '茶会を開く', hint: '名物を持っていれば、城の窓から。城下の武将みなと親しくなり、名声が上がる', bld: 'shiro', keys: ['chakai'] },
     { id: 'skill', label: '名人に師事する', hint: '茶屋の噂で名人の居所を聞き、その城下の武家屋敷で「師事を願う」。独学の先の段へ', bld: 'buke', keys: ['mstudy'] },
@@ -68,7 +68,7 @@ export function sync(s: GameState): string[] {
     T.done[g.id] = s.turn;
     const H = s.hero!, rw: string[] = [];
     if (g.gold) { H.gold += g.gold; rw.push(`金+${g.gold}`); }
-    if (g.favor) { H.favor = Math.min(100, H.favor + g.favor); rw.push(`主君の覚え+${g.favor}`); }
+    if (g.favor) { H.favor = Math.min(100, H.favor + g.favor); rw.push(`主君との親しさ+${g.favor}`); }
     out.push(`手ほどき「${g.label}」を済ませた${rw.length ? `（${rw.join('・')}）` : ''}。`);
     addLog(s, `手ほどき: ${g.label}`, 'info', true);
   }

@@ -1,6 +1,6 @@
 // 武将で遊ぶ（物語の外）: 領主の評定（第三段）。月のはじめに主家の評定に呼ばれ、主君から命を受けるか、献策を求められる。
-// 命: 攻略・領の治安・普請・城兵・献金・使者（外交の得意な者だけ）。承れば期日までに果たし、果たせば覚えと功績、怠れば覚えが下がる。断れば覚え−5。
-// 献策: 次に攻める家・主家の構えについて意見を述べる。通れば主家の方針がその通りになり（6か月）、覚え+3。家中第一の臣ほど通りやすい
+// 命: 攻略・領の治安・普請・城兵・献金・使者（外交の得意な者だけ）。承れば期日までに果たし、果たせば覚えと功績、怠れば覚えが下がる。断れば主君との親しさ−5。
+// 献策: 次に攻める家・主家の構えについて意見を述べる。通れば主家の方針がその通りになり（6か月）、主君との親しさ+3。家中第一の臣ほど通りやすい
 import { shikiru } from './hitto';
 import { TRAITS } from '../data/traits';
 import { fortOf } from './invest';
@@ -86,27 +86,27 @@ export function acceptOrder(s: GameState): { text: string; line: string } {
   const o = ev.order, me = s.generals[H.id], f = ryoshuOf(s)!;
   H.ryoEv = undefined;
   if (o.kind === 'kenkin') {
-    if ((f.gold ?? 0) < o.need) { fail(s, o); return { text: `領の蔵が足りず、納められなかった（覚え−${ORDER.FAIL_DEF}）。`, line: 'なんだ、払えぬのか。' }; }
+    if ((f.gold ?? 0) < o.need) { fail(s, o); return { text: `領の蔵が足りず、納められなかった（主君との親しさ−${ORDER.FAIL_DEF}）。`, line: 'なんだ、払えぬのか。' }; }
     f.gold = (f.gold ?? 0) - o.need; s.clans[s.player].gold += o.need; return reward(s, o, `金${o.need}貫を納めた。`, 'うむ、確かに受け取った。');
   }
   if (o.kind === 'shisha') {
     const p = Math.min(0.85, 0.25 + me.cha / 250 + lv(s, 'bensetsu') * 0.08 + (TRAITS[me.id] === 'gaiko' ? 0.15 : 0));
     if (rand(s) < p) { s.treaties.push({ a: s.player, b: o.clan!, kind: 'alliance', start: s.turn, until: s.turn + 24 }); return reward(s, o, `${clanName(s, o.clan!)}家へ使者に立ち、盟を取りまとめた（24か月）。`, '見事な口上であったと聞く。よう取りまとめた。'); }
-    return { ...fail(s, o, 3), text: `${clanName(s, o.clan!)}家との談判はまとまらなかった（覚え−3）。` };
+    return { ...fail(s, o, 3), text: `${clanName(s, o.clan!)}家との談判はまとまらなかった（主君との親しさ−3）。` };
   }
   H.ryoOrder = o;
   return { text: `命を承った: ${orderText(s, o)}。`, line: '頼んだぞ。' };
 }
 export function declineOrder(s: GameState): { text: string; line: string } {
   const H = X(s); H.ryoEv = undefined; H.favor = Math.max(0, H.favor - ORDER.DECLINE);
-  return { text: `命を断った（主君の覚え−${ORDER.DECLINE}）。`, line: '……そうか。ほかの者に任せる。' };
+  return { text: `命を断った（主君との親しさ−${ORDER.DECLINE}）。`, line: '……そうか。ほかの者に任せる。' };
 }
 function reward(s: GameState, o: RyoOrder, text: string, line: string) {
   const H = X(s), me = s.generals[H.id], [fv, mr] = ORDER.REWARD[o.kind];
   H.favor = Math.min(100, H.favor + fv); me.merit += mr; if (o.kind === 'kouryaku' || o.kind === 'shisha') H.fame = Math.min(100, (H.fame ?? 0) + 3);
-  return { text: `${text}主君の覚え+${fv}・功績+${mr}。`, line };
+  return { text: `${text}主君との親しさ+${fv}・功績+${mr}。`, line };
 }
-function fail(s: GameState, o: RyoOrder, n?: number) { const H = X(s), k = n ?? ORDER.FAIL[o.kind] ?? ORDER.FAIL_DEF; H.favor = Math.max(0, H.favor - k); return { text: `命（${orderText(s, o, false)}）を果たせなかった。主君の覚え−${k}。`, line: '' }; }
+function fail(s: GameState, o: RyoOrder, n?: number) { const H = X(s), k = n ?? ORDER.FAIL[o.kind] ?? ORDER.FAIL_DEF; H.favor = Math.max(0, H.favor - k); return { text: `命（${orderText(s, o, false)}）を果たせなかった。主君との親しさ−${k}。`, line: '' }; }
 // 献策: 選んだ意見を述べる。通れば主家の方針に（6か月）
 export function kensaku(s: GameState, choice: string): { text: string; line: string } {
   const H = X(s), ev = H.ryoEv; if (!ev || ev.kind !== 'kensaku') return { text: '', line: '' };
@@ -118,7 +118,7 @@ export function kensaku(s: GameState, choice: string): { text: string; line: str
   if (rand(s) < p) {
     applyKensaku(s, ev.k, choice); H.kenOk = (H.kenOk ?? 0) + 1;
     H.favor = Math.min(100, H.favor + 3);
-    return { text: `「${what}」と献策し、聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。覚え+3）。`, line: 'もっともだ。そのようにいたせ。' };
+    return { text: `「${what}」と献策し、聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。主君との親しさ+3）。`, line: 'もっともだ。そのようにいたせ。' };
   }
   H.kenNg = (H.kenNg ?? 0) + 1;
   return { text: `「${what}」と献策したが、採られなかった（見込み${Math.round(p * 100)}%）。`, line: '考えておく。' };
@@ -161,7 +161,7 @@ export function heroKensaku(s: GameState, choice: string): { ok: boolean; text: 
   if (rand(s) < p) {
     applyKensaku(s, k, choice); H.kenOk = (H.kenOk ?? 0) + 1; H.favor = Math.min(100, H.favor + 3);
     if (o) H.rel[o.id] = Math.max(-100, (H.rel[o.id] ?? 0) - HKEN.OBJ_REL);
-    return { ok: true, tried: true, who: L ?? undefined, line: 'もっともだ。そのようにいたせ。', text: `評定で「${what}」と献策した。${objT}聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。覚え+3・席次の点+2${o ? `・${o.name}との親しさ−${HKEN.OBJ_REL}` : ''}）。` };
+    return { ok: true, tried: true, who: L ?? undefined, line: 'もっともだ。そのようにいたせ。', text: `評定で「${what}」と献策した。${objT}聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。主君との親しさ+3・席次の点+2${o ? `・${o.name}との親しさ−${HKEN.OBJ_REL}` : ''}）。` };
   }
   H.kenNg = (H.kenNg ?? 0) + 1;
   return { ok: false, tried: true, who: o?.id ?? L ?? undefined, line: o ? 'それは早計にござる。' : '考えておく。', text: `評定で「${what}」と献策した。${objT}採られなかった（見込み${Math.round(p * 100)}%・席次の点−2）。` };

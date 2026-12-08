@@ -5,6 +5,7 @@ import * as RY from '../engine/ryoshu';
 import { govCastle, isBanshu, isGov, setGov } from '../engine/joshu';
 import * as KS from '../engine/kashin';
 import { migrateKachu, netamiLord, netamiText } from '../engine/kachu';
+import { migrateKura } from '../engine/ryo';
 import * as RH from '../engine/ryohyojo';
 import * as NE from '../engine/ryoplot';
 import * as SH from '../engine/ryoshin';
@@ -138,7 +139,7 @@ function store(key: string, value: string | null) {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; } catch { return false; }
 }
 function load(key: string): GameState | null {
-  try { const t = localStorage.getItem(key); const st = t ? (JSON.parse(t) as GameState) : null; if (st) { migrateRanks(st); migrateMoney(st); migrateLife(st); migrateCorps(st); initNanban(st); migrateOn(st); migrateFiefs(st); KS.migrateDaikan(st); migrateKachu(st); initBonds(st); migrateBakufu(st); migrateMap(st); initStores(st); st.revealed = (st.revealed ?? []).filter((id) => st.generals[id]); } return st; } catch { return null; }
+  try { const t = localStorage.getItem(key); const st = t ? (JSON.parse(t) as GameState) : null; if (st) { migrateRanks(st); migrateMoney(st); migrateLife(st); migrateCorps(st); initNanban(st); migrateOn(st); migrateFiefs(st); KS.migrateDaikan(st); migrateKachu(st); migrateKura(st); initBonds(st); migrateBakufu(st); migrateMap(st); initStores(st); st.revealed = (st.revealed ?? []).filter((id) => st.generals[id]); } return st; } catch { return null; }
 }
 
 export function boot(saved?: { state?: GameState }) {
@@ -321,11 +322,11 @@ function openRyoHyojo(st: GameState, next: () => void) {
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null;
   const who = (line: string) => `<div class="cutin-line" style="display:flex;gap:12px;align-items:center">${L ? face(L.id, 72) : ''}<div><b>${esc(L?.name ?? '')}</b><p style="margin:4px 0 0">「${esc(line)}」</p></div></div>`;
   let body = '';
-  if (ev.kind === 'order') body = `${who(`${st.generals[st.hero!.id].name}。${RH.orderText(st, ev.order)}。`)}<p class="hint">果たせば主君の覚え+${RH.ORDER.REWARD[ev.order.kind][0]}・功績+${RH.ORDER.REWARD[ev.order.kind][1]}。${['kenkin', 'shisha'].includes(ev.order.kind) ? 'その場で行う。' : `怠れば覚え−${RH.ORDER.FAIL[ev.order.kind] ?? RH.ORDER.FAIL_DEF}。`}断れば覚え−${RH.ORDER.DECLINE}。</p><div class="actions"><button class="act primary" data-act="rh-accept">承る</button><button class="act" data-act="rh-decline">断る</button></div>`;
+  if (ev.kind === 'order') body = `${who(`${st.generals[st.hero!.id].name}。${RH.orderText(st, ev.order)}。`)}<p class="hint">果たせば主君との親しさ+${RH.ORDER.REWARD[ev.order.kind][0]}・功績+${RH.ORDER.REWARD[ev.order.kind][1]}。${['kenkin', 'shisha'].includes(ev.order.kind) ? 'その場で行う。' : `怠れば主君との親しさ−${RH.ORDER.FAIL[ev.order.kind] ?? RH.ORDER.FAIL_DEF}。`}断れば主君との親しさ−${RH.ORDER.DECLINE}。</p><div class="actions"><button class="act primary" data-act="rh-accept">承る</button><button class="act" data-act="rh-decline">断る</button></div>`;
   else if (ev.kind === 'kensaku') {
     const q = ev.k.topic === 'target' ? '次に攻めるべきは、どこと見る。' : `主家の構え、いまは${C.stance}としておるが、どう見る。`;
     const opts = ev.k.topic === 'target' ? ev.k.choices.map((c) => `<button class="act" data-act="rh-ken" data-id="${c ?? 'none'}">${c ? `${esc(clanName(st, c))}家を攻めるべき` : '今は攻めず、守りを固めるべき'}</button>`) : ev.k.choices.map((c) => `<button class="act" data-act="rh-ken" data-id="${c}">${c}に構えるべき</button>`);
-    body = `${who(`${st.generals[st.hero!.id].name}、そなたの考えを聞きたい。${q}`)}<p class="hint">献策が通れば、6か月のあいだ主家の方針がそのようになる（覚え+3）。家中第一の臣ほど通りやすい。</p><div class="actions" style="flex-wrap:wrap">${opts.join('')}<button class="act" data-act="rh-ken" data-id="pass">意見を控える</button></div>`;
+    body = `${who(`${st.generals[st.hero!.id].name}、そなたの考えを聞きたい。${q}`)}<p class="hint">献策が通れば、6か月のあいだ主家の方針がそのようになる（主君との親しさ+3）。家中第一の臣ほど通りやすい。</p><div class="actions" style="flex-wrap:wrap">${opts.join('')}<button class="act" data-act="rh-ken" data-id="pass">意見を控える</button></div>`;
   } else body = `${who(ev.line)}<div class="actions"><button class="act primary" data-act="rh-close">退出する</button></div>`;
   const tb = (st.hero as unknown as { ryoTaba?: string } | null)?.ryoTaba; // 命の束（小役の報告と受け取り）
   openModal(`<h2 id="modal-title">評定 ― ${esc(C.name)}家（${esc(dateLabel(st))}）</h2>${HS.goalText(st) ? `<p class="hint"><b>大役（方面の目標）</b> ${esc(HS.goalText(st)!)}</p>` : ''}${tb ? `<p class="hint">${esc(tb)}（割り振りは人事の「小役」から）</p>` : ''}${body}`, false);
@@ -411,10 +412,10 @@ function openRyoShin(st: GameState, next: () => void) {
   const who = (line: string) => `<div style="display:flex;gap:12px;align-items:center">${L ? face(L.id, 72) : ''}<div><b>${esc(L?.name ?? '')}</b><p style="margin:4px 0 0">「${esc(line)}」</p></div></div>`;
   const u = SH.utagaiOf(st), rb = CR.canRebel(st);
   let body = '';
-  if (ev.kind === 'kitsumon') body = `${who(`${me.name}、そなたの近ごろの振る舞い、聞き捨てならぬ噂がある。申し開きがあるなら、参って述べよ。`)}<p class="hint">疑い${u}（${SH.utagaiName(u)}）。出向けば申し開き（見込み${Math.round(SH.benmeiChance(st) * 100)}%。魅力・弁舌・主君との親しさが効き、疑いが深いほど通りにくい）。通れば疑い−30、通らなければ覚え−10・疑い+10。拒めば疑いが極まり、討手が来る。</p><div class="actions"><button class="act primary" data-act="rv-go">出向いて申し開く</button><button class="act" data-act="rv-refuse">呼び出しを拒む</button></div>`;
+  if (ev.kind === 'kitsumon') body = `${who(`${me.name}、そなたの近ごろの振る舞い、聞き捨てならぬ噂がある。申し開きがあるなら、参って述べよ。`)}<p class="hint">疑い${u}（${SH.utagaiName(u)}）。出向けば申し開き（見込み${Math.round(SH.benmeiChance(st) * 100)}%。魅力・弁舌・主君との親しさが効き、疑いが深いほど通りにくい）。通れば疑い−30、通らなければ主君との親しさ−10・疑い+10。拒めば疑いが極まり、討手が来る。</p><div class="actions"><button class="act primary" data-act="rv-go">出向いて申し開く</button><button class="act" data-act="rv-refuse">呼び出しを拒む</button></div>`;
   else if (ev.kind === 'uchite') body = `${who('謀反の企て、もはや明らか。討手を差し向ける。')}<p class="hint">主君の討手が迫っている。謀反を起こすか、出奔するか、命がけで申し開くか（見込み${Math.round(SH.benmeiChance(st, true) * 100)}%。通らなければ領をすべて召し上げられ、足軽大将に落とされる）。</p><div class="actions"><button class="act primary" data-act="rv-rebel" ${rb ? `disabled title="${esc(rb)}"` : ''}>謀反を起こす${rb ? `（${esc(rb)}）` : ''}</button><button class="act" data-act="rv-leave">出奔する</button><button class="act" data-act="rv-benmei">申し開きに出向く</button></div>`;
-  else if (ev.kind === 'hei') body = `${who(`${me.name}。ほかの方面が危うい。そなたの方面から兵${ev.need}を回せ。`)}<p class="hint">従えば方面の城の城兵から兵${ev.need}を主君の城へ回す（主君の覚え+${HS.HOMEN.HEI_OK}。方面は手薄になる）。渋れば覚え−${HS.HOMEN.HEI_NG}・疑い+${HS.HOMEN.HEI_NG_UTA}。</p><div class="actions"><button class="act primary" data-act="rv-hei-ok">兵を回す</button><button class="act" data-act="rv-hei-no">渋る</button></div>`;
-  else body = `${who(`${me.name}。家の都合じゃ。${(ev.to ?? []).map((i) => st.castles[i].name).join('・')}へ移れ。`)}<p class="hint">国替え: 育てた領（${RY.fiefCastles(st).map((c) => esc(c.name)).join('・')}）を手放し、${(ev.to ?? []).map((i) => esc(st.castles[i].name)).join('・')}へ移る。従えば覚え+10・疑い−20。背けば討手が来る。</p><div class="actions"><button class="act primary" data-act="rv-obey">従う</button><button class="act" data-act="rv-defy">背く</button></div>`;
+  else if (ev.kind === 'hei') body = `${who(`${me.name}。ほかの方面が危うい。そなたの方面から兵${ev.need}を回せ。`)}<p class="hint">従えば方面の城の城兵から兵${ev.need}を主君の城へ回す（主君との親しさ+${HS.HOMEN.HEI_OK}。方面は手薄になる）。渋れば主君との親しさ−${HS.HOMEN.HEI_NG}・疑い+${HS.HOMEN.HEI_NG_UTA}。</p><div class="actions"><button class="act primary" data-act="rv-hei-ok">兵を回す</button><button class="act" data-act="rv-hei-no">渋る</button></div>`;
+  else body = `${who(`${me.name}。家の都合じゃ。${(ev.to ?? []).map((i) => st.castles[i].name).join('・')}へ移れ。`)}<p class="hint">国替え: 育てた領（${RY.fiefCastles(st).map((c) => esc(c.name)).join('・')}）を手放し、${(ev.to ?? []).map((i) => esc(st.castles[i].name)).join('・')}へ移る。従えば主君との親しさ+10・疑い−20。背けば討手が来る。</p><div class="actions"><button class="act primary" data-act="rv-obey">従う</button><button class="act" data-act="rv-defy">背く</button></div>`;
   openModal(`<h2 id="modal-title">${ev.kind === 'kitsumon' ? '詰問' : ev.kind === 'uchite' ? '討手' : ev.kind === 'hei' ? '兵の取り合い' : '国替え'} ― ${esc(C.name)}家</h2>${body}`, false);
 }
 // 場面で選んだあと: 謀反・出奔・命がけの申し開き・国替えは、窓のボタンと同じことをする。詰問は場面の中で済んでいる
@@ -440,7 +441,7 @@ function shinResult(st: GameState, line: string, text: string) {
 let ryoArm: string | null = null;
 function shukeEn(st: GameState) {
   const off = NE.offerOf(st), cands = NE.defectCands(st), rb = CR.canRebel(st);
-  const offer = off ? `<dt>寝返りの誘い</dt><dd><b>${esc(clanName(st, off))}家</b>から、領ごと寝返れば本領安堵と金${NE.NE.OFFER_GOLD}貫と。<br><button class="act primary" data-act="ryo-offer" data-id="yes">${ryoArm === 'offer' ? 'まことに寝返る' : '誘いに乗る'}</button> <button class="act" data-act="ryo-offer" data-id="no">断る（覚え+2）</button></dd>` : '';
+  const offer = off ? `<dt>寝返りの誘い</dt><dd><b>${esc(clanName(st, off))}家</b>から、領ごと寝返れば本領安堵と金${NE.NE.OFFER_GOLD}貫と。<br><button class="act primary" data-act="ryo-offer" data-id="yes">${ryoArm === 'offer' ? 'まことに寝返る' : '誘いに乗る'}</button> <button class="act" data-act="ryo-offer" data-id="no">断る（主君との親しさ+2）</button></dd>` : '';
   const ne = cands.length ? `<dt>寝返りを持ちかける</dt><dd>${cands.map((c) => `<button class="mini" data-act="ryo-ne" data-id="${c}">${ryoArm === 'ne:' + c ? 'まことに持ちかける' : `${esc(clanName(st, c))}家（見込み${Math.round(NE.defectChance(st, c) * 100)}%）`}</button>`).join(' ')}<span class="hint" style="margin:0">　領（城・部隊・家臣）ごと。しくじると主君の耳に入ることがある</span></dd>` : '';
   const rebel = `<dt>謀反</dt><dd><button class="mini" data-act="ryo-rebel" ${rb ? `disabled title="${esc(rb)}"` : ''}>${ryoArm === 'rebel' ? 'まことに旗を翻す' : '謀反を起こす（領ごと独立して大名に）'}</button>${rb ? `<span class="hint" style="margin:0">（${esc(rb)}）</span>` : ''}</dd>`;
   const leave = `<dt>出奔</dt><dd><button class="mini" data-act="ryo-leave">${ryoArm === 'leave' ? 'まことに出奔する' : '出奔する（城を返し、家臣を連れて浪人に）'}</button></dd>`;
@@ -451,7 +452,7 @@ function openShuke(st: GameState) {
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null, H0 = st.hero!, g = RY.gunyakuOf(st);
   const tr = RY.tributeOf(st);
   openModal(`<h2 id="modal-title">主家 ― ${esc(C.name)}家</h2>
-    <dl class="kv"><dt>主君</dt><dd>${L ? `${face(L.id, 48)} ${esc(L.name)}` : '―'}</dd><dt>主君の覚え</dt><dd>${H0.favor}</dd>
+    <dl class="kv"><dt>主君</dt><dd>${L ? `${face(L.id, 48)} ${esc(L.name)}` : '―'}</dd><dt>主君との親しさ</dt><dd>${H0.favor}</dd>
     <dt>主君の疑い</dt><dd>${SH.utagaiOf(st)}（${SH.utagaiName(SH.utagaiOf(st))}）<span class="hint" style="margin:0">　50で詰問、80で減封、100で討手。覚えがよければ薄れる</span></dd>
     <dt>評定の席次</dt><dd>${(() => { const k = SH.sekiOf(st); const r = SH.rivalJoOf(st); return `家中の城持ち${k.of}人のうち${k.seki}番目${r ? `・張り合う城主は${esc(r.name)}（親しさ${st.hero!.rel[r.id] ?? 0}。親しくないと主君に讒言することがある。主君と懇意なら退けられる）` : ''}`; })()}</dd>
     ${HS.isHomen(st) ? `<dt>方面の目標</dt><dd>${HS.goalText(st) ? esc(HS.goalText(st)!) : '来月、主君から言い渡される'}</dd><dt>与力</dt><dd>${HS.yorikiOf(st).map((g) => `${esc(g.name)}（親しさ${st.hero!.rel[g.id] ?? 0}${HS.follows(st, g) ? '・謀反や寝返りでついて来る' : ''}）`).join('・') || 'いない'}<span class="hint" style="margin:0">　親しさ60からの与力は、謀反・寝返りの時に城と部隊ごとついて来る。城を落とせば親しくなり、部隊を失えば恨む</span></dd>` : ''}
@@ -522,10 +523,9 @@ function refresh() {
     $('stats').innerHTML = [
       `<div class="clan-chip"><span class="swatch" style="background:${me.color}"></span>${esc(hero.name)}（${esc(me.name)}家の家臣）</div>`,
       stat('領', `${fc.length}城・${man(fc.reduce((t2, c) => t2 + castleKoku(c), 0))}`),
-      stat('領の蔵', `${fmt(fief.gold ?? 0)}貫`),
+      stat('家の蔵', `${fmt(H0.gold)}貫`), /* 領の蔵は家の蔵そのもの（第5段） */
       stat('領の兵糧', `${fmt(fief.food ?? 0)}石`),
-      stat('手元', `${fmt(H0.gold)}貫`),
-      stat('主君の覚え', `${H0.favor}`),
+      stat('主君との親しさ', `${H0.favor}`),
       stat('治安', `${Math.round(fc.reduce((t2, c) => t2 + c.chian, 0) / Math.max(1, fc.length))}`),
       '<button type="button" class="plaque" id="btn-shuke" title="主君・主家の方針・上納・軍役">主家</button>',
       `<button type="button" class="plaque" id="btn-wk" title="人と交わる（月に${WK.WK.PER_MONTH}度まで）">私事 ${WK.leftOf(st)}</button>`,
@@ -1696,7 +1696,7 @@ function willBlock(st: GameState) {
 // 金を与える（手柄に関わらない褒美。同じ者には月に一度）
 const goldBtn = (st: GameState, g: General, amt: number) => { const w = RY.withFiefGold(st, () => goldGiftBlock(st, g, amt)); return `<button class="mini" data-act="rw-gold" data-id="${g.id}:${amt}" ${w ? `disabled title="${esc(w)}"` : `title="恩+${goldGiftGain(g, amt)}"`}>金${fmt(amt)}貫</button>`; };
 // 恩賞の沙汰の一行（人事の恩賞と月の報告で使う）
-// 恩賞の顔ぶれ: 大名は直参、領主（方面軍団長も）は自分の家臣と与力（金は領の蔵から）
+// 恩賞の顔ぶれ: 大名は直参、領主（方面軍団長も）は自分の家臣と与力（金は家の蔵から）
 const rwList = (st: GameState) => (RY.isRyoshu(st) ? Object.values(st.generals).filter((g) => g.clan === st.player && g.id !== st.hero?.id && RY.canUse(st, g) && !['dead', 'captive', 'young', 'ronin'].includes(g.status)) : vassalsOf(st, st.player).filter((g) => !g.liege));
 const rwGold = (st: GameState) => (RY.isRyoshu(st) ? RY.ryoshuOf(st)?.gold ?? 0 : st.clans[st.player].gold);
 const rwPromoteBlock = (st: GameState, g: General) => (RY.isRyoshu(st) && g.yoriki === st.hero?.id && g.liege !== st.hero?.id ? '与力の取り立ては主君が決める' : promoteBlockOf(st, g));
@@ -1902,7 +1902,7 @@ const TABS: Record<string, (st: GameState) => string> = {
       <h3>登用（自分の家臣に）</h3>${toyo ? head('身の上') + toyo + '</tbody></table></div>' : '<p class="lede">主家の城に浪人も、主家の捕虜もいない。</p>'}
       <h3>家臣（直参に推すと枠が空き、腹心になる）</h3>${rs ? head('いま') + rs + '</tbody></table></div>' : '<p class="lede">家臣がいない。</p>'}
       <h3>腹心（直参に推した者）</h3>${fs ? head('主家での役目') + fs + '</tbody></table></div>' : '<p class="lede">まだいない。</p>'}
-      ${hints([`登用: 浪人は 0.35＋（自分の魅力−50）÷100＋名声÷300＋親しさ÷200（支度金${FKS.FK.RONIN_GOLD}貫）。捕虜は大名の登用率の当主の魅力を、自分の魅力に置き換えたもの。一人に月に一度。`, `直参に推す: 家臣の枠が一つ空き、主君の覚え+${FKS.FK.SUI_FAVOR}・功績+${FKS.FK.SUI_MERIT}・その者との親しさ+${FKS.FK.SUI_REL}。腹心が取り立てられるたびに覚え+${FKS.FK.UP_FAVOR}・功績+${FKS.FK.UP_MERIT}、城主になれば覚え+${FKS.FK.GOV_FAVOR}、城主でいる間は毎月功績+${FKS.FK.GOV_MERIT_MONTH}（${FKS.FK.GOV_MERIT_CAP}人分まで）。`, `城主に推す: 空いた城か統率の劣る城主の城へ。見込み＝0.25＋（覚え−50）÷100＋（統率の差）÷100。退けられれば覚え−${FKS.FK.JO_FAIL_FAVOR}。月に一度。`, `謀反の時: 親しさ${FKS.FK.FOLLOW_ALL}からは必ず、${FKS.FK.FOLLOW_MIN}未満はついて来ない。その間は（親しさ−40）÷40＋（50−主家への恩）÷100。城主なら城ごと、部隊の将なら軍勢ごと（主君の居城は除く）。`])}`;
+      ${hints([`登用: 浪人は 0.35＋（自分の魅力−50）÷100＋名声÷300＋親しさ÷200（支度金${FKS.FK.RONIN_GOLD}貫）。捕虜は大名の登用率の当主の魅力を、自分の魅力に置き換えたもの。一人に月に一度。`, `直参に推す: 家臣の枠が一つ空き、主君との親しさ+${FKS.FK.SUI_FAVOR}・功績+${FKS.FK.SUI_MERIT}・その者との親しさ+${FKS.FK.SUI_REL}。腹心が取り立てられるたびに主君との親しさ+${FKS.FK.UP_FAVOR}・功績+${FKS.FK.UP_MERIT}、城主になれば主君との親しさ+${FKS.FK.GOV_FAVOR}、城主でいる間は毎月功績+${FKS.FK.GOV_MERIT_MONTH}（${FKS.FK.GOV_MERIT_CAP}人分まで）。`, `城主に推す: 空いた城か統率の劣る城主の城へ。見込み＝0.25＋（主君との親しさ−50）÷100＋（統率の差）÷100。退けられれば主君との親しさ−${FKS.FK.JO_FAIL_FAVOR}。月に一度。`, `謀反の時: 親しさ${FKS.FK.FOLLOW_ALL}からは必ず、${FKS.FK.FOLLOW_MIN}未満はついて来ない。その間は（親しさ−40）÷40＋（50−主家への恩）÷100。城主なら城ごと、部隊の将なら軍勢ごと（主君の居城は除く）。`])}`;
   },
   shoyaku: (st) => { // 小役の割り当て（武将の画面の「割り当ての評定」と同じ。命ごとに担当を選び、決定で決める）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YOR.yorikoOf(st);
@@ -2419,7 +2419,7 @@ const TABS: Record<string, (st: GameState) => string> = {
   },
   // ── 商い ──
   // 商い › 市場: 兵糧・鉄砲・名物・南蛮市を1画面に（PCでは2×2）
-  ichiba: (st) => RY.isRyoshu(st) ? RY.withFiefStore(st, () => `<p class="lede">方面の市場: 領の蔵の金と兵糧で売り買いする（名物・南蛮の品は主家のもの）。</p><div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section></div>`) : `<div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section>
+  ichiba: (st) => RY.isRyoshu(st) ? RY.withFiefStore(st, () => `<p class="lede">方面の市場: 家の蔵の金と領の兵糧で売り買いする（名物・南蛮の品は主家のもの）。</p><div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section></div>`) : `<div class="ichiba-grid"><section><h3 class="sect-h" style="margin-top:0">兵糧</h3>${TABS.rice(st)}</section><section><h3 class="sect-h" style="margin-top:0">鉄砲</h3>${TABS.gunbuy(st)}</section>
     <section><h3 class="sect-h" style="margin-top:0">名物の市場（堺）</h3>${TABS.item(st)}</section><section><h3 class="sect-h" style="margin-top:0">南蛮市</h3>${TABS.nanban(st)}</section></div>`,
   rice: (st) => {
     const me = st.clans[st.player], price = ricePrice(st);
@@ -2524,7 +2524,7 @@ const TABS: Record<string, (st: GameState) => string> = {
     const waiting = allv.filter((g) => dueOf(g) >= R.ON_DUE_FREE || !rwPromoteBlock(st, g) || onOf(g) < 30);
     const vs = rwAll ? allv : waiting;
     const gw = goodwill(st, st.player);
-    return `<dl class="kv"><dt>御恩の評判</dt><dd>${Math.round(gw)}（家臣の恩の平均。仕官の願い出・捕虜の登用に効く）</dd><dt>${ryo ? '領の蔵' : '金'}</dt><dd>${fmt(rwGold(st))}貫</dd><dt>不満の者</dt><dd>${allv.filter((g) => onOf(g) < 30).length}人</dd></dl>
+    return `<dl class="kv"><dt>御恩の評判</dt><dd>${Math.round(gw)}（家臣の恩の平均。仕官の願い出・捕虜の登用に効く）</dd><dt>${ryo ? '家の蔵' : '金'}</dt><dd>${fmt(rwGold(st))}貫</dd><dt>不満の者</dt><dd>${allv.filter((g) => onOf(g) < 30).length}人</dd></dl>
       <div class="subtabs" style="margin-top:8px"><button aria-selected="${!rwAll}" data-act="rw-all" data-id="0">報いるべき者（${waiting.length}人）</button><button aria-selected="${rwAll}" data-act="rw-all" data-id="1">${ryo ? '家臣・与力' : '直参'}の全員（${allv.length}人）</button></div>
       ${rewardBulk(st, waiting)}
       ${vs.length ? `<div class="tbl-wrap" style="margin-top:8px"><table>${rewardHead()}<tbody>${vs.slice(0, rwPage * RW_PAGE).map((g) => rewardRow(st, g)).join('')}</tbody></table></div>${vs.length > rwPage * RW_PAGE ? `<div class="actions"><button class="act" data-act="rw-more">さらに${Math.min(RW_PAGE, vs.length - rwPage * RW_PAGE)}人を見る（残り${vs.length - rwPage * RW_PAGE}人）</button></div>` : ''}` : '<p class="hint">いま報いるべき者はいない（未払いの功が溜まった者・取り立てられる者・恩の低い者を出す）。</p>'}
@@ -2571,7 +2571,7 @@ const TABS: Record<string, (st: GameState) => string> = {
   // 人事 › 恩賞: 恩を上げる手段をまとめる。PCでは左に恩賞の表、右に名物の下賜と茶会。恩賞と下賜はそれぞれ委任できる
   rewards: (st) => {
     const dg = delegateOf(st), lock = (on: boolean, html: string) => (on && !RY.isRyoshu(st) ? `<div class="deleg-lock">${html}</div>` : html);
-    if (RY.isRyoshu(st)) return `<section><h3 class="sect-h" style="margin-top:0">恩賞と取り立て（家臣・与力。金は領の蔵から）</h3>${TABS.rewardsMain(st)}</section>`; // 名物の下賜・茶会は主家のもの
+    if (RY.isRyoshu(st)) return `<section><h3 class="sect-h" style="margin-top:0">恩賞と取り立て（家臣・与力。金は家の蔵から）</h3>${TABS.rewardsMain(st)}</section>`; // 名物の下賜・茶会は主家のもの
     return `<div class="two-cols"><section><h3 class="sect-h" style="margin-top:0">恩賞と取り立て</h3>${delegBar(st, 'reward')}${lock(dg.reward, TABS.rewardsMain(st))}</section>
       <section><h3 class="sect-h" style="margin-top:0">名物の下賜</h3>${delegBar(st, 'gift')}${lock(dg.gift, TABS.gift(st))}<h3 class="sect-h">茶会</h3>${TABS.tea(st)}</section></div>`;
   },
@@ -2842,8 +2842,8 @@ const TABS: Record<string, (st: GameState) => string> = {
     '一人の武将（または浪人）として遊ぶ。大名の家は大名（AI）が動かす。1か月は上旬・中旬・下旬の3旬で、1旬に一つ行う。上の「休む」で1旬を送る。三旬で月が変わり、俸禄と世の中の動きの報告が来る。',
     '城下の町: 建物を押すと、その建物でできることの窓が開く。城（登城・評定・主命の報告・茶会）、武家屋敷（人を訪ねる・進物）、自分の屋敷（休む・家中の進言・屋敷の普請）、道場（稽古・独学）、寺（学問・連歌）、茶屋（噂・名人の居所）、市（進物・商い・名物）、街道口（旅・陣に加わる・用心棒）。浪人には町はずれの村（野盗退治・国衆の城）。急ぎの用がある建物には金の印。',
     '画面上部の札（内政・軍事・人事・外交・商い・記録）は、身分と立場で使えるようになる。使えない札は暗く、押すと理由が出る。内政は城を預かってから、軍事は侍大将から、人事は家臣・寄子ができてから、外交は足軽大将から。',
-    '右の欄: 今月の用件（主命を果たす・出陣など）、わが身（身分・功績と次の身分まで・体力・主君の覚え・名声・技能）、いる国（城の持ち主・石高・治安など）。',
-    '出世: 主命を果たして功績を積み、主君の覚えを保つ。足軽組頭・足軽大将の間は、寄親の推挙がなければ取り立てられない（寄親を訪ねて親しくなる）。侍大将で家を立て、城を預かれば領主として大名の画面で自分の領を治める（内政の表の治安の欄に、城ごとの治め）。',
+    '右の欄: 今月の用件（主命を果たす・出陣など）、わが身（身分・功績と次の身分まで・体力・主君との親しさ・名声・技能）、いる国（城の持ち主・石高・治安など）。',
+    '出世: 主命を果たして功績を積み、主君との親しさを保つ。足軽組頭・足軽大将の間は、寄親の推挙がなければ取り立てられない（寄親を訪ねて親しくなる）。侍大将で家を立て、城を預かれば領主として大名の画面で自分の領を治める（内政の表の治安の欄に、城ごとの治め）。',
     '合戦: 自分の部隊が戦った月は、槍働きの盤で自ら槍を振るう（一番槍・一騎討ち・首級）。侍大将からは軍勢を率いて出陣し、合戦の画面で采配する。',
   ]) + ``,
 };

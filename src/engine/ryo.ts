@@ -1,5 +1,6 @@
-// 領の蔵（DESIGN_direct.md 3.3）: 城主（段4）から、手元の金とは別に領の蔵（金・兵糧）を持つ。内政の費えはここから。
-// 武将の画面では主人公の H.kura、大名の画面（領主として治める）の間はその領（Front）の蔵。画面を移る時に中身を受け渡す
+// 家の蔵（SPEC_v3 4章・PLAN_v3 第5段）: 金の置き場は一つ。知行・俸禄・商いの儲けはすべて家の蔵（H.gold）へ入れ、払いもすべて家の蔵から。手元と蔵の出し入れはない。
+// 大名の画面（領主として治める）の間も、領（Front）の蔵の金は家の蔵そのもの（f.gold を H.gold に結ぶ。bindPurse）。
+// 方面軍団長の間だけ、方面の蔵（主家からの預かり金）を別に持つ（PLAN_v3 2-1）。領の窓の費えは方面の蔵から。
 import { tierOf } from './ladder';
 import type { Castle, Front, GameState } from './types';
 import { enactRakuichi } from './economy';
@@ -11,30 +12,35 @@ import { garrisonMax, rand } from './state';
 
 type KX = { kura?: { gold: number; food: number }; mode?: string; id: string; gold: number; ie?: { kachu: number } };
 const X = (s: GameState) => s.hero as unknown as KX;
-export const RYOKURA = { TAKE_KACHU: 2, MOVE: 500 }; // 蔵から手元へ取れば家中−2（一度ごと）。出し入れは500貫ずつ
 const manualFront = (s: GameState): Front | undefined => { const H = X(s); return H?.mode === 'ryoshu' ? (s.fronts ?? []).find((f) => f.manual && f.leader === H.id && !f.vacant) : undefined; };
-// 方面の預かり金（SPEC_v3 13.3・PLAN_v3 2-1）: 方面軍団長の間、領の蔵は方面の蔵（主家からの預かり）。どちらの画面でも同じ蔵を使う。
-// 自分の知行（家の蔵 H.kura）とは分け、方面の蔵から家の蔵へは移せない（家の蔵から方面へ足すのはよい）
+// 方面の預かり金（SPEC_v3 13.3・PLAN_v3 2-1）: 方面軍団長の間、領の窓の費えは方面の蔵（主家からの預かり）。どちらの画面でも同じ蔵を使う。
+// 家の蔵とは分け、方面の蔵から家の蔵へは移せない（家の蔵から方面へ足すのはよい）
 export const azuFront = (s: GameState): Front | undefined => { const H = X(s) as KX & { career?: { steps: string[] } }; if (!H || !(H.career?.steps ?? []).includes('homen') || tierOf(s) >= 8) return undefined; const f = homenOf(s); return f && !f.vacant ? f : undefined; };
-const purseFront = (s: GameState): Front | undefined => azuFront(s) ?? manualFront(s);
-export const ieKura = (s: GameState) => X(s)?.kura?.gold ?? 0;
-export const hasKura = (s: GameState) => !!X(s) && s.hero!.story !== 'toshiie' && tierOf(s) >= 4 && tierOf(s) <= 7;
-export function kuraGold(s: GameState): number { const f = purseFront(s); return f ? f.gold ?? 0 : X(s)?.kura?.gold ?? 0; }
-export function addKura(s: GameState, n: number) { const f = purseFront(s); if (f) f.gold = (f.gold ?? 0) + n; else { const H = X(s); (H.kura ??= { gold: 0, food: 0 }).gold += n; } }
+export const ieKura = (s: GameState) => X(s)?.gold ?? 0; // 家の蔵
+export const hasKura = (s: GameState) => !!X(s) && s.hero!.story !== 'toshiie' && tierOf(s) >= 4 && tierOf(s) <= 7; // 城主から（知行が家の蔵に多めに入る・兵糧の費えを払う）
+// 領の窓の費えの蔵: 方面軍団長なら方面の蔵、ほかは家の蔵
+export function kuraGold(s: GameState): number { const f = azuFront(s); return f ? f.gold ?? 0 : X(s)?.gold ?? 0; }
+export function addKura(s: GameState, n: number) { const f = azuFront(s); if (f) f.gold = (f.gold ?? 0) + n; else X(s).gold += n; }
 // 蔵で払う（足りなければ false）
 export function payKura(s: GameState, n: number): boolean { if (kuraGold(s) < n) return false; addKura(s, -n); return true; }
-// 画面を移る時の受け渡し: 武将→領主（領の蔵へ）・領主→武将（主人公の蔵へ）
-export function kuraToFront(s: GameState, f: Front) { const H = X(s); if (azuFront(s) === f) return; if (H?.kura?.gold) { f.gold = (f.gold ?? 0) + H.kura.gold; H.kura.gold = 0; } }
-export function kuraFromFront(s: GameState, f: Front) { const H = X(s); if (!H) return; if (azuFront(s) === f) { const C = s.clans[s.generals[H.id].clan ?? '']; if (C) { C.gold += f.gold ?? 0; C.food += f.food ?? 0; } f.gold = 0; f.food = 0; return; } /* 方面の預かり金は主家へ返す */ (H.kura ??= { gold: 0, food: 0 }).gold += f.gold ?? 0; f.gold = 0; }
-// 手元と蔵の出し入れ（500貫ずつ）。蔵から取れば家中の不満が少し上がる
-export function moveKura(s: GameState, toKura: boolean): { ok: boolean; text: string } {
-  const H = X(s), n = RYOKURA.MOVE;
-  if (!hasKura(s)) return { ok: false, text: '城を預かってから' };
-  if (toKura) { if (H.gold < n) return { ok: false, text: `手元に${n}貫がない` }; H.gold -= n; addKura(s, n); return { ok: true, text: `手元から領の蔵へ${n}貫を入れた（蔵${kuraGold(s)}貫）。` }; }
-  if (azuFront(s)) return { ok: false, text: '方面の蔵は主家からの預かり。私に手元へは取れない' };
-  if (kuraGold(s) < n) return { ok: false, text: `蔵に${n}貫がない` };
-  addKura(s, -n); H.gold += n; if (H.ie) H.ie.kachu = Math.max(0, H.ie.kachu - RYOKURA.TAKE_KACHU);
-  return { ok: true, text: `領の蔵から${n}貫を手元へ取った（家中の不満がわずかに出た・家中−${RYOKURA.TAKE_KACHU}）。` };
+// 領主の画面の領の蔵を、家の蔵に結ぶ（f.gold を読み書きすると H.gold が動く。保存には値が残り、読み込みでまた結ぶ）
+export const purseBound = (f: Front) => !!Object.getOwnPropertyDescriptor(f, 'gold')?.get;
+export function bindPurse(s: GameState, to?: Front) {
+  const H = X(s), f = to ?? (H ? manualFront(s) : undefined);
+  if (!f || purseBound(f) || azuFront(s) === f) return;
+  delete (f as { gold?: number }).gold; // 保存から読んだ値は家の蔵と同じ（結ぶ前に足すのは kuraToFront だけ）
+  Object.defineProperty(f, 'gold', { get: () => X(s).gold, set: (v: number) => { X(s).gold = v; }, enumerable: true, configurable: true });
+}
+function unbindPurse(f: Front) { if (purseBound(f)) { delete (f as { gold?: number }).gold; f.gold = 0; } }
+// 画面を移る時: 武将→領主（領の蔵にあった金を家の蔵に足して結ぶ）・領主→武将（結びを解く）
+export function kuraToFront(s: GameState, f: Front) { const H = X(s); if (!H || azuFront(s) === f) return; if (!purseBound(f)) { H.gold += Math.max(0, f.gold ?? 0); f.gold = 0; } (s as GameState & { purseMerged?: boolean }).purseMerged = true; bindPurse(s, f); }
+export function kuraFromFront(s: GameState, f: Front) { const H = X(s); if (!H) return; if (azuFront(s) === f) { const C = s.clans[s.generals[H.id].clan ?? '']; if (C) { C.gold += f.gold ?? 0; C.food += f.food ?? 0; } f.gold = 0; f.food = 0; return; } /* 方面の預かり金は主家へ返す */ if (purseBound(f)) unbindPurse(f); else { H.gold += Math.max(0, f.gold ?? 0); f.gold = 0; } }
+// 古いセーブ: 領の蔵（H.kura.gold）を家の蔵に足す。兵糧の欄は残す。領主の画面なら領の蔵を結ぶ
+export function migrateKura(s: GameState) {
+  const H = X(s); if (!H) return;
+  if (H.kura?.gold) { H.gold += H.kura.gold; H.kura.gold = 0; }
+  const f = manualFront(s);
+  if (f && !purseBound(f) && azuFront(s) !== f) { const st = s as GameState & { purseMerged?: boolean }; if (!st.purseMerged) { H.gold += Math.max(0, f.gold ?? 0); f.gold = 0; st.purseMerged = true; } bindPurse(s); }
 }
 
 // ───────── 領の窓（DESIGN_direct.md 3.1・3.2）: どこにいても、自分の領の城に内政の指図を出す ─────────
@@ -55,10 +61,10 @@ export const TE_FREE = 99; // 方面軍団長（段6以上で方面を預かる�
 const FREE_ONCE: Sashi[] = ['mimawari', 'shimeru', 'hidane'];
 export const teFree = (s: GameState) => tierOf(s) >= 6 && tierOf(s) < 8 && (SH(s).career?.steps ?? []).includes('homen');
 const govOf = (s: GameState, c: Castle) => (c.governor ? s.generals[c.governor] : undefined);
-// 費えの財布: 城主（段4）から領の蔵。まだ蔵がない時（利家の物語の府中など）は手元の金
-export const purseGold = (s: GameState) => (hasKura(s) ? kuraGold(s) : SH(s).gold);
-export const purseName = (s: GameState) => (hasKura(s) ? '領の蔵' : '手元');
-export function payPurse(s: GameState, n: number) { if (hasKura(s)) addKura(s, -n); else SH(s).gold -= n; }
+// 費えの財布: 家の蔵（方面軍団長の間は方面の蔵）
+export const purseGold = (s: GameState) => kuraGold(s);
+export const purseName = (s: GameState) => (azuFront(s) ? '方面の蔵' : '家の蔵');
+export function payPurse(s: GameState, n: number) { addKura(s, -n); }
 export const hasBugyo = (s: GameState) => Object.values(s.generals).some((g) => g.bugyo === '@' + s.hero!.id && g.status !== 'dead');
 export const teOf = (s: GameState, c: Castle) => { if (teFree(s)) return TE_FREE; const g = govOf(s, c), id = s.hero!.id; return (g?.id === id || c.i === SH(s).fuchu ? TE.OWN : g?.yoriki === id ? TE.YORIKI : TE.NONE) + (hasBugyo(s) ? TE.BUGYO : 0); };
 export const teLeft = (s: GameState, c: Castle) => { const H = SH(s), u = H.sashi?.turn === s.turn ? H.sashi.used[c.i] ?? 0 : 0; return Math.max(0, teOf(s, c) - u); };
@@ -88,7 +94,7 @@ export function sashiView(s: GameState, c: Castle): SashiView[] {
     { k: 'rakuichi', label: SASHI_NAME.rakuichi, sub: '商業の上限が上がる。座を持つ寺社・商人は反発する', block: c.rakuichi !== undefined ? 'すでに布いている' : tierOf(s) < 5 && s.hero!.story !== 'toshiie' ? '国持ちになってから' : te },
     ...(H0.ie ? [
       { k: 'hodokosu' as Sashi, label: `${SASHI_NAME.hodokosu}（家の蔵${TE.HODOKOSU}石）`, sub: '残り火−4・治安+1・開発を少し戻す', block: te ?? (H0.ie.kura < TE.HODOKOSU ? `家の蔵に${TE.HODOKOSU}石が要る` : null) },
-      { k: 'meshi' as Sashi, label: `${SASHI_NAME.meshi}（手元${TE.MESHI.cost}貫）`, sub: `手勢+${TE.MESHI.shu}・家中+1`, block: te ?? (H0.gold < TE.MESHI.cost ? `手元に${TE.MESHI.cost}貫が要る` : null) },
+      { k: 'meshi' as Sashi, label: `${SASHI_NAME.meshi}（家の蔵${TE.MESHI.cost}貫）`, sub: `手勢+${TE.MESHI.shu}・家中+1`, block: te ?? (H0.gold < TE.MESHI.cost ? `家の蔵に${TE.MESHI.cost}貫が要る` : null) },
     ] : []),
   ];
 }
