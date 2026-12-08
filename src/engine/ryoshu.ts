@@ -2,7 +2,8 @@
 // その領だけを遊び手が大名の画面で動かす（月刻み）。主家のほかの部分（直轄・ほかの領・外交）は大名（AI）が動かす。
 // 年貢・商いの8割は領の蔵へ、2割は主家へ（本体の領の仕組みのまま）。内政の費えは領の蔵から。城をすべて失えば、また城下を歩く武将に戻る
 import { frontsOf } from './fronts';
-import { kuraFromFront, kuraToFront } from './ryo';
+import { azuFront, kuraFromFront, kuraToFront } from './ryo';
+import { tierOf } from './ladder';
 import { HERO, heroEnd } from './hero';
 import { careerMonth, syncGovernor } from './career';
 import { familyYear } from './family';
@@ -59,6 +60,17 @@ export function toRyoshu(s: GameState): Front | null {
   addLog(s, `${me.name}が${f.castles.map((i) => s.castles[i].name).join('・')}の領主となった。`, 'info', true);
   return f;
 }
+// 方面軍団長（段6・7）は大名の画面へ移らず、武将の画面で方面を差配する（PLAN_v3 2-5・相談1）。大名の画面にいれば城下へ戻す
+// 領（方面）・与力・方面の蔵はそのまま。方面の軍勢は方針と下知に従って大名のAIが動かす（homenjin.ts）
+export const homenOnHero = (s: GameState) => !!s.hero && (s.hero.career?.steps ?? []).includes('homen') && tierOf(s) >= 6 && tierOf(s) < 8;
+export function leaveForHomen(s: GameState): boolean {
+  const H = X(s); if (!H || H.mode !== 'ryoshu') return false;
+  const me = s.generals[H.id];
+  for (const f of frontsOf(s)) if (f.leader === H.id) { if (f.manual && !azuFront(s)) kuraFromFront(s, f); f.manual = false; f.auto = undefined; }
+  for (const id of H.retainers ?? []) { const g = s.generals[id]; if (g && g.status === 'free' && g.clan === me.clan) { g.status = 'kashin'; g.liege = me.id; } }
+  H.mode = undefined;
+  return true;
+}
 // 城をすべて失った・主家を離れた: 領を解いて、城下を歩く武将に戻る
 export function toHero(s: GameState, why = '') {
   const H = X(s); if (!H) return;
@@ -110,6 +122,7 @@ export function ryoshuAfter(s: GameState): { lines: string[]; back: boolean; bea
   out.push(...fukushinMonth(s)); // 腹心の出世が返る・要職の多さで疑い
   const cev = careerMonth(s);
   if (cev) out.push(...cev.lines);
+  if (homenOnHero(s) && leaveForHomen(s)) return { lines: [...out, '方面軍団長として、方面の差配は城下（武将の画面）から行う。'], back: true, beats: cev?.beats ?? [] };
   const f = ryoshuOf(s);
   if (f) for (const i of domainOf(s)) if (s.castles[i].owner === me.clan && !f.castles.includes(i)) { for (const o of frontsOf(s)) if (o !== f) o.castles = o.castles.filter((x) => x !== i); f.castles.push(i); } // 国持ちで預かった城を領に
   if (!ryoshuOf(s) || !domainOf(s).some((i) => s.castles[i].owner === me.clan)) { toHero(s); return { lines: [...out, '治める城をすべて失い、城下を歩く身に戻った。'], back: true, beats: cev?.beats ?? [] }; }

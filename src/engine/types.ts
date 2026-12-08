@@ -82,6 +82,7 @@ export interface Army {
   fought?: number; // 最後に合戦したターン
   cannon?: number; // 持たせた大筒（門）
   front?: number; // 属する方面軍団（なければ直轄）
+  geko?: number; // 方面軍団長（武将で遊ぶの主人公）の下知: 向かって攻めかかる城の番号（fronts.ts の commandFront が方針より先に従う）
 }
 
 export type ClanStance = '攻勢' | '均衡' | '守勢';

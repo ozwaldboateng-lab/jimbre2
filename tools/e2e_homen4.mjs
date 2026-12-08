@@ -1,4 +1,5 @@
-// 方面軍団長が大名の画面で大名と同じことができるか（DESIGN_homen.md）: 支度の蔵・窓の見出し・人事の城主と恩賞・与力の名簿の軍団・商い（兵糧と鉄砲）・委任
+// 方面軍団長は武将の画面のまま（PLAN_v3 2-5・相談1）: 大名の画面で方面軍団長になると、月の終わりに城下へ戻る。
+// 「方面を治める」の札は出ない。方面の欄で方針・攻略目標・部隊への下知、人の札で与力に恩賞・城主に据える。月を送っても武将の画面のまま
 // 使い方: node tools/e2e_homen4.mjs <画像の出力先>
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -7,68 +8,72 @@ const [out] = process.argv.slice(2);
 const b = await chromium.launch(); const errors = [];
 const p = await b.newPage({ viewport: { width: 1360, height: 820 } });
 p.on('pageerror', (e) => errors.push(e.message));
+await p.addInitScript(() => { try { localStorage.setItem('sengoku-kake', 'off'); } catch { /* */ } });
 await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
 await p.click('[data-act="t-hero"]'); await p.waitForTimeout(300);
 await p.click('#title [data-act="pick-scen"][data-id="1560"]'); await p.waitForTimeout(400); await p.click('[data-h="pclan"][data-id="oda"]'); await p.waitForTimeout(200);
 await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800);
-for (let n = 0; n < 8; n++) { const fx = await p.$('#story:not([hidden]) .st-fx'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(100); continue; } const sk = await p.$('#story:not([hidden]) [data-s="skip"]'); if (sk) { await sk.click().catch(() => {}); await p.waitForTimeout(150); continue; } break; }
+const skip = async () => { for (let n = 0; n < 30; n++) { const fx = await p.$('#story:not([hidden]) .st-fx') ?? await p.$('#story:not([hidden]) [data-s="skip"]') ?? await p.$('#story:not([hidden]) [data-s="ask"]') ?? await p.$('#story:not([hidden]) [data-s="next"]'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(150); continue; } const rh = await p.$('#modal-body [data-act="rh-ken"][data-id="pass"]') ?? await p.$('#modal-body [data-act="rh-decline"]') ?? await p.$('#modal-body [data-act="rh-close"]'); if (rh) { await rh.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(150); continue; } const c = await p.$('#modal:not([hidden]) #modal-close'); if (c && await c.isVisible()) { await c.click().catch(() => {}); await p.waitForTimeout(150); continue; } if (await p.$('#story:not([hidden])')) { await p.waitForTimeout(300); continue; } break; } };
+await skip();
+const heroOn = () => p.evaluate(() => !document.getElementById('hero')?.hidden);
+console.log('始まりの画面', (await heroOn()) ? '武将' : '大名');
+// 方面軍団長にする
 const hm = await p.evaluate(() => {
   const s = window.__sengoku.state, H = s.hero;
   (H.career ??= { steps: [] }); for (const k of ['ie', 'shiro', 'kuni']) if (!H.career.steps.includes(k)) H.career.steps.push(k);
   s.generals[H.id].rank = 0; const cs = window.__sengoku.homen(); const foe = s.castles.find((c) => c.owner === 'imagawa'); H.homenGoal = { castles: [foe.i], until: s.turn + 36, clan: foe.owner };
-  const f = s.fronts.find((x) => x.manual && x.leader === H.id);
-  const camps = Object.values(s.camps ?? {}).filter((a) => s.generals[a.main]?.yoriki === H.id).map((a) => s.generals[a.main].name + ':' + (a.front === f.id ? '方面' : '外'));
-  return { cs, gold: f.gold, food: f.food, camps };
+  return { cs, mode: H.mode };
 });
 console.log('方面', JSON.stringify(hm));
-if (!(hm.gold > 500) || !(hm.food > 0)) errors.push('支度が入らない');
-if (hm.camps.some((x) => x.endsWith('外'))) errors.push('与力の名簿が方面に入らない');
-const open = async (m, tab) => { await p.click('#modal-close').catch(() => {}); await p.waitForTimeout(100); await p.click(`#btn-${m}`); await p.waitForTimeout(300); if (tab) { await p.click(`#modal-body [data-act="stab"][data-id="${tab}"]`).catch(() => {}); await p.waitForTimeout(250); } };
-const toast = () => p.$eval('#toast', (e) => e.textContent).catch(() => '');
-const fr = () => p.evaluate(() => { const s = window.__sengoku.state, f = s.fronts.find((x) => x.manual); return [f.gold, f.food, s.clans.oda.gold]; });
-// 見出し
-await open('naisei', 'shiro');
-const lede = await p.$eval('#modal .lede', (e) => e.textContent); console.log('見出し', lede.slice(0, 90));
-if (!lede.includes('領の蔵')) errors.push('見出しが主家の数字');
-const ntabs = await p.$$eval('#modal-body [data-act="stab"]', (xs) => xs.map((x) => x.dataset.id)); console.log('内政の札', ntabs.join(' '));
-if (!ntabs.includes('deleg')) errors.push('委任の札がない');
-// 陣立て: 与力の名簿が「任せている」にならない
-await open('gunji', 'jindate');
-const jt = await p.$eval('#modal-body', (e) => e.textContent); if (/領・委任の部隊（陣触/.test(jt)) errors.push('与力の名簿が動かせない');
-await p.screenshot({ path: `${out}/hm4-jindate.png` });
-// 人事: 城主
-await open('jinji', 'governors');
-const gsel = await p.$$('#modal-body select[data-gov]'); console.log('城主の行', gsel.length);
-if (!gsel.length) errors.push('城主の札がない');
-else { const opt = await gsel[0].$$eval('option', (xs) => xs.map((x) => x.value).filter(Boolean)); if (opt.length) { await gsel[0].selectOption(opt[0]); await p.waitForTimeout(300); console.log('城主', await toast()); } else console.log('城主に任じられる者がいない'); }
-await p.screenshot({ path: `${out}/hm4-governors.png` });
-// 人事: 恩賞
-await open('jinji', 'rewards'); await p.click('#modal-body [data-act="rw-all"][data-id="1"]').catch(() => {}); await p.waitForTimeout(250);
-const rw = await p.$$eval('#modal-body tbody tr', (xs) => xs.length); console.log('恩賞の行', rw);
-if (!rw) errors.push('恩賞の顔ぶれがない');
-const g0 = (await fr())[0];
-const kj = await p.$('#modal-body [data-act="rw-gold"]:not([disabled])');
-if (kj) { await kj.click(); await p.waitForTimeout(250); console.log('金を与える', await toast()); const g1 = (await fr())[0]; if (!(g1 < g0)) errors.push('恩賞の金が領の蔵から出ない'); }
-await p.screenshot({ path: `${out}/hm4-rewards.png` });
-// 商い
-await open('akinai');
-if (!(await p.$('#modal:not([hidden]) [data-act="rice-buy"]'))) errors.push('商いが開かない: ' + await toast());
-else {
-  const f0 = await fr(); await p.click('#modal-body [data-act="rice-sell"]:not([disabled])').catch(() => {}); await p.waitForTimeout(250); const f1 = await fr();
-  console.log('兵糧を売る', JSON.stringify(f0), '→', JSON.stringify(f1));
-  if (!(f1[0] > f0[0] && f1[1] < f0[1] && f1[2] === f0[2])) errors.push('売り買いが領の蔵で行われない');
-  await p.screenshot({ path: `${out}/hm4-ichiba.png` });
+// 大名の画面にいれば、月の終わりに城下へ戻る
+if (!(await heroOn())) {
+  await p.click('#btn-end'); await p.waitForTimeout(500);
+  for (let k = 0; k < 240 && !(await heroOn()); k++) { await skip(); await p.waitForTimeout(500); }
 }
-// 委任
-await open('naisei', 'deleg'); await p.click('#modal-body [data-act="fauto"][data-id="mil"]'); await p.waitForTimeout(250); console.log('委任', await toast());
-const au = await p.evaluate(() => { const f = window.__sengoku.state.fronts.find((x) => x.manual); return [JSON.stringify(f.auto), f.policy, f.target]; }); console.log('委任の中身', au.join(' '));
-if (!au[0].includes('"mil":true')) errors.push('委任できない');
-await p.screenshot({ path: `${out}/hm4-deleg.png` });
-// 外交は閉じたまま
-await p.click('#modal-close').catch(() => {}); const gh = await p.$eval('#btn-gaiko', (e) => e.hidden); console.log('外交の札を隠す', gh); if (!gh) errors.push('外交の札が出ている');
-// 委任した軍事で月を送る（AIが方面の部隊を動かす）
-const answer = async () => { for (let k = 0; k < 20; k++) { const rh = await p.$('#modal-body [data-act="rh-ken"][data-id="pass"]') ?? await p.$('#modal-body [data-act="rh-decline"]') ?? await p.$('#modal-body [data-act="rh-close"]'); if (rh) { await rh.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(150); continue; } const fx = await p.$('#story:not([hidden]) .st-fx') ?? await p.$('#story:not([hidden]) [data-s="skip"]') ?? await p.$('#story:not([hidden]) [data-s="ask"]'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(150); continue; } const c = await p.$('#modal:not([hidden]) #modal-close'); if (c && await c.isVisible()) { await c.click().catch(() => {}); await p.waitForTimeout(150); continue; } const nx = await p.$('#story:not([hidden]) [data-s="next"]'); if (nx) { await nx.click().catch(() => {}); await p.waitForTimeout(150); continue; } if (await p.$('#story:not([hidden])')) { await p.waitForTimeout(300); continue; } break; } }; // 場面が出かけ（ボタンが出る前）なら待つ
-for (let m = 0; m < 2; m++) { await answer(); await p.click('#btn-end'); await p.waitForTimeout(500); await p.waitForFunction(() => !document.getElementById('btn-end')?.hasAttribute('disabled'), null, { timeout: 120000 }); await p.waitForTimeout(400); await answer(); }
-const after = await p.evaluate(() => { const s = window.__sengoku.state, f = s.fronts.find((x) => x.manual); return { turn: s.turn, field: Object.values(s.armies).filter((a) => a.front === f?.id).map((a) => s.generals[a.main]?.name + ':' + a.troops), camps: Object.values(s.camps ?? {}).filter((a) => a.front === f?.id).length }; });
-console.log('委任のあと', JSON.stringify(after));
+const md = await p.evaluate(() => ({ hero: !document.getElementById('hero')?.hidden, mode: window.__sengoku?.state?.hero?.mode ?? null }));
+console.log('月の終わり', JSON.stringify(md));
+if (!md.hero) errors.push('武将の画面に戻らない');
+const hs = () => p.evaluate(() => JSON.parse(localStorage.getItem('sengoku-hero-auto') || 'null'));
+const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
+const idle = () => p.waitForFunction(() => !document.querySelector('#hero .hr-busy'), null, { timeout: 120000 }).catch(() => {});
+const ok = async () => { for (let k = 0; k < 6; k++) { await skip(); let hit = false; for (const sel of ['#hero [data-h="q-pick"]', '#hero [data-h="q-accept"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#hero .hr-dclose']) { const x = await p.$(sel); if (x && await x.isVisible()) { await x.click().catch(() => {}); await p.waitForTimeout(100); hit = true; } } if (!hit) break; } };
+await idle(); await ok();
+let st = await hs(); console.log('保存の画面', st?.hero?.mode ?? '武将');
+if (st?.hero?.mode === 'ryoshu') errors.push('方面軍団長が大名の画面の印のまま');
+const spots = await p.$$eval('#hero [data-h="ryo-back"]', (xs) => xs.map((x) => x.textContent)); console.log('大名の画面への札', spots.join(' / ') || 'なし');
+if (spots.length) errors.push('「方面を治める」の札が残っている');
+// 方面の欄
+const hb = await p.$('#hero [data-h="pane"][data-id="homen"]'); if (!hb) errors.push('方面の欄の札がない');
+else {
+  await hb.click(); await p.waitForTimeout(200);
+  const pane = await p.$eval('#hero .hr-pane', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''); console.log('欄', pane.slice(0, 160));
+  if (!pane.includes('陣立て')) errors.push('陣立ての段がない');
+  await p.click('#hero [data-h="hj-pol"][data-id="attack"]'); await p.waitForTimeout(200);
+  const pol = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('sengoku-hero-auto')); const f = s.fronts.find((x) => x.leader === s.hero.id && !x.vacant); return [f.policy, f.target]; }); console.log('方針', pol.join(' '));
+  if (pol[0] !== 'attack' || !pol[1]) errors.push('方針・目標が決まらない');
+  const tg = await p.$$('#hero [data-h="hj-tgt"]'); if (tg.length > 1) { await tg[1].click(); await p.waitForTimeout(150); console.log('目標を替える', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 60)); }
+  await p.screenshot({ path: `${out}/hm4-jindate.png`, fullPage: true });
+}
+// 月を送る（武将の画面のまま。方面の軍勢が立つ）
+for (let m = 0; m < 2; m++) { const r = await p.$('#hero [data-h="rest"]'); if (!r) { await p.click('#hero [data-h="pane"][data-id="spots"]').catch(() => {}); await p.waitForTimeout(150); } for (let k = 0; k < 4; k++) { const x = await p.$('#hero [data-h="rest"]'); if (!x) break; await x.click().catch(() => {}); await p.waitForTimeout(250); await idle(); await ok(); } }
+st = await hs(); const arms = Object.values(st.armies).filter((a) => st.fronts.some((f) => f.leader === st.hero.id && a.front === f.id));
+console.log('月を送ったあと', st.year, st.month, '画面', (await heroOn()) ? '武将' : '大名', '方面の軍勢', arms.map((a) => st.generals[a.main]?.name + ':' + a.troops).join(','));
+if (!(await heroOn())) errors.push('月を送ると大名の画面に移る');
+// 下知
+await p.click('#hero [data-h="pane"][data-id="homen"]').catch(() => {}); await p.waitForTimeout(200);
+const sel = await p.$('#hero [data-h="hj-sel"]');
+if (sel) { await sel.click(); await p.waitForTimeout(150); const g = await p.$('#hero [data-h="hj-geko"]:not([data-id="-1"])'); if (g) { await g.click(); await p.waitForTimeout(150); const m = await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => ''); console.log('下知', m.slice(0, 80)); if (!m.includes('下知した')) errors.push('下知できない'); const gk = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('sengoku-hero-auto')).armies).some((a) => a.geko !== undefined)); if (!gk) errors.push('下知が保存に残らない'); } }
+else console.log('下知: 方面の軍勢がまだない');
+await p.screenshot({ path: `${out}/hm4-geko.png`, fullPage: true });
+// 人の札: 与力に恩賞・城主に据える
+const yb = await p.$('#hero .hr-pane [data-h="meet"]');
+if (!yb) errors.push('与力の札がない');
+else {
+  await yb.click(); await p.waitForTimeout(250);
+  const acts = await p.$$eval('#hero .hr-dlg [data-h^="hj-"]', (xs) => xs.map((x) => x.textContent + (x.disabled ? '×' : ''))); console.log('人の札', acts.join(' / '));
+  if (!acts.some((x) => x.startsWith('恩賞'))) errors.push('恩賞の札がない');
+  const on = await p.$('#hero .hr-dlg [data-h="hj-on"]:not([disabled])'); if (on) { await on.click(); await p.waitForTimeout(200); const hj = await p.evaluate(() => JSON.parse(localStorage.getItem('sengoku-hero-auto')).hero.hjOn ?? {}); console.log('恩賞', JSON.stringify(hj), (await p.$eval('#hero .hr-dlg .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 70)); if (!Object.keys(hj).length) errors.push('恩賞が効かない'); }
+  const gv = await p.$('#hero .hr-dlg [data-h="hj-gov"]:not([disabled])'); if (gv) { await gv.click(); await p.waitForTimeout(200); console.log('城主', (await p.$eval('#hero .hr-dlg .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 70)); }
+  await p.screenshot({ path: `${out}/hm4-person.png` });
+}
 console.log('errors', errors); await b.close(); process.exit(errors.length ? 1 : 0);

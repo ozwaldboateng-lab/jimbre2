@@ -8,7 +8,9 @@ import { graphDistances, hexDist, NEIGHBORS } from './map';
 import { armGuns, castleCom, clanIncome, gunCap, hireAshi } from './money';
 import { dueOf, kanjo, kazoCost, onOf } from './on';
 import { taxDef } from './invest';
-import type { Target } from './move';
+import { attackTargets, type Target } from './move';
+import { orderAttack } from './orders';
+import { shinMoveBlock } from './shinpuku';
 import { armCannon } from './nanban';
 import * as R from './rules';
 import { addLog, castleAt, castleDef, seenGarrison, castleKoku, clanArmies, clanAshi, clanCastles, clanName, clanTroops, farmTroops, hostile, maxTroops, mobilizeCap, troopMult } from './state';
@@ -436,7 +438,7 @@ async function commandFront(s: GameState, f0: Front, fid: number | undefined, fr
   {
     const [k, v] = (f.target ?? '').split(':');
     const tgt = f.policy === 'attack' ? (k === 'clan' ? s.castles.filter((c) => c.owner === v) : k === 'castle' ? [s.castles[+v]].filter(Boolean) : s.clans[s.player].target ? clanCastles(s, s.clans[s.player].target!) : []) : [];
-    autoJinbure(s, s.player, { policy: f.policy, camps: campsOf(s, s.player).filter((a) => a.front === fid && (fid !== undefined || !frontOfArmy(s, a))), field: clanArmies(s, s.player).filter((a) => a.front === fid && !a.ikki), targetHexes: tgt.map((c) => c.hex) });
+    autoJinbure(s, s.player, { policy: f.policy, camps: campsOf(s, s.player).filter((a) => a.front === fid && (fid !== undefined || !frontOfArmy(s, a))), field: clanArmies(s, s.player).filter((a) => a.front === fid && !a.ikki && a.geko === undefined), targetHexes: tgt.map((c) => c.hex) });
   }
   const armies = clanArmies(s, s.player).filter((a) => a.front === fid && !a.ikki && !a.heroLed).sort((x, y) => y.troops - x.troops);
   if (!armies.length) return;
@@ -455,6 +457,16 @@ async function commandFront(s: GameState, f0: Front, fid: number | undefined, fr
   const danger = home.filter((c) => enemyNear(s, s.player, c.hex, R.hx(2)) > guard(c) * 0.8);
   for (const a of armies) {
     if (!s.armies[a.id] || a.acted) continue;
+    if (a.geko !== undefined) { // 方面軍団長の下知: 決められた城へ向かい、隣に着けば攻めかかる（落ちたか味方になれば下知は解ける）
+      const gc = s.castles[a.geko];
+      if (!gc?.owner || !hostile(s, s.player, gc.owner)) a.geko = undefined;
+      else if (!a.routed) {
+        if (shinMoveBlock(s, a.main)) continue; // 下知を渋っている月は動かない
+        if (a.mp > 0 && hexDist(a.hex, gc.hex) > 1) moveToward(s, a, gc.hex);
+        if (s.armies[a.id] && !a.acted && a.mp > 0 && attackTargets(s, a).some((t) => t.kind === 'castle' && t.castle === gc.i)) orderAttack(s, a, gc.hex, false);
+        continue;
+      }
+    }
     const dist = graphDistances([a.hex]);
     const save = a.routed ? undefined : danger.filter((c) => dist[c.hex] <= R.hx(6)).sort((x, y) => dist[x.hex] - dist[y.hex])[0];
     if (save) {

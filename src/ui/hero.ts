@@ -15,6 +15,7 @@ import * as CR from '../engine/career';
 import * as SN from '../engine/shunin';
 import * as FKS from '../engine/fukushin';
 import * as HS from '../engine/homenshin';
+import * as HJ from '../engine/homenjin';
 import * as KB from '../engine/kubi';
 import * as RHN from '../engine/rihan';
 import * as TRI from '../engine/toritsugi';
@@ -62,7 +63,7 @@ import * as RYK from '../engine/ryo';
 import { newGame } from '../engine/setup';
 import { SCENARIOS } from '../data/scenarios';
 import { castleAt, castleKoku, clanCastles, clanName, garrisonMax } from '../engine/state';
-import type { GameState, General } from '../engine/types';
+import type { Army, Front, GameState, General } from '../engine/types';
 import * as MC from './machi';
 import * as EN from './entry';
 import type { Cat } from './entry';
@@ -85,6 +86,8 @@ let bg = 'town';
 let say: { who?: string; line?: string; text: string; hold?: boolean; offer?: boolean; kake?: RK.Kake } | null = null; // hold: セリフの窓（押すと閉じる）。offer: 主命を承るか断るか
 let ryoMsg = ''; // 領の窓に出す、さっきの指図の首尾
 let tabaMsg = '';
+let pMsg = ''; // 人の札の窓の中に出す結果（方面の人事）
+let jinSel: number | null = null, jinMsg = ''; // 方面の陣立て: 下知する部隊を選んだところ・さっきの結果
 let kachuSel: string | null = null, kachuMsg = ''; // 家中の窓: 推す者を選んだところ・さっきの結果
 let tabaDraft: Record<number, string> | null = null; // 割り当ての評定で選びかけの担当（決定まで） // 割り当ての評定の窓に出す、さっきの割り振りの首尾
 let offerMsg = ''; // 誘いの窓に出す、さっきの返事の首尾
@@ -307,7 +310,7 @@ function catWhy(st: GameState, k: Cat): string | null {
   return null;
 }
 // 大名の画面（領・方面）へ戻れるか: 城下の「領へ戻る」と、上部の帯の札で同じ条件
-const ryoBackOk = (st: GameState) => !!((CR.freeHero(st) ? CR.hasStep(st, 'shiro') : TH.storyRyoOk(st)) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan && !st.hero!.over);
+const ryoBackOk = (st: GameState) => !RY.homenOnHero(st) && !!((CR.freeHero(st) ? CR.hasStep(st, 'shiro') : TH.storyRyoOk(st)) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan && !st.hero!.over);
 function headHtml(st: GameState) {
   const Hh = st.hero!, me = H.heroOf(st)!;
   const stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
@@ -671,7 +674,7 @@ function dlgHtml0(st: GameState) {
     const mv = azu ? `<button class="hr-btn sm" data-h="azu-add" ${RYK.ieKura(st) < AZ.AZU.ADD ? 'disabled title="家の蔵に足りない"' : ''}>家の蔵から方面へ${AZ.AZU.ADD}貫</button><button class="hr-btn sm" data-h="kura-in">手元から方面へ${RYK.RYOKURA.MOVE}貫</button><span class="hr-note">方面の蔵は主家からの預かり（月々の送り${AZ.okuriOf(st).toLocaleString('ja-JP')}貫）。私には取れず、使いぶりを正月の評で見られる</span>`
       : kura ? `<button class="hr-btn sm" data-h="kura-in">手元から蔵へ${RYK.RYOKURA.MOVE}貫</button><button class="hr-btn sm" data-h="kura-out">蔵から手元へ${RYK.RYOKURA.MOVE}貫（家中−${RYK.RYOKURA.TAKE_KACHU}）</button>` : '';
     const all = only !== undefined && RYK.domainCastles(st).length > 1 ? `<button class="hr-btn sm" data-h="ryo-open" data-id="">領の城すべて</button>` : '';
-    return `<div class="hr-dlg"><h4 class="hr-sub">${only !== undefined && cs[0] ? `城の政 ― ${esc(cs[0].name)}` : '領の窓'} ― ${purse}</h4><p class="hr-dsub">どこにいても指図できる（旬は使わない）。城ごとに月の手数があり、自分が城主の城は${RYK.TE.OWN}・与力が城主の城は${RYK.TE.YORIKI}・ほかは${RYK.TE.NONE}、自分の奉行がいればどの城も+${RYK.TE.BUGYO}。費えは${kura ? '領の蔵から（知行は蔵に入る）' : '手元の金から（城主になれば領の蔵から）'}。召し抱え・施しは家を立ててから。</p>${ryoMsg ? `<p class="hr-bldres">${esc(ryoMsg)}</p>` : ''}${tiles}${rows}${only === undefined ? kuniHtml(st) : ''}<div class="hr-dacts">${all}${mv}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
+    return `<div class="hr-dlg"><h4 class="hr-sub">${only !== undefined && cs[0] ? `城の政 ― ${esc(cs[0].name)}` : '領の窓'} ― ${purse}</h4><p class="hr-dsub">どこにいても指図できる（旬は使わない）。${RYK.teFree(st) ? '方面軍団長は手数の縛りがない（見回り・締める・火元を探るは城ごとに月一度）。費えは方面の蔵（主家からの預かり）から。' : `城ごとに月の手数があり、自分が城主の城は${RYK.TE.OWN}・与力が城主の城は${RYK.TE.YORIKI}・ほかは${RYK.TE.NONE}、自分の奉行がいればどの城も+${RYK.TE.BUGYO}。費えは${kura ? '領の蔵から（知行は蔵に入る）' : '手元の金から（城主になれば領の蔵から）'}。`}召し抱え・施しは家を立ててから。</p>${ryoMsg ? `<p class="hr-bldres">${esc(ryoMsg)}</p>` : ''}${tiles}${rows}${only === undefined ? kuniHtml(st) : ''}<div class="hr-dacts">${all}${mv}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'taba') { // 割り振り（小役・城主と奉行・自領の役目）: 小役ごとに、寄子・家臣か自分を選ぶ（志願に★）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YO.yorikoOf(st);
@@ -708,7 +711,7 @@ function dlgHtml0(st: GameState) {
   if (d.kind === 'person') {
     const g = st.generals[d.id]; if (!g) return '';
     const v = st.hero!.rel[g.id] ?? 0, mk = SK.masterSkill(g);
-    return `<div class="hr-dlg"><div class="hr-who">${face(g.id, 128) || ''}<div><b>${esc(g.name)}</b><p class="hr-dsub">${g.clan ? `${esc(clanName(st, g.clan))}・${rankName(st, g)}` : '浪人'}${isGov(st, g) ? '・城主' : ''}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}</p><p class="hr-dsub">${H.RELNAME(v)}（親しさ${v}）${mk ? `・${SK.SKILL_NAME[mk]}の名人（${SK.masterCap(g)}段まで教えられる）` : ''}</p></div></div><div class="hr-dacts">${personActs(st, g)}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
+    return `<div class="hr-dlg"><div class="hr-who">${face(g.id, 128) || ''}<div><b>${esc(g.name)}</b><p class="hr-dsub">${g.clan ? `${esc(clanName(st, g.clan))}・${rankName(st, g)}` : '浪人'}${isGov(st, g) ? '・城主' : ''}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}</p><p class="hr-dsub">${H.RELNAME(v)}（親しさ${v}）${mk ? `・${SK.SKILL_NAME[mk]}の名人（${SK.masterCap(g)}段まで教えられる）` : ''}</p></div></div>${pMsg ? `<p class="hr-bldres">${esc(pMsg)}</p>` : ''}<div class="hr-dacts">${personActs(st, g)}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
   }
   const at = d.kind, name = at === 'dojo' ? '道場' : '寺';
   const train = `<button class="hr-btn sm" data-h="train" data-id="${at}" ${st.hero!.gold < H.HERO.TRAIN_COST ? 'disabled' : ''} title="${at === 'dojo' ? '武勇か統率' : '知略か魅力'}が上がることがある">稽古する（${at === 'dojo' ? '武勇・統率' : '知略・魅力'}・${H.HERO.TRAIN_COST}貫）</button>`;
@@ -734,10 +737,17 @@ function giftBtns(st: GameState, g: General): string {
   }
   return plain;
 }
+// 方面の与力の人事（PLAN_v3 2-5・engine/homenjin.ts）: 恩賞と、方面の城の城主に据える
+function homenActs(st: GameState, g: General) {
+  const ob = HJ.onshoBlock(st, g); if (ob === '方面を任されていない' || ob === '方面の与力だけ') return '';
+  const on = `<button class="hr-btn sm" data-h="hj-on" data-id="${g.id}" ${ob ? `disabled title="${esc(ob)}"` : ''}>恩賞（方面の蔵から${HJ.HJIN.ONSHO}貫・心服${SP.shinOf(st, g)}）</button>`;
+  const gov = HJ.govSeats(st).filter((c) => c.governor !== g.id).map((c) => { const why = HJ.govBlock(st, g, c), cur = c.governor ? st.generals[c.governor] : null; return `<button class="hr-btn sm" data-h="hj-gov" data-id="${g.id}:${c.i}" ${why ? `disabled title="${esc(why)}"` : ''}>${esc(c.name)}の城主に（今${cur ? esc(cur.name) : 'なし'}）</button>`; }).join('');
+  return `<span class="hr-rel">方面の与力</span>${on}${gov}`;
+}
 function personActs(st: GameState, g: General) {
   if (g.id === st.hero!.yorioya && YO.yoriAway(st, g)) return `${YO.needsYori(st) ? meiBtn(st, true) : ''}<span class="hr-rel">寄親（${g.status === 'army' ? '出陣中' : `${esc(st.castles[g.loc].name)}にいる`}）</span><button class="hr-btn sm" data-h="fumi" ${(st.hero as { fumi?: number }).fumi === st.turn ? 'disabled title="文は月に一度"' : ''}>文を送る（月に一度・親しさが少し上がる）</button>`;
   const me = H.heroOf(st)!, v = st.hero!.rel[g.id] ?? 0;
-  return `${KS.canRecruit(st, g) || KS.canPoach(st, g) || (RP.isRonin(st) && g.status === 'ronin' && !RP.isFollower(st, g)) || YO.yorikoOf(st).includes(g) ? '<button class="hr-btn sm ghost" data-h="fk-open">人材の窓で（召し抱え・引き抜き・推挙）</button>' : ''}${(() => { if (!CR.freeHero(st) || g.clan !== me.clan || v < PL.EN.PACT_REL || (st.hero!.retainers ?? []).includes(g.id) || g.id === H.lordOf(st)?.id) return ''; const why = PL.pactBlock(st, g); return why === '約束を取りつけてある' ? '<span class="hr-rel">謀反の味方</span>' : `<button class="hr-btn sm" data-h="pact" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>内々に誘う</button>`; })()}${(() => { if (!CR.freeHero(st) || st.hero!.wife || !st.hero!.ie || g.clan !== me.clan || g.rank > FA.FAM.WED_RANK || (st.year - (g.born ?? st.year - 30)) < FA.FAM.WED_AGE || v < 30) return ''; const why = FA.wedBlock(st, g); return `<button class="hr-btn sm" data-h="wed" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>縁組を申し込む</button>`; })()}${(() => { const k = CR.freeHero(st) ? SK.masterSkill(g) : null; if (!k || g.status === 'young') return ''; const why = SK.skillBlock(st, k, g); return `<button class="hr-btn sm" data-h="mstudy" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(SK.SKILL_DESC[k])}"`}>師事を願う（${SK.SKILL_NAME[k]}・${SK.masterCap(g)}段まで）</button>`; })()}${(() => { if (!YO.needsYori(st) || g.clan !== me.clan || g.rank > 1 || g.id === H.lordOf(st)?.id) return ''; if (g.id === st.hero!.yorioya) return `${meiBtn(st, false)}<span class="hr-rel">寄親</span>`; const why = YO.switchBlock(st, g); return `<button class="hr-btn sm" data-h="yori-sw" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>寄親に願う</button>`; })()}<button class="hr-btn sm" data-h="visit" data-id="${g.id}">訪ねる</button>${giftBtns(st, g)}`;
+  return `${homenActs(st, g)}${KS.canRecruit(st, g) || KS.canPoach(st, g) || (RP.isRonin(st) && g.status === 'ronin' && !RP.isFollower(st, g)) || YO.yorikoOf(st).includes(g) ? '<button class="hr-btn sm ghost" data-h="fk-open">人材の窓で（召し抱え・引き抜き・推挙）</button>' : ''}${(() => { if (!CR.freeHero(st) || g.clan !== me.clan || v < PL.EN.PACT_REL || (st.hero!.retainers ?? []).includes(g.id) || g.id === H.lordOf(st)?.id) return ''; const why = PL.pactBlock(st, g); return why === '約束を取りつけてある' ? '<span class="hr-rel">謀反の味方</span>' : `<button class="hr-btn sm" data-h="pact" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>内々に誘う</button>`; })()}${(() => { if (!CR.freeHero(st) || st.hero!.wife || !st.hero!.ie || g.clan !== me.clan || g.rank > FA.FAM.WED_RANK || (st.year - (g.born ?? st.year - 30)) < FA.FAM.WED_AGE || v < 30) return ''; const why = FA.wedBlock(st, g); return `<button class="hr-btn sm" data-h="wed" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>縁組を申し込む</button>`; })()}${(() => { const k = CR.freeHero(st) ? SK.masterSkill(g) : null; if (!k || g.status === 'young') return ''; const why = SK.skillBlock(st, k, g); return `<button class="hr-btn sm" data-h="mstudy" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(SK.SKILL_DESC[k])}"`}>師事を願う（${SK.SKILL_NAME[k]}・${SK.masterCap(g)}段まで）</button>`; })()}${(() => { if (!YO.needsYori(st) || g.clan !== me.clan || g.rank > 1 || g.id === H.lordOf(st)?.id) return ''; if (g.id === st.hero!.yorioya) return `${meiBtn(st, false)}<span class="hr-rel">寄親</span>`; const why = YO.switchBlock(st, g); return `<button class="hr-btn sm" data-h="yori-sw" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>寄親に願う</button>`; })()}<button class="hr-btn sm" data-h="visit" data-id="${g.id}">訪ねる</button>${giftBtns(st, g)}`;
 }
 // 槍働きの盤の駒の色: 味方は自家の色、敵はその合戦の敵将の家の色
 const banColors = (st: GameState, foe?: string) => { const me = H.heroOf(st)!, fc = foe ? st.generals[foe]?.clan : null; return { me: me.clan ? st.clans[me.clan]?.color : undefined, foe: fc ? st.clans[fc]?.color : undefined }; };
@@ -804,6 +814,17 @@ function castleHtml(st: GameState) {
   const c = M.canGovern(st) ? st.castles[st.hero!.town] : null;
   return `${c ? `<button class="hr-spot main" data-h="ryo-open" data-id="${c.i}"><b>城の政 ― ${esc(c.name)}</b><span>開発・商業・新田・普請・見回りなど</span></button>` : '<p class="hr-none">城の政は上の「内政」（領の窓）から。</p>'}<button class="hr-spot dim" data-h="pane" data-id="spots"><b>城下へ戻る</b><span></span></button>`;
 }
+// 方面の陣立て（PLAN_v3 2-5・engine/homenjin.ts）: 方針と目標、部隊ごとの下知
+function jinHtml(st: GameState, f: Front, arms: Army[]) {
+  const pol = (['attack', 'defend', 'build'] as const).map((p) => `<button class="hr-btn sm${f.policy === p ? ' on' : ''}" data-h="hj-pol" data-id="${p}">${R.FRONT_POLICY_NAME[p]}</button>`).join('');
+  const tg = f.policy === 'attack' ? `<p class="hr-note">攻略目標: ${[...HJ.jinClans(st).map((c) => [`clan:${c}`, `${clanName(st, c)}家`]), ...HJ.jinCastles(st).slice(0, 6).map((c) => [`castle:${c.i}`, c.name])].map(([k, n]) => `<button class="hr-btn sm${f.target === k ? ' on' : ''}" data-h="hj-tgt" data-id="${k}">${esc(n)}</button>`).join('') || '届く敵がいない'}</p>` : '';
+  const sel = jinSel !== null ? arms.find((a) => a.id === jinSel) : undefined;
+  const rows = arms.map((a) => { const g = st.generals[a.main], sb = SP.shinMoveBlock(st, a.main);
+    return `<p class="hr-note">${esc(g?.name ?? '？')}隊 ${a.troops.toLocaleString('ja-JP')}人・${esc(HJ.gekoLabel(st, a))}${(st.orders ?? []).some((o) => o.army === a.id) ? '・攻めかかる' : ''}${sb ? '・渋っている' : ''} <button class="hr-btn sm" data-h="hj-sel" data-id="${a.id}">下知</button></p>`; }).join('');
+  const pick = sel ? `<div class="hr-pa" style="flex-wrap:wrap"><p class="hr-dsub">${esc(st.generals[sel.main]?.name ?? '')}隊の行き先</p>${HJ.jinCastles(st).slice(0, 8).map((c) => `<button class="hr-btn sm" data-h="hj-geko" data-id="${c.i}">${esc(c.name)}（${esc(clanName(st, c.owner!))}）</button>`).join('') || '<span class="hr-none">届く敵の城がない</span>'}<button class="hr-btn sm" data-h="hj-geko" data-id="-1">下知を解く</button><button class="hr-btn sm" data-h="hj-sel" data-id="-1">やめる</button></div>` : '';
+  return `<h4 class="hr-sub">陣立て</h4><p class="hr-note">方針: ${pol}</p>${tg}${jinMsg ? `<p class="hr-bldres">${esc(jinMsg)}</p>` : ''}
+    <h4 class="hr-sub">軍勢</h4>${arms.length ? rows + pick + '<p class="hr-dsub">下知した部隊は、月の初めにその城へ向かい、着けば攻めかかる。下知のない部隊は方針に従う（攻略なら目標の近くの城から陣触する）</p>' : '<p class="hr-none">方面の軍勢はまだない（方針を攻略にすると、月の初めに目標の近くの城から陣触する）</p>'}`;
+}
 // 方面の差配（方面軍団長）と、主家との縁（謀反・出奔）
 let rebelArm = 0, leaveArm = false;
 function homenHtml(st: GameState) {
@@ -812,10 +833,10 @@ function homenHtml(st: GameState) {
   if (f) {
     const arms = FR.frontArmies(st, f);
     body = `<h4 class="hr-sub">方面（${f.castles.length}城）</h4><p class="hr-note">${f.castles.map((i) => `${esc(st.castles[i].name)}${st.castles[i].owner === me.clan ? '' : '（失）'}`).join('・')}</p>
-      <h4 class="hr-sub">軍勢</h4>${arms.length ? arms.map((a) => `<p class="hr-note">${esc(st.generals[a.main]?.name ?? '？')}隊 ${a.troops.toLocaleString('ja-JP')}人${(st.orders ?? []).some((o) => o.army === a.id) ? '・出陣中' : ''}</p>`).join('') : '<p class="hr-none">方面の軍勢はまだない（月の初めに城兵から立てる）</p>'}
-      <h4 class="hr-sub">与力の心服</h4>${HS.yorikiOf(st).length ? HS.yorikiOf(st).map((g) => { const n = SP.shinOf(st, g); return `<p class="hr-note">${esc(g.name)} ― ${SP.shinLabel(n)}（心服${n}・親しさ${st.hero!.rel[g.id] ?? 0}・主家への恩${Math.round(g.on ?? 60)}）</p>`; }).join('') + '<p class="hr-dsub">心服が60を割ると下知を渋ることがあり、30を割ると病と称して陣触に応じないことがある。恩賞・茶会・先鋒の願いを容れて上げる</p>' : '<p class="hr-note">与力はいない</p>'}
+      ${jinHtml(st, f, arms)}
+      <h4 class="hr-sub">与力の心服</h4>${HS.yorikiOf(st).length ? HS.yorikiOf(st).map((g) => { const n = SP.shinOf(st, g); return `<p class="hr-note"><button class="hr-btn sm ghost" data-h="meet" data-id="${g.id}">${esc(g.name)}</button> ― ${SP.shinLabel(n)}（心服${n}・親しさ${st.hero!.rel[g.id] ?? 0}・主家への恩${Math.round(g.on ?? 60)}）</p>`; }).join('') + '<p class="hr-dsub">心服が60を割ると下知を渋ることがあり、30を割ると病と称して陣触に応じないことがある。恩賞・茶会・先鋒の願いを容れて上げる</p>' : '<p class="hr-note">与力はいない</p>'}
       ${(() => { const u = HS.homenUtagaiOf(st); return u.why.length ? `<h4 class="hr-sub">主君の疑いの種（毎月+${u.n}）</h4>${u.why.map((w) => `<p class="hr-note">${esc(w)}</p>`).join('')}` : ''; })()}
-      <h4 class="hr-sub">方面の目標</h4><p class="hr-note">${esc(HS.goalText(st) ?? 'まだ言い渡されていない（評定で主君から言い渡される）')}</p><p class="hr-note">方面の政・陣立て・出陣は「方面を治める」（大名の画面）で、大名と同じように行う。攻め先の縛りはなく、目標勢力から落とした城は方面に、ほかの家の城は主家の直轄に入る。</p>`;
+      <h4 class="hr-sub">方面の目標</h4><p class="hr-note">${esc(HS.goalText(st) ?? 'まだ言い渡されていない（評定で主君から言い渡される）')}</p><p class="hr-note">方面の政は「内政」（領の窓）で、方面の城すべてを方面の蔵から。攻め先の縛りはなく、目標勢力から落とした城は方面に、ほかの家の城は主家の直轄に入る。</p>`;
   }
   const rb = CR.canRebel(st);
   const lord = me.clan ? clanName(st, me.clan) : '';
@@ -1042,6 +1063,7 @@ let toRyoshuUI: ((st: GameState) => void) | null = null;
 let pendRyo = false; // 城を預かったばかり（場面・報告を閉じたら領主の画面へ）
 export function setRyoshu(f: (st: GameState) => void) { toRyoshuUI = f; }
 function maybeRyoshu(st: GameState, force = false): boolean {
+  if (RY.homenOnHero(st)) { RY.leaveForHomen(st); return false; } // 方面軍団長は武将の画面のまま（PLAN_v3 2-5）
   if (!toRyoshuUI || !(CR.freeHero(st) ? CR.hasStep(st, 'shiro') : force && TH.storyRyoOk(st)) || st.hero!.over || !H.heroOf(st)!.clan) return false; // 利家の物語は第四部で、自分で押した時だけ
   if (st.hero!.out && !force) return false; // 城下に出ている間は、自分で「領へ戻る」まで
   if (H.inArmy(st) || HA.leading(st)) return false;
@@ -1171,7 +1193,7 @@ function onClick(e: Event) {
   if (h === 'pane') dlg = null;
   if (h === 'pane') { if (id === 'tabi') recenter = true; pane = id as typeof pane; render(); return; }
   if (h === 'hikinuki') { void act(() => KS.poach(s!, id), 'yashiki'); return; }
-  if (h === 'meet') { dlg = { kind: 'person', id }; say = null; render(); showDlg(); return; }
+  if (h === 'meet') { pMsg = ''; dlg = { kind: 'person', id }; say = null; render(); showDlg(); return; }
   if (h === 'dlg-close') { if (dlg?.kind === 'bld' && !say?.hold) say = null; dlg = null; render(); return; } // 建物の窓で見た結果は、閉じたら町に残さない
   if (h === 'bld') { dlg = { kind: 'bld', id: id as MC.Bld }; say = null; render(); showDlg(); return; } // 町の建物: その建物でできることの窓
   if (h === 'cat') { onCat(s, id as Cat); return; } // 画面上部の札
@@ -1272,6 +1294,12 @@ function onClick(e: Event) {
     const r = ATM.decideAtome(st, id as ATM.AtomeWay); H.note(st, r.text); save();
     if (r.lord) { inherit(st, [r.text]); return; }
     say = { text: r.text, hold: true }; render(); return; }
+  if (h === 'hj-pol') { jinMsg = HJ.jinPolicy(s, id as 'attack' | 'defend' | 'build', null).text; H.note(s, jinMsg); save(); render(); return; }
+  if (h === 'hj-tgt') { jinMsg = HJ.jinPolicy(s, 'attack', id).text; H.note(s, jinMsg); save(); render(); return; }
+  if (h === 'hj-sel') { jinSel = +id < 0 ? null : +id; jinMsg = ''; render(); return; }
+  if (h === 'hj-geko') { if (jinSel === null) return; const r = HJ.geko(s, jinSel, +id < 0 ? null : +id); jinMsg = r.text; if (r.ok) { H.note(s, r.text); jinSel = null; } save(); render(); return; }
+  if (h === 'hj-on') { const g = s.generals[id]; if (!g) return; const r = HJ.onsho(s, g); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; }
+  if (h === 'hj-gov') { const [gid, ci] = id.split(':'); const g = s.generals[gid]; if (!g) return; const r = HJ.setHomenGov(s, g, s.castles[+ci]); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; }
   if (h === 'kachu-open') { dlg = { kind: 'kachu' }; kachuSel = null; kachuMsg = ''; say = null; render(); showDlg(); return; }
   if (h === 'kachu-pick') { kachuSel = id; render(); return; }
   if (h === 'kachu-back') { kachuSel = null; render(); return; }
@@ -1361,6 +1389,7 @@ export const CSS = `
 #hero .hr-btn.primary{background:#c4432a;border-color:#dc5a3e;color:#fff}
 #hero .hr-btn.ghost{background:transparent}
 #hero .hr-btn.sm{padding:4px 9px;font-size:12px}
+#hero .hr-btn.on{background:#3a2c18;border-color:#cfa95e;color:#f3d79a}
 .hr-pick{max-width:980px;margin:0 auto;padding:18px 16px 40px}
 .hr-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .hr-tag{color:#cfa95e;font-size:12px;letter-spacing:.1em}

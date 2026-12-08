@@ -313,6 +313,7 @@ export async function runClanAI(s: GameState, clan: string) {
   const net = supplyNet(s, clan);
   for (const a of armies) {
     if (!s.armies[a.id] || s.over) continue;
+    if (a.geko !== undefined) continue; // 方面軍団長（主人公）の下知を受けた部隊は、方面の差配（fronts.ts）で動く
     if (aiFeast(s, a)) continue; // 士気の落ちた部隊は酒宴で立て直す
     if (!a.routed && a.troops >= d.rotation * a.departTroops && (await tryAttack(s, a))) continue;
     // 自城の籠城: 敵が隣接し、城にいるなら動かない
