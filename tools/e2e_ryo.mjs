@@ -36,10 +36,10 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id]; const g = Object.values(s.generals).find((x) => x.clan === me.clan && x.id !== me.id && x.status === 'free'); g.bugyo = '@' + me.id; s.hero.sashi = undefined; });
   await p.click('#hero [data-h="cat"][data-id="naisei"]').catch(() => {}); await p.waitForTimeout(150);
   const te = await teOf(); console.log(vp.tag, '奉行を置いて', te); if (te !== '手数 4／4') errors.push(vp.tag + ' 奉行で手数が増えない');
-  // 蔵の出し入れ
-  const g0 = await p.evaluate(() => window.__hero.hero.kura.gold);
-  await p.click('#hero [data-h="kura-in"]'); await p.waitForTimeout(100);
-  const g1 = await p.evaluate(() => window.__hero.hero.kura.gold); console.log(vp.tag, '蔵', g0, '→', g1); if (g1 !== g0 + 500) errors.push(vp.tag + ' 蔵に入らない');
+  // 家の蔵は一つ（第5段）: 出し入れの札はなく、窓の見出しは家の蔵
+  const kb = await p.$('#hero [data-h="kura-in"], #hero [data-h="kura-out"]'); if (kb) errors.push(vp.tag + ' 手元と蔵の出し入れの札が残っている');
+  const kh = await p.$eval('#hero .hr-dlg h4.hr-sub', (e) => e.textContent).catch(() => ''); console.log(vp.tag, '見出し', kh);
+  if (!kh.includes('家の蔵')) errors.push(vp.tag + ' 領の窓に家の蔵が出ない');
   await p.close();
 }
 console.log('errors', errors);
