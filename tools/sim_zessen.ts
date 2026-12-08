@@ -7,6 +7,8 @@ import * as RK from '../src/engine/roninkake';
 import * as KK from '../src/engine/kumikake';
 import '../src/engine/zessenUse';
 import { lordHere } from '../src/engine/career';
+import * as KEI from '../src/engine/keiryaku';
+import * as BN from '../src/engine/ban';
 const errs: string[] = [];
 const s: any = newGame('oda', 'normal', 2, '1560');
 H.startHero(s, 'shibata_katsuie');
@@ -57,5 +59,15 @@ else {
   const t = RK.takeLast(); console.log('目通りの結果', t);
   if (!t) errs.push('目通りの舌戦の決着が仕官に渡らない');
 }
+// 計略は一つの決まり（keiryaku.ts）: 盤の虚報・合戦の虚報・調略・物見の見破りが、これまでの式と同じ値
+const old = (p0: number, lo: number, hi: number, a: number, d: number, x = 0) => Math.max(lo, Math.min(hi, p0 + (a - d) / 100 + x));
+for (const [a, d] of [[90, 30], [60, 60], [40, 95], [75, 50]]) {
+  if (KEI.keiChance('kyoho', 'ban', a, d) !== old(0.4, 0.1, 0.8, a, d)) errs.push('盤の虚報の見込みが変わった');
+  if (KEI.keiChance('kyoho', 'kassen', a, d, 0.1) !== old(0.25, 0.1, 0.6, a, d, 0.1)) errs.push('合戦の虚報の見込みが変わった');
+  if (KEI.keiChance('choryaku', 'kassen', a, d, 0.05) !== old(0.15, 0.05, 0.6, a, d, 0.05)) errs.push('調略の見込みが変わった');
+  if (KEI.keiChance('minuku', 'kassen', a, d) !== old(0.3, 0.1, 0.7, a, d)) errs.push('見破りの見込みが変わった');
+}
+if (KEI.kyohoUses(59) !== 0 || KEI.kyohoUses(60) !== 1 || KEI.kyohoUses(90) !== 3 || KEI.choUses(80) !== 2) errs.push('計略の回数が変わった');
+const pa: any = { int: 80 }, pd: any = { int: 40 }; if (BN.kyohoChance(pa, pd) !== KEI.keiChance('kyoho', 'ban', 80, 40)) errs.push('盤が計略の決まりを呼んでいない');
 console.log(errs.length ? 'NG\n' + errs.join('\n') : 'OK');
 if (errs.length) process.exit(1);

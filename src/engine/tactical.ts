@@ -1,5 +1,6 @@
 // 合戦（戦術ヘックス）: 野戦と攻城戦
 // 戦略マップで攻撃が起きると、別のヘックスマップで部隊を動かして決着をつける。
+import { choUses, fukuheiOk, keiChance, kyohoUses, recoverP } from './keiryaku';
 import { childrenOf, directOf, membersOf } from './corps';
 import { HEXES } from './map';
 import type { Target } from './move';
@@ -585,11 +586,11 @@ export function preview(t: Tactical, u: TUnit, e: TUnit, charge: boolean, ranged
 }
 
 export const chargeMult = (t: Tactical, tile: number) => (t.tiles[tile] === 'P' ? R.CHARGE_PLAIN : R.CHARGE_ROUGH);
-export const isAmbush = (t: Tactical, u: TUnit, e: TUnit) => t.tiles[u.tile] === 'F' && u.int - e.int >= TR.AMBUSH_GAP;
+export const isAmbush = (t: Tactical, u: TUnit, e: TUnit) => fukuheiOk(t.tiles[u.tile] === 'F', u.int, e.int); // 計略は一つの決まり（keiryaku.ts）
 
 function attackPower(t: Tactical, u: TUnit, e: TUnit, charge: boolean, noFlank = false) {
   let p = power(t, u) * (charge ? chargeMult(t, e.tile) : 1);
-  if (t.tiles[u.tile] === 'F' && u.int - e.int >= TR.AMBUSH_GAP) p *= TR.AMBUSH; // 伏兵
+  if (isAmbush(t, u, e)) p *= TR.AMBUSH; // 伏兵
   if (t.tiles[u.tile] === 'H' && t.tiles[e.tile] !== 'H' && !CASTLE_TILE.has(t.tiles[e.tile])) p *= TR.HIGH; // 斜面から城を見上げても高所の利はない
   if (t.tiles[u.tile] === 'R') p *= TR.IN_RIVER;
   const flank = tNeighbors(t, e.tile).map((j) => unitAt(t, j)).filter((x) => x && x.side === u.side && x.id !== u.id && !x.routed).length;
@@ -868,7 +869,7 @@ function startPhase(t: Tactical, side: Side, s?: GameState) {
     u.moved = false; u.acted = false;
     u.mp = u.routed ? TR.ROUTED_MP : TR.MP;
     u.cmd = false;
-    if (u.confused > 0 && u.kby && s) { const g = u.general ? s.generals[u.general] : null; if (rand(s) < Math.max(0, ((g?.bra ?? 40) - KYO.REC0) / 100)) { u.confused = 0; u.kby = false; u.kcalm = t.turn; t.log.push(`${u.name}は早くも立ち直った。`); } } // 虚報の乱れ: 武勇しだいで早く立ち直る
+    if (u.confused > 0 && u.kby && s) { const g = u.general ? s.generals[u.general] : null; if (rand(s) < recoverP(g?.bra ?? 40)) { u.confused = 0; u.kby = false; u.kcalm = t.turn; t.log.push(`${u.name}は早くも立ち直った。`); } } // 虚報の乱れ: 武勇しだいで早く立ち直る
     if (u.confused > 0) { u.confused--; if (!u.confused && u.kby) { u.kby = false; u.kcalm = t.turn; } }
   }
   const c = t.cmd?.[side];
@@ -935,7 +936,7 @@ export function doScout(t: Tactical, s: GameState, side: Side, tile: number): st
   const myInt = Math.max(40, ...t.units.filter((u) => !u.out && u.side === side && u.general).map((u) => u.int));
   // 伏兵は物見の中心とその隣にいるときだけ見破れる
   const found = t.units.filter((u) => !u.out && u.side !== side && u.hidden && tDist(t, u.tile, tile) <= 1
-    && rand(s) < Math.max(0.1, Math.min(0.7, 0.3 + (myInt - u.int) / 100)));
+    && rand(s) < keiChance('minuku', 'kassen', myInt, u.int));
   for (const u of found) u.hidden = false;
   const seen = t.units.filter((u) => !u.out && u.side !== side && tDist(t, u.tile, tile) <= R.SCOUT_RADIUS).length;
   noteSeen(t, side);
@@ -1009,14 +1010,14 @@ export function setupKyo(t: Tactical, s: GameState) {
   if (t.kyo) return;
   const pick = (side: Side) => {
     const g = t.units.filter((u) => u.side === side && !u.out && u.general && (u.hq || traitOf(s.generals[u.general]) === 'gunshi')).map((u) => s.generals[u.general!]).sort((a, b) => b.int - a.int)[0];
-    return { who: g?.id ?? null, int: g?.int ?? 0, left: g && g.int >= KYO.MIN ? Math.floor((g.int - KYO.BASE) / KYO.PER) : 0, at: -1 };
+    return { who: g?.id ?? null, int: g?.int ?? 0, left: g ? kyohoUses(g.int) : 0, at: -1 };
   };
   t.kyo = { A: pick('A'), D: pick('D') };
 }
 const leadInt = (t: Tactical, side: Side) => { const hq = t.units.find((u) => u.side === side && u.hq && u.general && !u.out); return hq ? hq.int : t.kyo?.[side].int || 50; };
 export const unitInt = (t: Tactical, u: TUnit) => (u.general ? u.int : Math.round(KYO.MOB0 + leadInt(t, u.side) * KYO.MOB));
 export const kyoTargets = (t: Tactical, side: Side): TUnit[] => t.units.filter((u) => u.side !== side && !u.out && !u.routed && u.confused <= 0 && u.kcalm !== t.turn && !u.hidden);
-export function kyoChance(t: Tactical, side: Side, e: TUnit) { const k = t.kyo![side]; const bonus = t.kind === 'siege' && side === 'A' && e.role === 'garrison' ? KYO.SIEGE_IN : 0; return Math.max(KYO.LO, Math.min(KYO.HI, KYO.P0 + (k.int - unitInt(t, e)) / 100 + bonus)); }
+export function kyoChance(t: Tactical, side: Side, e: TUnit) { const k = t.kyo![side]; const bonus = t.kind === 'siege' && side === 'A' && e.role === 'garrison' ? KYO.SIEGE_IN : 0; return keiChance('kyoho', 'kassen', k.int, unitInt(t, e), bonus); }
 export const kyoUser = (t: Tactical, side: Side) => { const k = t.kyo?.[side]; return k?.who ? t.units.find((u) => u.side === side && !u.out && !u.routed && u.general === k.who) ?? null : null; };
 export const kyoReady = (t: Tactical, side: Side) => !!t.kyo && t.kyo[side].left > 0 && t.kyo[side].at !== t.turn && !!kyoUser(t, side) && !t.over;
 export const kyoExpect = (t: Tactical, side: Side) => kyoTargets(t, side).reduce((x, e) => x + kyoChance(t, side, e), 0);
@@ -1058,7 +1059,7 @@ export function choChance(t: Tactical, s: GameState, side: Side, e: TUnit): numb
   const win = pw(side) >= CHO.WIN_RATIO * pw(side === 'A' ? 'D' : 'A') ? CHO.WIN : 0;
   const pres = myClan && their ? (presOf(s, myClan) - presOf(s, their)) / 200 : 0;
   const outer = g.formerClan || g.tozama || g.outer ? CHO.OUTER : 0;
-  return Math.max(CHO.LO, Math.min(CHO.HI, CHO.P0 + (me.int - g.int) / 100 + R.onPlot(onOf(g)) + outer + (goodBondOf(me, g) ? R.BOND_PLOT : 0) + pres + win));
+  return keiChance('choryaku', 'kassen', me.int, g.int, R.onPlot(onOf(g)) + outer + (goodBondOf(me, g) ? R.BOND_PLOT : 0) + pres + win);
 }
 export function choTargets(t: Tactical, s: GameState, side: Side): TUnit[] {
   return t.units.filter((u) => u.side !== side && !u.out && !u.routed && u.general && !u.hq && (u.role === 'main' || u.role === 'deputy') && !u.cho && !u.turned && (() => { const g = s.generals[u.general!]; return !g.kin && g.id !== s.hero?.id && !Object.values(s.clans).some((c) => c.leader === g.id); })());
@@ -1066,7 +1067,7 @@ export function choTargets(t: Tactical, s: GameState, side: Side): TUnit[] {
 export const choReady = (t: Tactical, side: Side) => !!t.choLeft && t.choLeft[side] > 0 && t.turn === 1 && !t.over && !!kyoUser(t, side);
 export function setupCho(t: Tactical, s: GameState) {
   if (t.choLeft) return;
-  const n = (side: Side) => { const k = t.kyo?.[side]; return k?.who && k.int >= CHO.MIN ? (k.int >= CHO.TWO ? 2 : 1) : 0; };
+  const n = (side: Side) => { const k = t.kyo?.[side]; return k?.who ? choUses(k.int) : 0; };
   t.choLeft = { A: n('A'), D: n('D') };
   for (const u of t.units) { const g = u.general ? s.generals[u.general] : null; const pl = g ? pledgeOf(s, g) : null; if (!pl) continue; const side: Side | null = pl.clan === t.attackerClan && u.side === 'D' ? 'A' : pl.clan === t.defenderClan && u.side === 'A' ? 'D' : null; if (side && !u.hq) { u.cho = 'turn'; u.choSide = side; (g as typeof g & { pledge?: unknown }).pledge = undefined; } } // 離反工作で内通を約した将: 合戦の始めに寝返りの約束
   for (const side of ['A', 'D'] as Side[]) if (side !== t.playerSide) aiCho(t, s, side); // 自動の側は合戦の始めに掛ける

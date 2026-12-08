@@ -4,6 +4,7 @@
 // 名のない兵の腕は、その側の大将（味方は主人公、敵は名のある将）の統率で決まる。反撃できるのは隣接攻撃の駒だけ。
 // 地形: 柵・矢盾（通れない。弓・鉄砲は越えて撃てる。野の障害物は矢盾、砦と鉄砲備えは柵）・林（その中の駒は弓・鉄砲の傷が半分）・川（足が2つ要る）・丘（その上から攻めると+2）
 // 全体の勝ち負けは本体の合戦が決める。盤では自分の働き（手柄）を競う。乱数は盤ごとの種から（同じ種なら同じ流れ）
+import { keiChance, kyohoUses, recoverP } from './keiryaku';
 import { TRAITS } from '../data/traits';
 export type BKind = 'kiba' | 'ashi' | 'yumi' | 'teppo';
 export type BSide = 'me' | 'foe';
@@ -78,7 +79,7 @@ export function makePiece(id: number, side: BSide, kind: BKind, w: Who | null, x
   return {
     id, side, kind, name: w?.name ?? `${side === 'me' ? '味方' : '敵'}の${K.name}`, gid: w?.gid, hero: w?.hero, sho: w?.sho, rival: w?.rival, npc: w?.npc || w?.rival, art: w?.art,
     hp, maxhp, atk, def, int: w?.int ?? Math.round(KY.MOB_INT0 + leadInt * KY.MOB_INT), mov: w?.mov ?? K.mov, rmin: K.rmin, rmax: K.rmax, crit: BAN.CRIT_BASE + (w?.yari ?? 0) * BAN.CRIT_YARI + (kensei ? PIECE.KENSEI_CRIT : 0),
-    x, y, moved: false, acted: false, alive: true, kyoho: w && w.int >= KY.MIN ? Math.floor((w.int - KY.BASE) / KY.PER) : 0, // 虚報は知略60からの武将だけ（知略60で1回・75で2回・90で3回）
+    x, y, moved: false, acted: false, alive: true, kyoho: w ? kyohoUses(w.int) : 0, // 虚報は知略60からの武将だけ（知略60で1回・75で2回・90で3回）
     bra: w ? w.bra + (w.yari ?? 0) * 4 : 40, // 一騎討ちに使う武勇（武芸一段で+4）
   };
 }
@@ -243,8 +244,8 @@ function spawn(b: Ban, list: BanSetup['foe']): string[] {
 // 掛かった駒は最大2手乱れる。乱れた駒は自分の手番のはじめに (武勇−40)÷100 の見込みで我に返る。我に返った直後の一手は掛からない
 // 虚報は手番を使わない（一手に一度。使ったあとも動いて攻められる）。乱れた敵がその間に討たれたら、乱した主人公に手柄+1
 export const KY = { MIN: 60, BASE: 45, PER: 15, P0: 0.4, LO: 0.1, HI: 0.8, TURNS: 2, MOB_INT0: 20, MOB_INT: 0.4, REC0: 40, TEGARA: 1, AI_EXPECT: 1.2, AI_NEAR: 3 };
-export const kyohoChance = (a: Piece, d: Piece) => Math.max(KY.LO, Math.min(KY.HI, KY.P0 + (a.int - d.int) / 100));
-export const recoverChance = (p: Piece) => Math.max(0, (p.bra - KY.REC0) / 100);
+export const kyohoChance = (a: Piece, d: Piece) => keiChance('kyoho', 'ban', a.int, d.int); // 計略は一つの決まり（keiryaku.ts）
+export const recoverChance = (p: Piece) => recoverP(p.bra);
 export const kyohoReady = (b: Ban, a: Piece) => a.alive && a.kyoho > 0 && !a.confused && a.dazed !== b.turn && a.kyoAt !== b.turn;
 export const kyohoTargets = (b: Ban, a: Piece): Piece[] => (kyohoReady(b, a) ? b.pieces.filter((o) => o.alive && !o.gone && o.side !== a.side && !o.confused && o.calm !== b.turn) : []);
 export const kyohoExpect = (b: Ban, a: Piece) => kyohoTargets(b, a).reduce((t, d) => t + kyohoChance(a, d), 0);
