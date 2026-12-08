@@ -45,13 +45,15 @@ export function rihanTargets(s: GameState, clan: string): General[] {
     && ['free', 'governor', 'army', 'camp', 'bugyo', 'tsukai'].includes(g.status) && (() => { const h = at(g); return h !== undefined && from.some((f) => hexDist(f, h) <= R.hx(RIHAN.RANGE)); })());
 }
 // 一度の工作の見込み
+// 国衆の心服（kuni.ts）: 低いほど調略に乗りやすい（(50−心服)÷200）。循環を避けて値だけ読む
+const kunishuRihan = (t: General) => { const k = (t as General & { kshin?: number }).kshin; return k === undefined ? 0 : (50 - k) / 200; };
 export function rihanChance(s: GameState, w: General, t: General, how: RihanHow, clan: string): number {
   const due = Math.max(0, Math.round(t.merit - (t.paid ?? t.merit)));
   const outer = t.formerClan || t.tozama || t.outer ? RIHAN.OUTER : 0;
   const bond = goodBondOf(w, t) ? RIHAN.BOND : 0;
   const kyuen = how === 'kyuen' && !bond && !(t.formerClan && t.formerClan === w.formerClan) ? -0.2 : 0; // 旧縁は、縁か同じ旧主がないと効きにくい
   const mt = t.clan ? metsukeOf(s, t.clan) : null, guard = mt ? Math.max(0, (mt.int - 50) / RIHAN.METSUKE) : 0;
-  const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + (presOf(s, clan) - presOf(s, t.clan)) / 200 + kyuen - guard;
+  const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + (presOf(s, clan) - presOf(s, t.clan)) / 200 + kyuen - guard + kunishuRihan(t);
   return Math.max(RIHAN.LO, Math.min(RIHAN.HI, p));
 }
 export const ripe = (t: General, clan: string) => onOf(t) < RIHAN.RIPE_ON && yoshimiOf(t, clan) >= RIHAN.RIPE_YO;

@@ -13,19 +13,25 @@ type KX = { kura?: { gold: number; food: number }; mode?: string; id: string; go
 const X = (s: GameState) => s.hero as unknown as KX;
 export const RYOKURA = { TAKE_KACHU: 2, MOVE: 500 }; // 蔵から手元へ取れば家中−2（一度ごと）。出し入れは500貫ずつ
 const manualFront = (s: GameState): Front | undefined => { const H = X(s); return H?.mode === 'ryoshu' ? (s.fronts ?? []).find((f) => f.manual && f.leader === H.id && !f.vacant) : undefined; };
+// 方面の預かり金（SPEC_v3 13.3・PLAN_v3 2-1）: 方面軍団長の間、領の蔵は方面の蔵（主家からの預かり）。どちらの画面でも同じ蔵を使う。
+// 自分の知行（家の蔵 H.kura）とは分け、方面の蔵から家の蔵へは移せない（家の蔵から方面へ足すのはよい）
+export const azuFront = (s: GameState): Front | undefined => { const H = X(s) as KX & { career?: { steps: string[] } }; if (!H || !(H.career?.steps ?? []).includes('homen') || tierOf(s) >= 8) return undefined; const f = homenOf(s); return f && !f.vacant ? f : undefined; };
+const purseFront = (s: GameState): Front | undefined => azuFront(s) ?? manualFront(s);
+export const ieKura = (s: GameState) => X(s)?.kura?.gold ?? 0;
 export const hasKura = (s: GameState) => !!X(s) && s.hero!.story !== 'toshiie' && tierOf(s) >= 4 && tierOf(s) <= 7;
-export function kuraGold(s: GameState): number { const f = manualFront(s); return f ? f.gold ?? 0 : X(s)?.kura?.gold ?? 0; }
-export function addKura(s: GameState, n: number) { const f = manualFront(s); if (f) f.gold = (f.gold ?? 0) + n; else { const H = X(s); (H.kura ??= { gold: 0, food: 0 }).gold += n; } }
+export function kuraGold(s: GameState): number { const f = purseFront(s); return f ? f.gold ?? 0 : X(s)?.kura?.gold ?? 0; }
+export function addKura(s: GameState, n: number) { const f = purseFront(s); if (f) f.gold = (f.gold ?? 0) + n; else { const H = X(s); (H.kura ??= { gold: 0, food: 0 }).gold += n; } }
 // 蔵で払う（足りなければ false）
 export function payKura(s: GameState, n: number): boolean { if (kuraGold(s) < n) return false; addKura(s, -n); return true; }
 // 画面を移る時の受け渡し: 武将→領主（領の蔵へ）・領主→武将（主人公の蔵へ）
-export function kuraToFront(s: GameState, f: Front) { const H = X(s); if (H?.kura?.gold) { f.gold = (f.gold ?? 0) + H.kura.gold; H.kura.gold = 0; } }
-export function kuraFromFront(s: GameState, f: Front) { const H = X(s); if (!H) return; (H.kura ??= { gold: 0, food: 0 }).gold += f.gold ?? 0; f.gold = 0; }
+export function kuraToFront(s: GameState, f: Front) { const H = X(s); if (azuFront(s) === f) return; if (H?.kura?.gold) { f.gold = (f.gold ?? 0) + H.kura.gold; H.kura.gold = 0; } }
+export function kuraFromFront(s: GameState, f: Front) { const H = X(s); if (!H) return; if (azuFront(s) === f) { const C = s.clans[s.generals[H.id].clan ?? '']; if (C) { C.gold += f.gold ?? 0; C.food += f.food ?? 0; } f.gold = 0; f.food = 0; return; } /* 方面の預かり金は主家へ返す */ (H.kura ??= { gold: 0, food: 0 }).gold += f.gold ?? 0; f.gold = 0; }
 // 手元と蔵の出し入れ（500貫ずつ）。蔵から取れば家中の不満が少し上がる
 export function moveKura(s: GameState, toKura: boolean): { ok: boolean; text: string } {
   const H = X(s), n = RYOKURA.MOVE;
   if (!hasKura(s)) return { ok: false, text: '城を預かってから' };
   if (toKura) { if (H.gold < n) return { ok: false, text: `手元に${n}貫がない` }; H.gold -= n; addKura(s, n); return { ok: true, text: `手元から領の蔵へ${n}貫を入れた（蔵${kuraGold(s)}貫）。` }; }
+  if (azuFront(s)) return { ok: false, text: '方面の蔵は主家からの預かり。私に手元へは取れない' };
   if (kuraGold(s) < n) return { ok: false, text: `蔵に${n}貫がない` };
   addKura(s, -n); H.gold += n; if (H.ie) H.ie.kachu = Math.max(0, H.ie.kachu - RYOKURA.TAKE_KACHU);
   return { ok: true, text: `領の蔵から${n}貫を手元へ取った（家中の不満がわずかに出た・家中−${RYOKURA.TAKE_KACHU}）。` };

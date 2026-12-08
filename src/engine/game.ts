@@ -1,4 +1,6 @@
 // ターン進行
+import { azukariMonth } from './azukari';
+import { kuniMonth } from './kuni';
 import { rihanMonth, shadows } from './rihan';
 import { monthlyCoalitions } from './coalition';
 import { monthlyBakufu } from './bakufu';
@@ -56,6 +58,8 @@ export async function endTurn(s: GameState) {
   monthEnd(s);
   monthlyWorks(s); // 新田開発・城の普請の進み
   fiefAccounts(s); // 領の蔵: 年貢・商いの8割と、領の兵の兵糧・給金・陪臣の恩賞
+  azukariMonth(s); // 方面の預かり金: 主家からの送り
+  kuniMonth(s); // 国衆の心服の移ろいと一揆の火種
   monthlyEmber(s);
   monthlyRanks(s);
   monthlyOn(s);

@@ -6,10 +6,13 @@ import { hexDist } from './map';
 import { pushKumi } from './kumiev';
 import * as R from './rules';
 import { addUtagai } from './ryoshin';
+import { azuReview } from './azukari';
+import { shinMonth, shinOf } from './shinpuku';
+import { okuriOf } from './azukari';
 import { addLog, castleKoku, clanName, garrisonMax, hostile, rand } from './state';
 import type { GameState, General } from './types';
 
-export const HOMEN = { SENPO_P: 0.08, SENPO_REL: 5, SENPO_NG: 3, SENPO_MORALE: 0.1, GOAL_N: 3, GOAL_RANGE: 6, GOAL_MONTHS: 36, WIN_REL: 3, LOST_REL: 5, ZAN_REL: 20, ZAN_P: 0.06, ZAN_UTA: 5, ZAN_FAVOR: 3, OK_FAVOR: 20, OK_FAME: 10, OK_MERIT: 100, NG_FAVOR: 15, HEI_P: 0.04, HEI_SHARE: 0.2, HEI_MIN: 500, HEI_OK: 5, HEI_NG: 8, HEI_NG_UTA: 5, FOLLOW: 60 };
+export const HOMEN = { SENPO_P: 0.08, SENPO_REL: 5, SENPO_NG: 3, SENPO_MORALE: 0.1, GOAL_N: 3, GOAL_RANGE: 6, GOAL_MONTHS: 36, WIN_REL: 3, LOST_REL: 5, ZAN_REL: 20, ZAN_P: 0.06, ZAN_UTA: 5, ZAN_FAVOR: 3, OK_FAVOR: 20, OK_FAME: 10, OK_MERIT: 100, NG_FAVOR: 15, HEI_P: 0.04, HEI_SHARE: 0.2, HEI_MIN: 500, HEI_OK: 5, HEI_NG: 8, HEI_NG_UTA: 5, HEI_OK_REL: 3, HEI_RIVAL: 1, HEI_RIVAL_MERIT: 20, FOLLOW: 60 };
 type Goal = { castles: number[]; until: number; clan: string };
 type HX = { homenGoal?: Goal; yorikiArmy?: Record<string, number>; shinEv?: { kind: string; turn: number; need?: number }; career?: { steps: string[] }; favor: number; fame?: number; rel: Record<string, number>; id: string; mode?: string; fuchu?: number; ryo?: number[] };
 const X = (s: GameState) => s.hero as unknown as HX;
@@ -65,6 +68,8 @@ export function homenMonth(s: GameState): string[] {
     else if (prev[g.id] !== undefined && !s.armies[prev[g.id]]) { H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - HOMEN.LOST_REL); rv.lost++; pushKumi(s, { k: 'yorikiLost', id: g.id }); out.push(`与力の${g.name}は率いていた部隊を失い、捨て駒にされたと恨んでいる（親しさ−${HOMEN.LOST_REL}）。`); }
   }
   H.yorikiArmy = now;
+  out.push(...shinMonth(s, ys)); // 与力の心服: 渋る・病と称する（shinpuku.ts）
+  { const u = homenUtagaiOf(s); if (u.n > 0) addUtagai(s, u.n); } // 疑いの積もり（一つにまとめた）
   const sour = ys.filter((g) => (H.rel[g.id] ?? 0) < HOMEN.ZAN_REL);
   if (sour.length && rand(s) < HOMEN.ZAN_P) { const g = sour[Math.floor(rand(s) * sour.length)]; pushKumi(s, { k: 'gonjo', id: g.id }); addUtagai(s, HOMEN.ZAN_UTA); H.favor = Math.max(0, H.favor - HOMEN.ZAN_FAVOR); out.push(`与力の${g.name}が、主君に方面の差配への不満を言上した（覚え−${HOMEN.ZAN_FAVOR}・疑い+${HOMEN.ZAN_UTA}）。`); }
   // 先鋒の願い（新しい出来事）: 目標がある間、月に8%で与力の一人が次の城攻めの先鋒を願い出る（ryokake.ts の場面で許すか退けるか）
@@ -98,10 +103,30 @@ export function heiObey(s: GameState): string {
   const cs = (f?.castles ?? []).map((i) => s.castles[i]).filter((c) => c.owner === clan).sort((a, b) => b.garrison - a.garrison);
   for (const c of cs) { if (left <= 0) break; const t = Math.min(left, Math.floor(c.garrison * 0.5)); c.garrison -= t; left -= t; }
   const lc = L ? s.castles[s.generals[L].loc] : null; if (lc && lc.owner === clan) lc.garrison = Math.min(garrisonMax(lc), lc.garrison + (need - left));
-  H.favor = Math.min(100, H.favor + HOMEN.HEI_OK);
-  return `主君の命に従い、方面から兵${need - left}を回した（主君の覚え+${HOMEN.HEI_OK}）。方面は手薄になった。`;
+  H.favor = Math.min(100, H.favor + HOMEN.HEI_OK); if (L) H.rel[L] = Math.min(100, (H.rel[L] ?? 0) + HOMEN.HEI_OK_REL);
+  return `主君の命に従い、方面から兵${need - left}を回した（主君の覚え+${HOMEN.HEI_OK}・主君との親しさ+${HOMEN.HEI_OK_REL}）。方面は手薄になった。`;
 }
-export function heiRefuse(s: GameState): string { const H = X(s); H.shinEv = undefined; H.favor = Math.max(0, H.favor - HOMEN.HEI_NG); addUtagai(s, HOMEN.HEI_NG_UTA); return `兵を回すのを渋った（主君の覚え−${HOMEN.HEI_NG}・疑い+${HOMEN.HEI_NG_UTA}）。`; }
+// 兵を回すのを渋る: 覚え−・疑い+。ほかの方面軍団長がいれば、主君はその者に兵を出させ、正月の評でその者の働きに+1（張り合う相手が得をする）
+export function heiRefuse(s: GameState): string {
+  const H = X(s) as HX & { hrev?: Rev }; H.shinEv = undefined; H.favor = Math.max(0, H.favor - HOMEN.HEI_NG); addUtagai(s, HOMEN.HEI_NG_UTA);
+  const o = othersOf(s).sort((a, b) => b.castles.length - a.castles.length)[0], og = o ? s.generals[o.leader] : null;
+  let t = `兵を回すのを渋った（主君の覚え−${HOMEN.HEI_NG}・疑い+${HOMEN.HEI_NG_UTA}）。`;
+  if (o && og) { const v = revOf(s); v.snap[o.id] = (v.snap[o.id] ?? o.castles.length) - HOMEN.HEI_RIVAL; og.merit += HOMEN.HEI_RIVAL_MERIT; t += `代わりに${og.name}が兵を出し、主君の覚えを得た（正月の評で${og.name}の働きに+${HOMEN.HEI_RIVAL}）。`; }
+  return t;
+}
+// 疑いの種（SPEC_v3 13.3・PLAN_v3 2-4）: 毎月これだけ主君の疑いが積もる。方面が直轄より大きい・与力が自分にばかり心服する・預かり金が貯まりすぎる。
+// 主君の知略が高いほど積もりやすい（気質の代わり: ×(0.75＋知略÷200)）。預かり金の使いぶりは正月の評でも見られる（azukari.ts）
+export const UTA = { BIG: 1, SHIN_AVG: 65, SHIN_N: 3, SHIN: 1, HOARD_MONTHS: 6, HOARD_MIN: 5000, HOARD: 1 };
+export function homenUtagaiOf(s: GameState): { n: number; why: string[] } {
+  const f = front(s); if (!f || !isHomen(s)) return { n: 0, why: [] };
+  const clan = me(s).clan!, why: string[] = []; let n = 0;
+  const mineN = f.castles.filter((i) => s.castles[i].owner === clan).length, direct = s.castles.filter((c) => c.owner === clan && !(s.fronts ?? []).some((x) => x.castles.includes(c.i))).length;
+  if (mineN > direct) { n += UTA.BIG; why.push(`方面（${mineN}城）が主家の直轄（${direct}城）より大きい`); }
+  const ys = yorikiOf(s); if (ys.length >= UTA.SHIN_N) { const avg = ys.reduce((t, g) => t + shinOf(s, g), 0) / ys.length; if (avg >= UTA.SHIN_AVG) { n += UTA.SHIN; why.push(`与力が自分にばかり心服している（平均${Math.round(avg)}）`); } }
+  const ok = okuriOf(s), gold = f.gold ?? 0; if (gold > Math.max(UTA.HOARD_MIN, ok * UTA.HOARD_MONTHS)) { n += UTA.HOARD; why.push(`方面の蔵に預かり金が貯まりすぎている（${gold.toLocaleString('ja-JP')}貫）`); }
+  const L = s.clans[clan].leader ? s.generals[s.clans[clan].leader!] : null, mult = 0.75 + (L?.int ?? 50) / 200;
+  return { n: Math.round(n * mult * 10) / 10, why };
+}
 export const goalText = (s: GameState) => { const g = goalOf(s); if (!g) return null; return `${g.castles.map((i) => `${s.castles[i].name}${s.castles[i].owner === me(s).clan ? '（落とした）' : ''}`).join('・')}を、${Math.max(0, g.until - s.turn)}か月のうちに（${clanName(s, g.clan)}家ほか）`; };
 void castleKoku;
 
@@ -147,7 +172,8 @@ export function homenReview(s: GameState): string[] {
   // 主君の警戒: 方面の城が主家の直轄の城より多い
   const mineN = f.castles.filter((i) => s.castles[i].owner === clan).length;
   const direct = s.castles.filter((c) => c.owner === clan && !(s.fronts ?? []).some((x) => x.castles.includes(c.i))).length;
-  if (mineN > direct) { addUtagai(s, REVIEW.KEIKAI_UTA); text += `方面が主家の直轄（${direct}城）より大きくなり、主君は警戒している（疑い+${REVIEW.KEIKAI_UTA}）。`; }
+  if (mineN > direct) text += `方面が主家の直轄（${direct}城）より大きくなり、主君は警戒している（毎月、疑いが積もる）。`;
+  text += azuReview(s); // 預かり金の使いぶり
   v.last = { grade, line, text: text + cmp };
   out.push(`正月の評: ${text}${cmp}`);
   pushKumi(s, { k: 'homenReview' });

@@ -279,7 +279,7 @@ export function fiefAccounts(s: GameState) {
     f.gold ??= 0; f.food ??= 0;
     const tx = taxDef(s, s.player).income;
     const gin = Math.min(Math.max(0, C.gold), Math.round(castles.reduce((t, c) => t + castleCom(c), 0) * keep * tx));
-    C.gold -= gin; f.gold += gin;
+    C.gold -= gin; f.gold += gin; if (f.azu) f.azu.inY += gin; // 方面の預かり金: 入った額を数える
     if (s.month === R.HARVEST_MONTH) {
       const fin = Math.min(Math.max(0, C.food), Math.round(castles.reduce((t, c) => t + castleKoku(c) * R.harvestMult(c.chisui) * R.HARVEST_RATE, 0) * keep * tx));
       C.food -= fin; f.food += fin;

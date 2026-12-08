@@ -125,6 +125,7 @@ export interface Front {
   seat?: number; // 居城（城の番号）
   manual?: boolean; // 武将で遊ぶの主人公（領主）の領: 大名のAIは動かさず、遊び手が動かす
   auto?: { mil?: boolean; nai?: boolean }; // 領主の領の委任: 軍事（方針と目標でAIが部隊を動かす）・内政（余った金を城の開発に）
+  azu?: { start: number; inY: number; okuri: number; addY: number }; // 方面の預かり金のこの一年の出入り（engine/azukari.ts。正月の評で使いぶりを見る）
   gold?: number; food?: number; // 領の蔵（年貢・商いの8割が入り、領の兵の兵糧・足軽の給金・陪臣の恩賞をここから払う）
   boss?: number; // 与力として従う寄親の領（方針と目標はこちらに従う）
   vacant?: boolean; asked?: number; // 領主がいなくなった（後継ぎを決めるまで直轄として扱う）／後継ぎを尋ねたターン

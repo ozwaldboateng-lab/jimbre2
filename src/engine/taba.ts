@@ -1,6 +1,7 @@
 // 命の束（DESIGN_ladder.md 3章）: 侍大将から、主君の評定で大役（今の主命 H.quest）に加えて小役をまとめて受け、寄子・家臣に振る。
 // 小役の首尾は月の終わりに決まり（旬を使わない）、次の評定で報告と次の束の受け取りを一度に済ませる。主君の城下を離れている月は代参
 // 命の種類: 単発（その月の終わりに決着）・長丁場（期日まで務めに縛られ、毎月進み具合を積む）
+import { jushinOf, shikiru } from './hitto';
 import { freeHero } from './career';
 import { hexDist } from './map';
 import { retainersOf } from './kashin';
@@ -40,7 +41,8 @@ export const tabaOf = (s: GameState) => X(s)?.taba;
 export function crewOf(s: GameState): General[] {
   const H = X(s), yaku = (H as unknown as { orders?: Record<string, unknown> }).orders ?? {}; // 自領の役目を申し付けた家臣は除く
   const yoriki = tierOf(s) >= 6 ? Object.values(s.generals).filter((g) => g.yoriki === H.id && g.clan === s.generals[H.id].clan && ['free', 'governor'].includes(g.status)) : []; // 方面軍団長から: 与力
-  return [...yorikoOf(s), ...retainersOf(s), ...yoriki].filter((g, i, a) => a.indexOf(g) === i && !yaku[g.id] && !(g.sick ?? 0) && g.status !== 'dead' && g.status !== 'captive');
+  const jushin = shikiru(s) ? jushinOf(s).filter((g) => ['free', 'governor'].includes(g.status)) : []; // 家中第一の臣が評定を仕切る月: 家中の重臣にも振れる（hitto.ts）
+  return [...yorikoOf(s), ...retainersOf(s), ...yoriki, ...jushin].filter((g, i, a) => a.indexOf(g) === i && !yaku[g.id] && !(g.sick ?? 0) && g.status !== 'dead' && g.status !== 'captive');
 }
 export const busyOf = (s: GameState, gid: string) => (tabaOf(s)?.items ?? []).find((x) => x.who === gid && x.long && x.ok === undefined && !x.halt);
 const halted = (g: General | undefined) => !!g && (g.status === 'army' || g.status === 'camp'); // 寄子が陣触れで出陣した

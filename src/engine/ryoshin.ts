@@ -30,10 +30,35 @@ function holders(s: GameState): { g: General; v: number }[] {
   const clan = me(s).clan!, L = s.clans[clan].leader, H = X(s), by = new Map<string, number>();
   for (const c of clanCastles(s, clan)) if (c.governor && c.governor !== L && c.governor !== H.id && !s.generals[c.governor]?.liege) by.set(c.governor, (by.get(c.governor) ?? 0) + castleKoku(c));
   const out = [...by].map(([id, k]) => ({ g: s.generals[id], v: k + s.generals[id].merit / 50 }));
-  out.push({ g: me(s), v: fiefKoku(s) + me(s).merit / 50 });
+  const Lr = s.clans[clan].leader ? H.rel[s.clans[clan].leader!] ?? 0 : 0, kx = H as SX & { kenOk?: number; kenNg?: number };
+  out.push({ g: me(s), v: fiefKoku(s) + me(s).merit / 50 + ((kx.kenOk ?? 0) - (kx.kenNg ?? 0)) * SEKI_W.KEN + Lr / SEKI_W.REL }); // 主人公は献策の通った数と主君との親しさも（PLAN_v3 2-7）
   return out.sort((a, b) => b.v - a.v);
 }
-export const sekiOf = (s: GameState) => { const hs = holders(s); return { seki: hs.findIndex((x) => x.g.id === X(s).id) + 1, of: hs.length }; };
+// 席次の重み: 献策が通れば+2（退けられれば−2）・主君との親しさ÷25
+export const SEKI_W = { KEN: 2, REL: 25 };
+export const sekiHolders = (s: GameState) => holders(s);
+// 席次が上の半分か（方面軍団長に選ばれる条件。PLAN_v3 2-7）
+export const sekiUpper = (s: GameState) => { const k = sekiOf(s); return k.of <= 1 || k.seki <= Math.ceil(k.of / 2); };
+// 評定で異を唱える同輩: 席次の近い城持ち（上下二人ずつ）のうち、いちばん親しくない者。親しさ40以上なら黙っている
+export function kenObjector(s: GameState): string | null {
+  const hs = holders(s), i = hs.findIndex((x) => x.g.id === X(s).id);
+  const near = [hs[i - 1], hs[i + 1], hs[i - 2], hs[i + 2]].filter(Boolean).map((x) => x!.g).filter((g) => (X(s).rel[g.id] ?? 0) < 40);
+  return near.sort((a, b) => (X(s).rel[a.id] ?? 0) - (X(s).rel[b.id] ?? 0))[0]?.id ?? null;
+}
+export const sekiNow = (s: GameState) => { const hs = holders(s); return { seki: hs.findIndex((x) => x.g.id === X(s).id) + 1, of: hs.length }; };
+// 席次は正月に改まる（それまでは前の正月の並び。まだ決まっていなければ今の並び）
+export const sekiOf = (s: GameState) => { const y = (X(s) as SX & { sekiY?: { seki: number; of: number } })?.sekiY; return y ?? sekiNow(s); };
+// 席次を改める（正月か、まだ決まっていない時）。scene: 席次の場面を出すか（大名の画面の時）
+export function sekiMonth(s: GameState, scene: boolean): string[] {
+  const H = X(s) as SX & { sekiY?: { seki: number; of: number }; sekiAt?: number }, out: string[] = [];
+  if (!H || !me(s)?.clan || !fiefIdx(s).length || (s.month !== 1 && H.sekiY)) return out;
+  const { seki, of } = sekiNow(s);
+  if (H.seki && seki < H.seki) out.push(`正月、評定の席次が上がった（家中の城持ち${of}人のうち${seki}番目）。`);
+  else if (H.seki && seki > H.seki) out.push(`正月、評定の席次が下がった（家中の城持ち${of}人のうち${seki}番目）。`);
+  if (scene && H.seki && seki !== H.seki && s.turn - (H.sekiAt ?? -99) >= SHIN.SEKI_EVERY) { H.sekiAt = s.turn; const hs = holders(s), nb = hs[seki < H.seki ? seki : seki - 2]?.g; pushKumi(s, { k: 'seki', up: seki < H.seki, n: seki, id: nb?.id }); } // 席次の場面（隣の席の城主の一言）
+  H.seki = seki; H.sekiY = { seki, of };
+  return out;
+}
 // 張り合う城主: 席次がすぐ上か下の城主のうち、いちばん親しくない者
 function pickRival(s: GameState): General | null {
   const hs = holders(s), i = hs.findIndex((x) => x.g.id === X(s).id);
@@ -47,10 +72,7 @@ export function ryoshinMonth(s: GameState): string[] {
   const H = X(s); if (!H || H.mode !== 'ryoshu') return [];
   const out: string[] = [], L = lordOf(s), clan = me(s).clan!;
   // 席次と張り合う城主
-  const { seki, of } = sekiOf(s);
-  if (H.seki && seki < H.seki) out.push(`評定の席次が上がった（家中の城持ち${of}人のうち${seki}番目）。`);
-  if (H.seki && seki !== H.seki && s.turn - ((H as { sekiAt?: number }).sekiAt ?? -99) >= SHIN.SEKI_EVERY) { (H as { sekiAt?: number }).sekiAt = s.turn; const hs = holders(s), nb = hs[seki < H.seki ? seki : seki - 2]?.g; pushKumi(s, { k: 'seki', up: seki < H.seki, n: seki, id: nb?.id }); } // 席次の場面（隣の席の城主の一言）
-  H.seki = seki;
+  out.push(...sekiMonth(s, true));
   if (!rivalJoOf(s)) { const r = pickRival(s); if (r) { H.rivalJo = r.id; out.push(`${r.name}が、家中で張り合う城主になった。`); } }
   // 疑い
   let d = -SHIN.DECAY;

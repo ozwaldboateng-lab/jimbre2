@@ -1,6 +1,7 @@
 // 武将で遊ぶ: 出世の階段（物語の外の遊び）。節目を越えるたびに、持つもの・治めるものが増え、最後は隠居か死で一生を締める
 // 節目: 家を立てる（侍大将）→ 城を預かる（城持ち）→ 国持ち（二城目・宿老）→ 家中第一の臣（覚えが極まる）
 // 物語（前田利家 ― 残り火）の間は使わない（物語が同じものを場面として持っている）
+import { sekiOf, sekiUpper } from './ryoshin';
 import { cleanFronts } from './fronts';
 import { fukushinRebel } from './fukushin';
 import { setGov, syncYoriki } from './joshu';
@@ -52,7 +53,7 @@ export function goalText(s: GameState): string {
   if (!hasStep(s, 'ie')) return `侍大将に取り立てられ、自分の家を立てる（いま${R.RANK_NAME[me.rank]}・功績${Math.round(me.merit)}／${R.MERIT_AT[1]}）`;
   if (!hasStep(s, 'shiro')) return `城を預かる（功績${Math.round(me.merit)}／${CAREER.SHIRO_MERIT}・主君の覚え${H.favor}／${CAREER.SHIRO_FAVOR}。登城して願い出るか、主君から声がかかる）`;
   if (!hasStep(s, 'kuni')) { const c = domain(s)[0], held = H.career!.since !== undefined ? s.turn - H.career!.since : 0; return `宿老に取り立てられ、一国を任される（功績${Math.round(me.merit)}／${R.MERIT_AT[0]}・${c ? `${c.name}を${Math.min(held, CAREER.KUNI_MONTHS)}／${CAREER.KUNI_MONTHS}か月持ち、治安${Math.round(c.chian)}／${CAREER.KUNI_CHIAN}` : '城を取り戻す'}・覚え${H.favor}／${CAREER.KUNI_FAVOR}）。治安は領の窓（上の「内政」）の指図の見回り・締める、城主の魅力で上がる`; }
-  if (!hasStep(s, 'homen') && !hasStep(s, 'hitto')) return `方面軍団長に任じられる（主君の覚え${H.favor}／${CAREER.HOMEN_FAVOR}・家臣${(H.retainers ?? []).length}／${CAREER.HOMEN_KASHIN}人）`;
+  if (!hasStep(s, 'homen') && !hasStep(s, 'hitto')) { const k = sekiOf(s); return `方面軍団長に任じられる（主君の覚え${H.favor}／${CAREER.HOMEN_FAVOR}・家臣${(H.retainers ?? []).length}／${CAREER.HOMEN_KASHIN}人・評定の席次${k.seki}／${k.of}人のうち上の半分）`; }
   if (!hasStep(s, 'hitto')) return `家中第一の臣となる（国持ちになって${Math.min(CAREER.HITTO_MONTHS, s.turn - (H.career!.kuniAt ?? s.turn))}／${CAREER.HITTO_MONTHS}か月・主君の覚え${H.favor}／${CAREER.HITTO_FAVOR}・功績${Math.round(me.merit)}／${CAREER.HITTO_MERIT}）`;
   return '登り詰めた。家と国を持たせ、いずれ隠居して家を譲る';
 }
@@ -114,7 +115,7 @@ export function careerMonth(s: GameState): CareerEvent | null {
     if (!c) return null;
     return grantKuni(s, c);
   }
-  if (hasStep(s, 'kuni') && !hasStep(s, 'homen') && H.favor >= CAREER.HOMEN_FAVOR && (H.retainers ?? []).length >= CAREER.HOMEN_KASHIN) {
+  if (hasStep(s, 'kuni') && !hasStep(s, 'homen') && H.favor >= CAREER.HOMEN_FAVOR && (H.retainers ?? []).length >= CAREER.HOMEN_KASHIN && sekiUpper(s)) {
     const f = makeHomen(s);
     if (f) {
       car.steps.push('homen'); addFame(s, 10);

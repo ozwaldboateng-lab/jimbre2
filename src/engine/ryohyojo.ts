@@ -1,6 +1,7 @@
 // 武将で遊ぶ（物語の外）: 領主の評定（第三段）。月のはじめに主家の評定に呼ばれ、主君から命を受けるか、献策を求められる。
 // 命: 攻略・領の治安・普請・城兵・献金・使者（外交の得意な者だけ）。承れば期日までに果たし、果たせば覚えと功績、怠れば覚えが下がる。断れば覚え−5。
 // 献策: 次に攻める家・主家の構えについて意見を述べる。通れば主家の方針がその通りになり（6か月）、覚え+3。家中第一の臣ほど通りやすい
+import { shikiru } from './hitto';
 import { TRAITS } from '../data/traits';
 import { fortOf } from './invest';
 import { hexDist } from './map';
@@ -14,7 +15,7 @@ export type OrderKind = 'kouryaku' | 'chian' | 'fushin' | 'hei' | 'kenkin' | 'sh
 export interface RyoOrder { kind: OrderKind; castle?: number; clan?: string; need: number; until: number }
 export type Kensaku = { topic: 'target'; choices: (string | null)[] } | { topic: 'stance'; choices: Stance[] };
 export type HyojoEv = { kind: 'order'; order: RyoOrder } | { kind: 'kensaku'; k: Kensaku } | { kind: 'none'; line: string };
-type HX = { ryoOrder?: RyoOrder; ryoHyojo?: number; ryoEv?: HyojoEv };
+type HX = { ryoOrder?: RyoOrder; ryoHyojo?: number; ryoEv?: HyojoEv; kenOk?: number; kenNg?: number }; // kenOk・kenNg: 献策の通った・退けられた数（席次に効く）
 const X = (s: GameState) => s.hero as (NonNullable<GameState['hero']> & HX);
 export const ORDER = { REWARD: { kouryaku: [10, 40], chian: [5, 15], fushin: [5, 15], hei: [5, 15], kenkin: [6, 10], shisha: [10, 30] } as Record<OrderKind, [number, number]>, FAIL: { kouryaku: 8 } as Partial<Record<OrderKind, number>>, FAIL_DEF: 5, DECLINE: 5, KENSAKU_MONTHS: 6 };
 
@@ -51,7 +52,7 @@ function orderCands(s: GameState): RyoOrder[] {
   }
   return out;
 }
-function kensakuOf(s: GameState): Kensaku | null {
+export function kensakuOf(s: GameState): Kensaku | null {
   const C = s.clans[s.player], ks = C.kensaku && s.turn <= C.kensaku.until ? C.kensaku : null;
   const tOn = !!ks && ks.target !== undefined && s.turn <= (ks.tUntil ?? ks.until), sOn = !!ks && !!ks.stance && s.turn <= (ks.sUntil ?? ks.until);
   if (tOn && sOn) return null; // 狙う家も構えも献策が通っている間は、献策は求められない
@@ -110,17 +111,60 @@ function fail(s: GameState, o: RyoOrder, n?: number) { const H = X(s), k = n ?? 
 export function kensaku(s: GameState, choice: string): { text: string; line: string } {
   const H = X(s), ev = H.ryoEv; if (!ev || ev.kind !== 'kensaku') return { text: '', line: '' };
   H.ryoEv = undefined;
-  const me = s.generals[H.id], C = s.clans[s.player], steps = H.career?.steps ?? [];
+  const me = s.generals[H.id], steps = H.career?.steps ?? [];
   if (choice === 'pass') return { text: '意見は控えた。', line: 'そうか。' };
   const p = Math.max(0.1, Math.min(0.95, 0.3 + H.favor / 250 + me.int / 400 + lv(s, 'bensetsu') * 0.04 + (steps.includes('hitto') ? 0.3 : me.rank === 0 ? 0.1 : 0)));
   const what = ev.k.topic === 'target' ? (choice === 'none' ? '今は攻めず、守りを固めるべき' : `次は${clanName(s, choice)}家を攻めるべき`) : `主家は${choice}に構えるべき`;
   if (rand(s) < p) {
-    const old = C.kensaku && s.turn <= C.kensaku.until ? C.kensaku : null, u = s.turn + ORDER.KENSAKU_MONTHS; // 狙う家と構えは、それぞれの期日で重ねて持つ
-    C.kensaku = { ...(old ?? {}), until: Math.max(u, old?.until ?? 0), ...(ev.k.topic === 'target' ? (choice === 'none' ? { stance: '守勢' as Stance, sUntil: u, target: null, tUntil: u } : { target: choice, tUntil: u }) : { stance: choice as Stance, sUntil: u }) };
+    applyKensaku(s, ev.k, choice); H.kenOk = (H.kenOk ?? 0) + 1;
     H.favor = Math.min(100, H.favor + 3);
     return { text: `「${what}」と献策し、聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。覚え+3）。`, line: 'もっともだ。そのようにいたせ。' };
   }
+  H.kenNg = (H.kenNg ?? 0) + 1;
   return { text: `「${what}」と献策したが、採られなかった（見込み${Math.round(p * 100)}%）。`, line: '考えておく。' };
+}
+// 通った献策を主家の方針に（6か月。狙う家と構えは、それぞれの期日で重ねて持つ）
+function applyKensaku(s: GameState, k: Kensaku, choice: string) {
+  const C = s.clans[s.player], old = C.kensaku && s.turn <= C.kensaku.until ? C.kensaku : null, u = s.turn + ORDER.KENSAKU_MONTHS;
+  C.kensaku = { ...(old ?? {}), until: Math.max(u, old?.until ?? 0), ...(k.topic === 'target' ? (choice === 'none' ? { stance: '守勢' as Stance, sUntil: u, target: null, tUntil: u } : { target: choice, tUntil: u }) : { stance: choice as Stance, sUntil: u }) };
+}
+const kenWhat = (s: GameState, k: Kensaku, choice: string) => k.topic === 'target' ? (choice === 'none' ? '今は攻めず、守りを固めるべき' : `次は${clanName(s, choice)}家を攻めるべき`) : `主家は${choice}に構えるべき`;
+
+// ───────── 武将の画面の献策（PLAN_v3 2-7）: 国持ち（段5）から、主家の評定で月に一度。同輩の宿老が異を唱える ─────────
+// 見込みは大名の画面の献策と同じ式から、異を唱える同輩の分（0.1＋(同輩の知略−自分の知略)÷400）を引く。通れば席次の点+2、退けられれば−2（正月に改まる）
+export const HKEN = { OBJ0: 0.1, OBJ_INT: 400, OBJ_REL: 3 };
+type HK = { kenTopic?: { turn: number; k: Kensaku | null; obj?: string } };
+export function heroKensakuBlock(s: GameState): string | null {
+  const H = X(s) as ReturnType<typeof X> & HK; if (!H) return '主人公がいない';
+  const steps = H.career?.steps ?? [], me = s.generals[H.id];
+  if (!steps.includes('kuni') || s.clans[me.clan ?? '']?.leader === me.id || me.clan !== s.player) return '宿老（国持ち）になってから';
+  if (H.kenTopic?.turn === s.turn && !H.kenTopic.k) return '今月の献策はもう済んだ';
+  return null;
+}
+// 今月の評定で問われること（月に一度決まる）と、異を唱える同輩
+export function heroKensakuTopic(s: GameState, objector: (s: GameState) => string | null): { k: Kensaku; obj: string | null } | null {
+  const H = X(s) as ReturnType<typeof X> & HK;
+  if (H.kenTopic?.turn !== s.turn) { const k = kensakuOf(s); H.kenTopic = { turn: s.turn, k, obj: k ? objector(s) ?? undefined : undefined }; }
+  return H.kenTopic.k ? { k: H.kenTopic.k, obj: H.kenTopic.obj ?? null } : null;
+}
+export function heroKensakuChance(s: GameState, obj: string | null): number {
+  const H = X(s), me = s.generals[H.id], steps = H.career?.steps ?? [], o = obj ? s.generals[obj] : null;
+  const p = 0.3 + H.favor / 250 + me.int / 400 + lv(s, 'bensetsu') * 0.04 + (steps.includes('hitto') ? 0.3 : 0.1) - (o ? HKEN.OBJ0 + (o.int - me.int) / HKEN.OBJ_INT : 0);
+  return shikiru(s) ? 0.95 : Math.max(0.1, Math.min(0.95, p)); // 評定を仕切る月は、自分で決める
+}
+export function heroKensaku(s: GameState, choice: string): { ok: boolean; text: string; who?: string; line?: string; tried?: boolean } {
+  const why = heroKensakuBlock(s); if (why) return { ok: false, text: why };
+  const H = X(s) as ReturnType<typeof X> & HK, t = H.kenTopic; if (!t || t.turn !== s.turn || !t.k) return { ok: false, text: '今月の評定で問われていない' };
+  const k = t.k, o = t.obj ? s.generals[t.obj] : null, p = heroKensakuChance(s, t.obj ?? null), what = kenWhat(s, k, choice), L = s.clans[s.player].leader;
+  H.kenTopic = { turn: s.turn, k: null };
+  const objT = o ? `${o.name}が異を唱えた。` : '';
+  if (rand(s) < p) {
+    applyKensaku(s, k, choice); H.kenOk = (H.kenOk ?? 0) + 1; H.favor = Math.min(100, H.favor + 3);
+    if (o) H.rel[o.id] = Math.max(-100, (H.rel[o.id] ?? 0) - HKEN.OBJ_REL);
+    return { ok: true, tried: true, who: L ?? undefined, line: 'もっともだ。そのようにいたせ。', text: `評定で「${what}」と献策した。${objT}聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。覚え+3・席次の点+2${o ? `・${o.name}との親しさ−${HKEN.OBJ_REL}` : ''}）。` };
+  }
+  H.kenNg = (H.kenNg ?? 0) + 1;
+  return { ok: false, tried: true, who: o?.id ?? L ?? undefined, line: o ? 'それは早計にござる。' : '考えておく。', text: `評定で「${what}」と献策した。${objT}採られなかった（見込み${Math.round(p * 100)}%・席次の点−2）。` };
 }
 export const currentOrder = (s: GameState) => X(s)?.ryoOrder;
 // 月の終わり: 承った命の首尾

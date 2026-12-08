@@ -1,6 +1,7 @@
 // 陣触と陣払い: 平時の軍団は城の名簿（s.camps）として地図に出ず、兵糧もかからない。陣触で集まって地図に現れる
 // 陣触: 翌月に名簿の兵がそろって現れる。急ぎの陣触: その月のうちに名簿の半分が現れ、残りは翌月に追いつく
 // 陣払い: 本国の自分の城か、その隣にいる軍団を名簿に戻す（その月の行動を使う）
+import { shinMusterBlock } from './shinpuku';
 import { atWar } from './coalition';
 import { membersOf, staffOf, treeOf, attachAuto, levelOf } from './corps';
 import { HEXES, NEIGHBORS, graphDistances, hexDist } from './map';
@@ -74,7 +75,7 @@ export function musterBlock(s: GameState, a: Army, hurry: boolean): string | nul
   if (!hurry && a.muster !== undefined) return '陣触を出している（来月に集まる）';
   if (hurry && spotFor(s, c) === null) return '城と隣に空いたマスがない';
   if (a.troops < R.MIN_ARMY) return '兵が少なすぎる';
-  return null;
+  return shinMusterBlock(s, a.main); // 与力が病と称して応じない（shinpuku.ts）
 }
 // 陣触: 翌月に現れる（hurry ならその月のうちに半分）
 export function muster(s: GameState, a: Army, hurry: boolean): boolean {
