@@ -112,6 +112,18 @@ function genpo(s: GameState): string[] {
   addLog(s, `${me(s).name}が${c.name}を召し上げられた（減封）。`, 'info', true);
   return [`疑いが極まり、減封となった。${c.name}を召し上げられた。`];
 }
+// 返上（PLAN_v3 第6段）: 加増された城（府中でない領）を自ら主家へ返す。主君との親しさ+8・疑い−15。半年に一度
+export const HENJO = { FAVOR: 8, UTAGAI: 15, EVERY: 6 };
+export function henjoCands(s: GameState): Castle[] { const H = X(s); if (!H) return []; return (H.ryo ?? []).filter((i) => i !== H.fuchu).map((i) => s.castles[i]).filter((c) => c && c.owner === me(s).clan); }
+export function henjoBlock(s: GameState): string | null { const H = X(s) as SX & { henjoTurn?: number }; if (!H || !me(s).clan) return '仕える家がない。'; if (!henjoCands(s).length) return '返せる城がない（府中のほかに預かる城がない）。'; if (H.henjoTurn !== undefined && s.turn - H.henjoTurn < HENJO.EVERY) return `返上は半年に一度（あと${HENJO.EVERY - (s.turn - H.henjoTurn)}か月）。`; return null; }
+export function henjo(s: GameState, ci: number): { ok: boolean; text: string } {
+  const w = henjoBlock(s); if (w) return { ok: false, text: w };
+  const c = henjoCands(s).find((x) => x.i === ci); if (!c) return { ok: false, text: 'その城は返せない。' };
+  const H = X(s) as SX & { henjoTurn?: number }; release(s, c); H.henjoTurn = s.turn;
+  H.favor = clamp(H.favor + HENJO.FAVOR); H.utagai = clamp((H.utagai ?? 0) - HENJO.UTAGAI);
+  addLog(s, `${me(s).name}が${c.name}を主家へ返上した。`, 'info', true);
+  return { ok: true, text: `${c.name}を主家へ返上した。欲のない者と見られた（主君との親しさ+${HENJO.FAVOR}・疑い−${HENJO.UTAGAI}）。` };
+}
 // 領から外す: 主人公の家臣が城主なら外して府中へ
 function release(s: GameState, c: Castle) {
   const H = X(s);

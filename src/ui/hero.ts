@@ -478,8 +478,10 @@ function spotsHtml(st: GameState) {
 
   const kenB = CR.freeHero(st) && !RHY.heroKensakuBlock(st) && !st.hero!.field && !H.inArmy(st) ? `<button class="hr-spot" data-h="ken-open"><b>評定で献策する</b><span>宿老として主家の評定で、次に攻める家・家の構えを述べる（月に一度・同輩が異を唱えることがある。通れば席次が上がる）</span></button>` : '';
   const atomeB = ATM.atomeOf(st) ? `<button class="hr-spot main" data-h="atome-open"><b>跡目の評定</b><span>主君が世を去った。家中第一の臣として、跡目の評定に臨む</span></button>` : '';
+  const jo = KSH.jitaiOffer(st), jitaiB = jo ? `<button class="hr-spot dim" data-h="jitai"><b>${R.RANK_NAME[jo.rank]}への取り立てを辞退する</b><span>今月のうちなら辞退できる。身分は戻るが、慎み深いと評判になる（主君との親しさ+${KSH.JITAI.FAVOR}・名声+${KSH.JITAI.FAME}）。一年は取り立ての話が来ない</span></button>` : '';
+  const henjoB = !st.hero!.field && !H.inArmy(st) && !SH.henjoBlock(st) ? SH.henjoCands(st).map((c) => `<button class="hr-spot dim" data-h="henjo" data-id="${c.i}"><b>${esc(c.name)}を主家へ返上する</b><span>加増された城を自ら返す。欲のない者と見られる（主君との親しさ+${SH.HENJO.FAVOR}・疑い−${SH.HENJO.UTAGAI}。半年に一度）</span></button>`).join('') : '';
   const kachuB = HT.isHitto(st) && !st.hero!.field && !H.inArmy(st) ? `<button class="hr-spot" data-h="kachu-open"><b>家中（第一の臣）</b><span>重臣の派閥・人事に口を出す・密告${HT.shikiru(st) ? `（${esc(HT.shikiruWhy(st)!)}、いま評定を仕切っている）` : ''}</span></button>` : '';
-  return `${rk}${ryo}${shikan}${work}${prx}${ldb}${homen}${gov}${ask}${join}${adv}${sick}${trade}${mei}${tob}${rihanB}${atomeB}${kenB}${kachuB}${fkB}${spots.map((k) => `<button class="hr-spot" data-h="spot" data-id="${k}"><b>${H.SPOT_NAME[k]}</b><span>${desc[k]}</span></button>`).join('')}
+  return `${rk}${jitaiB}${ryo}${shikan}${work}${prx}${ldb}${homen}${gov}${ask}${join}${adv}${sick}${trade}${mei}${tob}${rihanB}${atomeB}${kenB}${kachuB}${fkB}${henjoB}${spots.map((k) => `<button class="hr-spot" data-h="spot" data-id="${k}"><b>${H.SPOT_NAME[k]}</b><span>${desc[k]}</span></button>`).join('')}
     <button class="hr-spot dim" data-h="rest"><b>休む</b><span>1旬を過ごす</span></button>${ret}${(() => { const n = nextStory(st); return n ? `<button class="hr-spot" data-h="skip"><b>月日を送る</b><span>次の物語（${esc(n.when)}）まで時を跳ぶ。世の中の動きはそのまま、俸禄はまとめて</span></button>` : ''; })()}`;
 }
 // 浪人の城下: 陣借り・用心棒・指南・牢人衆・国衆の城（探る・旗揚げ）・仕官
@@ -509,8 +511,8 @@ function roninSpots(st: GameState): string | null {
   const lh = CR.lordHere(st);
   { const os = SA.offersOf(st); if (os.length) out.push(btn('offers', `誘い（${os.length}）`, os.map((o) => `${esc(clanName(st, o.clan))}家・${R.RANK_NAME[o.rank]}`).join('／') + '。条件を比べて返事をする', ' main')); }
   if (lh) out.push(btn('shikan', '仕官を願う', `${esc(clanName(st, lh))}家の当主に目通りを願う（見込み${Math.round(RP.serviceChance(st, lh) * 100)}%・1旬）。名声・口添え・首級・配下が効く`, ' main'));
-  if (Hh.field) { out.push(...RP.mercArmies(st).map((a) => btn('jingari', '陣借りする', `${esc(clanName(st, a.clan))}家・${esc(st.generals[a.main]?.name ?? '')}の軍勢（兵${a.troops.toLocaleString('ja-JP')}）に雇われる`, ' main', String(a.id)))); return out.join('') + btn('pane', '旅を続ける', '地図で行き先を選ぶ', '', 'tabi') + btn('rest', '休む', '1旬を過ごす', ' dim'); }
-  out.push(...RP.mercArmies(st).map((a) => btn('jingari', '陣借りする', `${esc(clanName(st, a.clan))}家・${esc(st.generals[a.main]?.name ?? '')}の軍勢（兵${a.troops.toLocaleString('ja-JP')}）に雇われる。どの家でも構わない`, ' main', String(a.id))));
+  if (Hh.field) { out.push(...RP.mercArmies(st).map((a) => btn('jingari', '陣借りする', `${esc(clanName(st, a.clan))}家・${esc(st.generals[a.main]?.name ?? '')}の軍勢（兵${a.troops.toLocaleString('ja-JP')}${a.hex === Hh.hex ? '' : '・近く'}）に一戦だけ雇われる`, ' main', String(a.id)))); return out.join('') + btn('pane', '旅を続ける', '地図で行き先を選ぶ', '', 'tabi') + btn('rest', '休む', '1旬を過ごす', ' dim'); }
+  out.push(...RP.mercArmies(st).map((a) => btn('jingari', '陣借りする', `${esc(clanName(st, a.clan))}家・${esc(st.generals[a.main]?.name ?? '')}の軍勢（兵${a.troops.toLocaleString('ja-JP')}${a.hex === st.hero!.hex ? '' : '・近く'}）に一戦だけ雇われる。どの家でも構わない`, ' main', String(a.id))));
   const k = RP.kunishuHere(st);
   if (k) {
     const need = RP.riseNeeds(st);
@@ -1321,6 +1323,8 @@ function onClick(e: Event) {
   if (h === 'kuni') { const [k, gid] = id.split(':'); const r = KN.doKuni(s, k as KN.KuniAct, gid ? s.generals[gid] : null); if (r.ok && k === 'cha') s.hero!.jun++; ryoMsg = r.text; save(); render(); return; }
   if (h === 'tr-do') { const [cl, k] = id.split(':'); const st = s; void act(() => { const r = TRI.doTori(st, cl, k as TRI.ToriKind); if (r.tried || r.ok) { st.hero!.jun++; H.note(st, r.text); } return { ok: r.ok || !!r.tried, text: r.text }; }, 'town'); return; }
   if (h === 'rh-tempt') { const st = s, t = st.generals[id]; if (!t) return; void act(() => { const me = H.heroOf(st)!, own = t.clan, r = RHN.tempt(st, t, me.clan!); st.hero!.jun++; if (r.ok && t.clan !== own) { me.merit += 20; st.hero!.favor = Math.min(100, st.hero!.favor + 3); return { ok: true, text: `${r.text}主家への大きな働きとなった（功績+20・主君との親しさ+3）。` }; } return { ok: r.ok, text: r.text }; }, 'town'); return; }
+  if (h === 'jitai') { const r = KSH.jitai(s); H.note(s, r.text); say = { text: r.text, hold: true }; save(); render(); return; }
+  if (h === 'henjo') { const r = SH.henjo(s, +id); if (r.ok) H.note(s, r.text); say = { text: r.text, hold: true }; save(); render(); return; }
   if (h === 'ryo-back') { save(); maybeRyoshu(s, true); return; }
   if (h === 'visit-ans') { const r = RAI.answerVisit(s, id, () => Math.random(), MB.owned(s).some((m) => m.kind === '茶器')); H.note(s, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); return; } // 来客に答える
   if (h === 'pupil-teach') { const r = SK.teachPupil(s, () => Math.random()); H.note(s, r.text); say = { who: r.who, line: r.line, text: r.text, hold: true }; save(); render(); return; } // 月の報告は、この窓を閉じてから

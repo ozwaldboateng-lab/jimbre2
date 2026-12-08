@@ -1,5 +1,5 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
-import { countYaku, favorGate, favorPool, markPromoted, meritSeen } from './kishitsu';
+import { countYaku, favorGate, favorPool, markPromoted, meritSeen, notePromotion, promoBlocked } from './kishitsu';
 import { chance } from './yakume';
 import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
@@ -715,8 +715,8 @@ export function heroMonth(s: GameState): string[] {
   // 取り立ての物差しは主君の気質で（kishitsu.ts）: 功績に、気質の好む働きを上乗せして見る。寛容の主君は親しさの関門が低い
   { const sb = me.rank > 0 && meritSeen(s) >= R.MERIT_AT[me.rank - 1] && H.favor >= favorGate(s, 40 + (3 - me.rank) * 10) ? suisenBlock(s) : null; if (sb) { out.push(`功績は満ちたが、取り立てられない: ${sb}。`); const KX = H as unknown as { kkSuisen?: number }; if (KX.kkSuisen !== me.rank) { KX.kkSuisen = me.rank; pushKumi(s, { k: 'suisen' }); } } } // 寄親の言い分は身分ごとに一度
   { const kb = me.rank === 1 && meritSeen(s) >= R.MERIT_AT[0] && H.favor >= favorGate(s, 60) ? shukuroBlock(s) : null; const KX = H as unknown as { kkShuku?: number }; if (kb && KX.kkShuku !== s.year) { KX.kkShuku = s.year; out.push(`功績は宿老に届いたが、取り立てられない: ${kb}。`); } } // 宿老には城主であることが要る（年に一度知らせる）
-  while (me.rank > 0 && meritSeen(s) >= R.MERIT_AT[me.rank - 1] && H.favor >= favorGate(s, 40 + (3 - me.rank) * 10) && !suisenBlock(s) && !(me.rank === 1 && shukuroBlock(s))) {
-    me.rank--; me.merit = Math.max(me.merit, R.MERIT_AT[me.rank]); markPromoted(s); // 上乗せで届いた分は功績に繰り入れる H.favor = clamp(H.favor - 10); pushKumi(s, { k: 'promote', rank: me.rank }); // 宿老に上がる時も取り立ての場面
+  while (me.rank > 0 && meritSeen(s) >= R.MERIT_AT[me.rank - 1] && H.favor >= favorGate(s, 40 + (3 - me.rank) * 10) && !suisenBlock(s) && !(me.rank === 1 && shukuroBlock(s)) && !promoBlocked(s)) {
+    me.rank--; notePromotion(s, me.rank); me.merit = Math.max(me.merit, R.MERIT_AT[me.rank]); markPromoted(s); /* 上乗せで届いた分は功績に繰り入れる */ H.favor = clamp(H.favor - 10); pushKumi(s, { k: 'promote', rank: me.rank }); // 宿老に上がる時も取り立ての場面
     { const Y = (H as unknown as { yk?: { kumi?: boolean } }).yk; if (me.rank === 1 && !Y?.kumi) pushKumi(s, { k: 'yokichi' }); } // 侍大将に上がる時、まだなら権六が「組を与吉に」と願い出る（出世が早くても物語が途切れないよう） // 取り立ての場面（侍大将まで。寄親・同輩のいる身分から）
     out.push(`${R.RANK_NAME[me.rank]}に取り立てられた！`); note(s, `${R.RANK_NAME[me.rank]}に取り立てられた。`);
     addLog(s, `${me.name}が${R.RANK_NAME[me.rank]}に取り立てられた。`, 'info', true);

@@ -42,15 +42,16 @@ const town = (s: GameState) => s.castles[s.hero!.town];
 const used = (s: GameState) => { s.hero!.jun++; };
 
 // ───────── 稼ぐ ─────────
-// 陣借り: この地にいる、どの家の軍勢にも雇われの身で加わる（合戦が終われば雇い賃と名声。元の主家の敵でも構わない）
-export function mercArmies(s: GameState) { const H = s.hero!; return Object.values(s.armies).filter((a) => a.hex === H.hex && !a.ikki && !a.routed && a.troops > 0); }
+// 陣借り（PLAN_v3 第6段）: この地か近く（2マスほど）にいる、どの家の軍勢にも雇われの身で一戦だけ加わる（合戦が終われば雇い賃と名声で陣を離れる。元の主家の敵でも構わない）
+export const MERC_NEAR = 2, MERC_REL = 5;
+export function mercArmies(s: GameState) { const H = s.hero!; return Object.values(s.armies).filter((a) => hexDist(a.hex, H.hex) <= R.hx(MERC_NEAR) && !a.ikki && !a.routed && a.troops > 0).sort((a, b) => hexDist(a.hex, H.hex) - hexDist(b.hex, H.hex)); }
 export function jingari(s: GameState, id: number): Act {
   const H = s.hero!, a = s.armies[id];
-  if (!a || a.hex !== H.hex) return { ok: false, text: 'その軍勢はここにいない' };
-  H.merc = { army: a.id, clan: a.clan, since: s.turn, fought: a.fought ?? -1 };
+  if (!a || !mercArmies(s).includes(a)) return { ok: false, text: 'その軍勢は近くにいない' };
+  H.merc = { army: a.id, clan: a.clan, since: s.turn, fought: a.fought ?? -1 }; H.hex = a.hex; /* 陣まで出向く */
   used(s);
   const L = s.generals[a.main];
-  return { ok: true, who: L?.id, line: fameOf(s) >= 40 ? `${s.generals[H.id].name}か。名は聞いておる。存分に働け。` : '槍が一本増えるのは助かる。給金は戦のあとだ。', text: `${clanName(s, a.clan)}家の${L?.name ?? ''}の軍勢に陣借りした。合戦が終われば雇い賃が出る。` };
+  return { ok: true, who: L?.id, line: fameOf(s) >= 40 ? `${s.generals[H.id].name}か。名は聞いておる。存分に働け。` : '槍が一本増えるのは助かる。給金は戦のあとだ。', text: `${clanName(s, a.clan)}家の${L?.name ?? ''}の軍勢に陣借りした。一戦だけの約束で、合戦が終われば雇い賃が出る。` };
 }
 export function leaveMerc(s: GameState): Act { const H = s.hero!; if (!H.merc) return { ok: false, text: '陣借りしていない' }; H.merc = undefined; used(s); return { ok: true, text: '陣を離れた。' }; }
 // 毎月: 陣借りの軍勢について行き、合戦があれば雇い賃と名声・首級
@@ -65,7 +66,8 @@ function mercMonth(s: GameState): string[] {
     const me = s.generals[H.id], kubi = rand(s) < RONIN.MERC_KUBI + me.bra / 400 + lv(s, 'yari') * 0.05;
     const pay = Math.round(RONIN.MERC_PAY * (1 + fameOf(s) / 100));
     H.gold += pay; renown(s, 'sen', RONIN.MERC_FAME + (kubi ? 2 : 0)); if (kubi) H.kubi = (H.kubi ?? 0) + 1;
-    return [`陣借りした${clanName(s, m.clan)}家の合戦で働いた。雇い賃${pay}貫・名声+${RONIN.MERC_FAME + (kubi ? 2 : 0)}${kubi ? '。首級を挙げた' : ''}。`];
+    H.merc = undefined; if (a.main) H.rel[a.main] = clamp((H.rel[a.main] ?? 0) + MERC_REL); /* 一戦だけ。率いた将と縁ができる */
+    return [`陣借りした${clanName(s, m.clan)}家の合戦で働いた。雇い賃${pay}貫・名声+${RONIN.MERC_FAME + (kubi ? 2 : 0)}${kubi ? '。首級を挙げた' : ''}。一戦の約束を果たし、陣を離れた（${s.generals[a.main]?.name ?? '将'}との親しさ+${MERC_REL}）。`];
   }
   return [];
 }

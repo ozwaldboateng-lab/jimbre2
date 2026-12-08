@@ -66,3 +66,21 @@ export function kishitsuLine(s: GameState): string {
   const y = yardstick(s);
   return `${L.name}は${KISHI_NAME[k]}の気質（${KISHI_NOTE[k]}）。${y.bonus ? `いまの働き（${y.why}）が功績に${y.bonus}上乗せして見られている。` : ''}`;
 }
+// ── 取り立ての受け断り（PLAN_v3 第6段）: 取り立てられた翌月のうちなら辞退できる。身分は戻り、
+//    主君との親しさ+5・名声+3（慎みの評判）。功績はそのままだが、一年は取り立ての話が来ない
+export const JITAI = { MONTHS: 1, FAVOR: 5, FAME: 3, BLOCK: 12 };
+type PX = { promo?: { turn: number; rank: number }; promoNo?: number; favor: number; fame?: number };
+const P = (s: GameState) => s.hero as unknown as PX;
+export function notePromotion(s: GameState, rank: number) { if (s.hero) P(s).promo = { turn: s.turn, rank }; }
+export const promoBlocked = (s: GameState) => !!s.hero && (P(s).promoNo ?? -1) > s.turn;
+export function jitaiOffer(s: GameState): { rank: number } | null {
+  const H = P(s); if (!H?.promo) return null; const me = s.generals[s.hero!.id];
+  if (s.turn - H.promo.turn > JITAI.MONTHS || me.rank !== H.promo.rank || me.rank >= R.RANK_NAME.length - 1) return null;
+  return { rank: H.promo.rank };
+}
+export function jitai(s: GameState): { ok: boolean; text: string } {
+  const o = jitaiOffer(s); if (!o) return { ok: false, text: '辞退できる取り立てはない。' };
+  const H = P(s), me = s.generals[s.hero!.id], was = R.RANK_NAME[me.rank];
+  me.rank++; H.promo = undefined; H.promoNo = s.turn + JITAI.BLOCK; H.favor = Math.min(100, H.favor + JITAI.FAVOR); H.fame = (H.fame ?? 0) + JITAI.FAME;
+  return { ok: true, text: `${was}への取り立てを辞退し、${R.RANK_NAME[me.rank]}に留まった。慎み深いと評判になった（主君との親しさ+${JITAI.FAVOR}・名声+${JITAI.FAME}）。一年は取り立ての話は来ない。` };
+}
