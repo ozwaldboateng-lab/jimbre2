@@ -4,7 +4,8 @@
 // - 継ぐ: 家中の重臣の半ば以上が味方なら、自ら家督を継ぐと名乗り出られる。
 // - 割る: 味方の重臣を城ごと連れて家を割る（いまの謀反の流れ。府中に戻って旗を揚げる）。
 // - 身を引く: 新しい当主に仕え続ける（覚えは50から）。
-// 後見・継ぐが通らなければ、ほかの重臣が跡目を制する。いまは身を引いたのと同じに扱い、新しい当主の覚えは30から（相談4しだいで変える）。
+// 後見・継ぐが通らなければ、ほかの重臣が跡目を制する（相談4: 家中で続ける）。敵方の重臣がいればその者が新しい主君になり（跡目は一門として残る）、
+// いなければ跡目がそのまま継ぐ。主人公は段7のまま、その家中に残る（新しい主君の覚えは30から）。
 import { jushinOf, haOf } from './hitto';
 import { tierOf } from './ladder';
 import { addLog, clanName, rand } from './state';
@@ -48,11 +49,26 @@ function takeHouse(s: GameState, heir: General, kouken: boolean) {
   if (kouken) X(s).kouken = heir.id;
 }
 // 後見・継ぐ・身を引く（家を割るのは画面で謀反の流れへ: prepWaru のあと career.ts の rebel）
-export function decideAtome(s: GameState, way: AtomeWay): { ok: boolean; text: string; lord?: boolean } {
+// 跡目の評定を制するほかの重臣: 敵方の重臣のうち功績の一番の者（いなければ、味方でない重臣のうち功績の一番で、跡目より器の大きい者）
+export function rivalOf(s: GameState): General | undefined {
+  const a = atomeOf(s); if (!a) return undefined;
+  const heir = s.generals[a.heir], sup = atomeSupport(s), ok = (g: General) => !['young', 'captive', 'dead', 'ronin'].includes(g.status);
+  const byMerit = (x: General, y: General) => y.merit - x.merit;
+  return sup.teki.filter(ok).sort(byMerit)[0] ?? sup.all.filter((g) => ok(g) && haOf(s, g) !== 'mikata' && g.lea + g.cha > heir.lea + heir.cha).sort(byMerit)[0];
+}
+// ほかの重臣が家を奪う（相談4）: その者が当主になり、方面を率いていれば方面は空く。跡目は一門として残る
+function seizeHouse(s: GameState, rival: General, heir: General) {
+  const C = s.clans[rival.clan!];
+  C.leader = rival.id; rival.rank = 0; heir.kin = true;
+  delete rival.bugyo; if (rival.status === 'tsukai' || rival.status === 'bugyo') rival.status = 'free';
+  for (const f of s.fronts ?? []) if (!f.vacant && f.leader === rival.id) { f.vacant = true; f.policy = 'defend'; f.target = null; }
+}
+export function decideAtome(s: GameState, way: AtomeWay): { ok: boolean; text: string; lord?: boolean; rival?: string } {
   const ws = atomeWays(s), w = ws.find((x) => x.way === way); if (!w) return { ok: false, text: '跡目の評定は開かれていない' };
   if (w.block) return { ok: false, text: w.block };
   const a = atomeOf(s)!, me = meOf(s), H = X(s), heir = s.generals[a.heir], cn = clanName(s, me.clan!);
   if (way === 'waru') return { ok: false, text: '家を割るのは謀反の流れで' };
+  const rival = rivalOf(s); // 評定を閉じる前に決める
   H.atome = undefined;
   if (way === 'hiku') { H.favor = ATOME.HIKU_FAVOR; addLog(s, `跡目の評定で、${me.name}は${heir.name}を主と仰いだ。`, 'info', true); return { ok: true, text: `跡目の評定で身を引き、${heir.name}を新たな主と仰いだ（覚えは${ATOME.HIKU_FAVOR}から）。` }; }
   if (rand(s) < w.p) {
@@ -60,10 +76,10 @@ export function decideAtome(s: GameState, way: AtomeWay): { ok: boolean; text: s
     addLog(s, way === 'kouken' ? `跡目の評定で、${me.name}が${heir.name}の後見として${cn}家を預かった。` : `跡目の評定で、${me.name}が${cn}家の家督を継いだ。`, 'info', true);
     return { ok: true, lord: true, text: way === 'kouken' ? `跡目の評定を制し、${heir.name}の後見として${cn}家を預かることになった（見込み${Math.round(w.p * 100)}%）。` : `跡目の評定を制し、自ら${cn}家の家督を継いだ（見込み${Math.round(w.p * 100)}%）。` };
   }
-  const sup = atomeSupport(s), rival = sup.teki[0] ?? sup.all.filter((g) => haOf(s, g) !== 'mikata').sort((x, y) => y.merit - x.merit)[0];
   H.favor = ATOME.LOSE_FAVOR;
-  addLog(s, `跡目の評定は${rival ? `${rival.name}の推す` : ''}${heir.name}に決まった。`, 'info', true);
-  return { ok: false, text: `跡目の評定で${ATOME_NAME[way]}と名乗り出たが、${rival ? `${rival.name}らに` : ''}押し切られた（見込み${Math.round(w.p * 100)}%）。${heir.name}が家を継ぎ、${me.name}は新しい主君に疎まれている（覚えは${ATOME.LOSE_FAVOR}から）。` };
+  if (rival) { seizeHouse(s, rival, heir); addLog(s, `跡目の評定で、${rival.name}が${heir.name}を退けて${cn}家の主となった。`, 'info', true); }
+  else addLog(s, `跡目の評定は${heir.name}に決まった。`, 'info', true);
+  return { ok: false, rival: rival?.id, text: `跡目の評定で${ATOME_NAME[way]}と名乗り出たが、${rival ? `${rival.name}らに` : ''}押し切られた（見込み${Math.round(w.p * 100)}%）。${rival ? `${rival.name}が${heir.name}を退けて${cn}家の主となった。${me.name}は家中第一の臣のまま、新しい主君の家中に残る` : `${heir.name}が家を継ぎ、${me.name}は新しい主君に疎まれている`}（覚えは${ATOME.LOSE_FAVOR}から）。` };
 }
 // 家を割る支度: 味方の重臣を謀反の味方の約束に入れる（城ごとついて来る）
 export function prepWaru(s: GameState): General[] {

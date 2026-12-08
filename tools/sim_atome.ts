@@ -6,6 +6,7 @@ import * as CR from '../src/engine/career';
 import * as ATM from '../src/engine/atome';
 import * as HT from '../src/engine/hitto';
 import { killGeneral } from '../src/engine/ops';
+import { tierOf } from '../src/engine/ladder';
 const errs: string[] = [];
 function setup(seed: number) {
   const s: any = newGame('oda', 'normal', seed, '1560');
@@ -40,4 +41,20 @@ for (const way of ['kouken', 'tsugu', 'waru', 'hiku'] as ATM.AtomeWay[]) {
   }
   if (!done && !errs.some((e) => e.startsWith(way))) errs.push(`${way}: 30回で一度も通らない`);
 }
+// 相談4: 敗れた時、敵方の重臣が新しい主君になり、主人公は段7のまま家中に残る
+{ let seen = false;
+  for (let seed = 1; seed <= 40 && !seen; seed++) {
+    const s = setup(seed), a = ATM.atomeOf(s); if (!a) continue;
+    const js = HT.jushinOf(s); if (!js.length) { errs.push('負け: 重臣がいない'); break; }
+    for (const g of js) s.hero.rel[g.id] = -60; // みな敵
+    const heir = s.generals[a.heir]; heir.lea = 20; heir.cha = 20;
+    const rv = ATM.rivalOf(s); if (!rv) { errs.push('負け: 跡目を制する重臣が出ない'); break; }
+    const r = ATM.decideAtome(s, 'kouken'); if (r.lord) continue;
+    seen = true; console.log(' 負け', r.text);
+    if (s.clans.oda.leader !== rv.id) errs.push('負け: 勝った重臣が主君にならない');
+    if (s.generals[s.hero.id].clan !== 'oda' || tierOf(s) !== 7) errs.push(`負け: 家中第一の臣のまま残らない（段${tierOf(s)}）`);
+    if (s.hero.favor !== ATM.ATOME.LOSE_FAVOR || ATM.atomeOf(s)) errs.push('負け: 覚えか評定の後始末がおかしい');
+    if (!heir.kin) errs.push('負け: 跡目が一門に残らない');
+  }
+  if (!seen && !errs.some((e) => e.startsWith('負け'))) errs.push('負け: 40回で一度も負けない'); }
 console.log(errs.length ? 'NG\n' + errs.join('\n') : 'OK');
