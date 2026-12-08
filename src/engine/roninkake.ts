@@ -7,7 +7,8 @@ import { askService, CAREER, lordHere } from './career';
 import { heroOf, townsfolk } from './hero';
 import { temperOf } from './lines';
 import { fameSpots, fudaOf, MEI, renga } from './meisei';
-import { fameOf, isRonin } from './roninplay';
+import { fameOf, followersOf, isRonin, serviceChance } from './roninplay';
+import * as ZS from './zessen';
 import * as R from './rules';
 import { acceptOffer, declineOffer, offersOf, raiseChance, raiseOffer, wants, type Offer } from './sasoi';
 import { clanName } from './state';
@@ -116,15 +117,22 @@ function monChoose(s: GameState, id: string): Beat[] {
   const L = lordOf(s, clan)!, t = temperOf(L), k = `${clan}|${s.turn}|${id}`, me = heroOf(s)!;
   const want = wants(s, clan) as string[], war = want.includes('bu');
   const bonus = want.includes(id) ? MON.HIT : (id === 'war' && war) || (id === 'peace' && !war) ? MON.NEAR : MON.MISS;
-  const r = askService(s, bonus); last = r.text;
-  const v = vars(s, { clan: clanName(s, clan), lord: L.name, rank: R.RANK_NAME[me.rank] });
+  // 答えの合う合わないで気勢が傾き、そのまま舌戦で決める（zessen.ts。勝てば召し抱え）
+  const z = ZS.begin(s, { kind: 'shikan', p: Math.max(0.05, Math.min(0.95, serviceChance(s, clan) + bonus)), foe: L.id, allies: followersOf(s).filter((g) => (s.hero!.rel[g.id] ?? 0) >= 50).map((g) => g.id), arg: String(bonus), head: `${clanName(s, clan)}家 ― 目通り` });
   return [
     { who: me.id, text: K.ANSWER[id].line },
     { who: L.id, text: pick((bonus > 0 ? K.LORD_HIT : K.LORD_MISS)[t], k) },
-    { who: L.id, text: fill(pick((r.hired ? K.LORD_HIRE : K.LORD_REFUSE)[t], k + 'r'), { ...v, rank: R.RANK_NAME[me.rank] }) },
-    { text: r.text },
+    ...(z ? ZS.roundBeats(s, z) : []),
   ];
 }
+// 舌戦の決着: 勝ち負けを仕官の見込みの振りに渡す
+ZS.onResolve('shikan', (s, _win, z) => {
+  const clan = lordHere(s); if (!clan) return [];
+  const L = lordOf(s, clan)!, t = temperOf(L), me = heroOf(s)!, k = `${clan}|${s.turn}|z`;
+  const r = askService(s, Number(z.arg ?? 0)); last = r.text;
+  const v = vars(s, { clan: clanName(s, clan), lord: L.name, rank: R.RANK_NAME[me.rank] });
+  return headed(z.head, [{ who: L.id, text: fill(pick((r.hired ? K.LORD_HIRE : K.LORD_REFUSE)[t], k + 'r'), { ...v, rank: R.RANK_NAME[me.rank] }) }, { text: r.text }]);
+});
 
 // ───────── 連歌会 ─────────
 export function rengaBeats(s: GameState): Beat[] { return headed('連歌会', rengaRaw(s)); }
@@ -149,6 +157,7 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
   if (key.startsWith('r_sasoi:')) return headed(`${clanName(s, key.slice(8))}家の使者`, sasoiChoose(s, key.slice(8), id));
   if (key === 'r_mon') { const c = lordHere(s); return headed(`${c ? clanName(s, c) : ''}家 ― 目通り`, monChoose(s, id)); }
   if (key === 'r_renga') return headed('連歌会', rengaChoose(s, id));
+  if (key === 'z_te') return ZS.choose(s, key, id); // 舌戦の手
   return [];
 }
 

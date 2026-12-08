@@ -1,5 +1,7 @@
 // 武将で遊ぶ（物語の外）: 城主・国持ちの演出。主君との緊張（詰問・減封・討手）・加増と国替え・家中の競争（席次・讒言）・寝返りの密使・入城・権六の隠居。
 // 出来事は kumiev.ts に溜め（場面は kumikake.ts の pendingBeats から、ここの evBeats を呼ぶ）、詰問・討手・国替えは大名の画面の窓の代わりに場面で選ぶ。セリフは data/ryo_kake.ts
+import * as ZS from './zessen';
+import { fukushinOf } from './fukushin';
 import type { Beat } from '../data/story_toshiie';
 import * as K from '../data/ryo_kake';
 import { heroOf } from './hero';
@@ -174,6 +176,11 @@ export function kitsuBonus(s: GameState, id: string): number {
   if (id === 'zangen') return H.zanAt !== undefined && s.turn - H.zanAt <= 12 ? 0.2 : -0.1;
   return 0;
 }
+// 詰問の舌戦の決着
+ZS.onResolve('kitsu', (s, _win, z) => {
+  const L = lordOf(s), r = kitsumonGo(s, Number(z.arg ?? 0)); last = r.text;
+  return headed('詰問', [...(L ? [{ who: L.id, text: fill(pick((r.ok ? K.KITSU_OK : K.KITSU_NG)[temperOf(L)], `kitsu|${s.turn}`), vars(s)) }] : []), { text: r.text }]);
+});
 // 場面のあとに大名の画面がすること（謀反・出奔・命がけの申し開き・国替えに従う・背く）
 let pend: string | null = null;
 export const takePend = () => { const p = pend; pend = null; return p; };
@@ -184,8 +191,11 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
   if (key === 'k_r_kitsu') {
     if (id === 'refuse') { last = kitsumonRefuse(s); return [{ text: last }]; }
     const c = K.KITSU_CHOICE.find((x) => x.id === id)!;
-    const r = kitsumonGo(s, kitsuBonus(s, id)); last = r.text;
-    return headed('詰問', [{ who: me.id, text: c.line }, ...(L ? [{ who: L.id, text: fill(pick((r.ok ? K.KITSU_OK : K.KITSU_NG)[temperOf(L)], k), vars(s)) }] : []), { text: r.text }]);
+    const b = kitsuBonus(s, id);
+    // 申し開きの言い方で気勢が傾き、舌戦で決める。腹心（親しさ70から）が口を添える（zessen.ts）
+    const z = L ? ZS.begin(s, { kind: 'kitsu', p: Math.max(0.05, Math.min(0.95, benmeiChance(s) + b)), foe: L.id, allies: fukushinOf(s).filter((g) => g.status !== 'dead' && g.status !== 'captive').map((g) => g.id), arg: String(b), head: '詰問' }) : null;
+    if (!z) { const r = kitsumonGo(s, b); last = r.text; return headed('詰問', [{ who: me.id, text: c.line }, { text: r.text }]); }
+    return headed('詰問', [{ who: me.id, text: c.line }, ...ZS.roundBeats(s, z)]);
   }
   if (key === 'k_r_uchite' || key === 'k_r_kuni' || key === 'k_r_hei' || key === 'k_r_rebel') { pend = id; return []; } // 大名の画面がする（謀反・出奔・申し開き・国替え・兵の取り合い）
   if (key.startsWith('k_r_senpo:')) {

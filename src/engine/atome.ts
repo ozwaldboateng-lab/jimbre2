@@ -6,9 +6,10 @@
 // - 身を引く: 新しい当主に仕え続ける（覚えは50から）。
 // 後見・継ぐが通らなければ、ほかの重臣が跡目を制する（相談4: 家中で続ける）。敵方の重臣がいればその者が新しい主君になり（跡目は一門として残る）、
 // いなければ跡目がそのまま継ぐ。主人公は段7のまま、その家中に残る（新しい主君との親しさは30から）。
+import { zRoll } from './zessen';
 import { jushinOf, haOf } from './hitto';
 import { tierOf } from './ladder';
-import { addLog, clanName, rand } from './state';
+import { addLog, clanName } from './state';
 import type { GameState, General } from './types';
 
 export const ATOME = {
@@ -71,7 +72,7 @@ export function decideAtome(s: GameState, way: AtomeWay): { ok: boolean; text: s
   const rival = rivalOf(s); // 評定を閉じる前に決める
   H.atome = undefined;
   if (way === 'hiku') { H.favor = ATOME.HIKU_FAVOR; addLog(s, `跡目の評定で、${me.name}は${heir.name}を主と仰いだ。`, 'info', true); return { ok: true, text: `跡目の評定で身を引き、${heir.name}を新たな主と仰いだ（覚えは${ATOME.HIKU_FAVOR}から）。` }; }
-  if (rand(s) < w.p) {
+  if (zRoll(s, w.p)) { /* 跡目の評定の舌戦で決まっていればその勝ち負け（zessen.ts） */
     takeHouse(s, heir, way === 'kouken');
     addLog(s, way === 'kouken' ? `跡目の評定で、${me.name}が${heir.name}の後見として${cn}家を預かった。` : `跡目の評定で、${me.name}が${cn}家の家督を継いだ。`, 'info', true);
     return { ok: true, lord: true, text: way === 'kouken' ? `跡目の評定を制し、${heir.name}の後見として${cn}家を預かることになった（見込み${Math.round(w.p * 100)}%）。` : `跡目の評定を制し、自ら${cn}家の家督を継いだ（見込み${Math.round(w.p * 100)}%）。` };

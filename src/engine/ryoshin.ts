@@ -3,6 +3,7 @@
 //   50で詰問（出向けば申し開き、拒めば疑いが極まる）、80で減封（領の城を一つ召し上げ）、100で討手（謀反・出奔・最後の申し開き）。
 // 加増: 主君との親しさ75以上・疑い30未満で、年に一度ほど、領の隣の自家の城を一つ加える。国替え: 三年に一度ほど、主君の都合で領を別の土地へ移す（従うか背くか）。
 // 家中の競争: 家中の城持ちのうち、領の石高と功績で席次を付ける。張り合う城主（親しくない者）が主君に讒言することがある（主君と懇意なら退けられる）
+import { zRoll } from './zessen';
 import { utaMult } from './kishitsu';
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
@@ -160,7 +161,7 @@ export const benmeiChance = (s: GameState, last = false) => { const L = lordOf(s
 // bonus: 申し開きの言い方（ryokake.ts の場面で選ぶ。誓紙・働き・讒言だと訴える）
 export function kitsumonGo(s: GameState, bonus = 0): { ok: boolean; text: string; line: string } {
   const H = X(s), p = Math.max(0.05, Math.min(0.95, benmeiChance(s) + bonus)); H.shinEv = undefined;
-  if (rand(s) < p) { H.utagai = clamp((H.utagai ?? 0) - 30); H.favor = Math.min(100, H.favor + 3); return { ok: true, line: '……わかった。疑うたのは早計であったか。励め。', text: `申し開きが通った（見込み${Math.round(p * 100)}%）。疑いが薄れた（−30）。` }; }
+  if (zRoll(s, p)) { /* 申し開きの舌戦で決まっていればその勝ち負け（zessen.ts） */ H.utagai = clamp((H.utagai ?? 0) - 30); H.favor = Math.min(100, H.favor + 3); return { ok: true, line: '……わかった。疑うたのは早計であったか。励め。', text: `申し開きが通った（見込み${Math.round(p * 100)}%）。疑いが薄れた（−30）。` }; }
   H.utagai = clamp((H.utagai ?? 0) + 10); H.favor = Math.max(0, H.favor - 10);
   return { ok: false, line: '言い訳は聞き飽きた。……下がれ。', text: `申し開きは通らなかった（見込み${Math.round(p * 100)}%）。主君との親しさ−10、疑い+10。` };
 }

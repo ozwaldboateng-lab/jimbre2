@@ -1,6 +1,7 @@
 // 武将で遊ぶ（物語の外）: 領主の評定（第三段）。月のはじめに主家の評定に呼ばれ、主君から命を受けるか、献策を求められる。
 // 命: 攻略・領の治安・普請・城兵・献金・使者（外交の得意な者だけ）。承れば期日までに果たし、果たせば覚えと功績、怠れば覚えが下がる。断れば主君との親しさ−5。
 // 献策: 次に攻める家・主家の構えについて意見を述べる。通れば主家の方針がその通りになり（6か月）、主君との親しさ+3。家中第一の臣ほど通りやすい
+import { zRoll } from './zessen';
 import { shikiru } from './hitto';
 import { TRAITS } from '../data/traits';
 import { fortOf } from './invest';
@@ -128,7 +129,7 @@ function applyKensaku(s: GameState, k: Kensaku, choice: string) {
   const C = s.clans[s.player], old = C.kensaku && s.turn <= C.kensaku.until ? C.kensaku : null, u = s.turn + ORDER.KENSAKU_MONTHS;
   C.kensaku = { ...(old ?? {}), until: Math.max(u, old?.until ?? 0), ...(k.topic === 'target' ? (choice === 'none' ? { stance: '守勢' as Stance, sUntil: u, target: null, tUntil: u } : { target: choice, tUntil: u }) : { stance: choice as Stance, sUntil: u }) };
 }
-const kenWhat = (s: GameState, k: Kensaku, choice: string) => k.topic === 'target' ? (choice === 'none' ? '今は攻めず、守りを固めるべき' : `次は${clanName(s, choice)}家を攻めるべき`) : `主家は${choice}に構えるべき`;
+export const kenWhat = (s: GameState, k: Kensaku, choice: string) => k.topic === 'target' ? (choice === 'none' ? '今は攻めず、守りを固めるべき' : `次は${clanName(s, choice)}家を攻めるべき`) : `主家は${choice}に構えるべき`;
 
 // ───────── 武将の画面の献策（PLAN_v3 2-7）: 国持ち（段5）から、主家の評定で月に一度。同輩の宿老が異を唱える ─────────
 // 見込みは大名の画面の献策と同じ式から、異を唱える同輩の分（0.1＋(同輩の知略−自分の知略)÷400）を引く。通れば席次の点+2、退けられれば−2（正月に改まる）
@@ -158,7 +159,7 @@ export function heroKensaku(s: GameState, choice: string): { ok: boolean; text: 
   const k = t.k, o = t.obj ? s.generals[t.obj] : null, p = heroKensakuChance(s, t.obj ?? null), what = kenWhat(s, k, choice), L = s.clans[s.player].leader;
   H.kenTopic = { turn: s.turn, k: null };
   const objT = o ? `${o.name}が異を唱えた。` : '';
-  if (rand(s) < p) {
+  if (zRoll(s, p)) { /* 献策の舌戦で決まっていればその勝ち負け（zessen.ts） */
     applyKensaku(s, k, choice); H.kenOk = (H.kenOk ?? 0) + 1; H.favor = Math.min(100, H.favor + 3);
     if (o) H.rel[o.id] = Math.max(-100, (H.rel[o.id] ?? 0) - HKEN.OBJ_REL);
     return { ok: true, tried: true, who: L ?? undefined, line: 'もっともだ。そのようにいたせ。', text: `評定で「${what}」と献策した。${objT}聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。主君との親しさ+3・席次の点+2${o ? `・${o.name}との親しさ−${HKEN.OBJ_REL}` : ''}）。` };

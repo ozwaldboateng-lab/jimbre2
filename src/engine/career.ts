@@ -1,6 +1,7 @@
 // 武将で遊ぶ: 出世の階段（物語の外の遊び）。節目を越えるたびに、持つもの・治めるものが増え、最後は隠居か死で一生を締める
 // 節目: 家を立てる（侍大将）→ 城を預かる（城持ち）→ 国持ち（二城目・宿老）→ 家中第一の臣（覚えが極まる）
 // 物語（前田利家 ― 残り火）の間は使わない（物語が同じものを場面として持っている）
+import { zRoll } from './zessen';
 import { sekiOf, sekiUpper } from './ryoshin';
 import { cleanFronts } from './fronts';
 import { fukushinRebel } from './fukushin';
@@ -11,7 +12,7 @@ import { pushKumi } from './kumiev';
 import { newIe } from './maeda';
 import { addMerit } from './ranks';
 import * as R from './rules';
-import { addLog, castleKoku, clanCastles, clanName, garrisonMax, hostile, rand, surnameOf } from './state';
+import { addLog, castleKoku, clanCastles, clanName, garrisonMax, hostile, surnameOf } from './state';
 import { splitClan } from './on';
 import { afterRebel, pactArmies, pactCastles } from './plot';
 import { lordHeirEvent } from './family';
@@ -291,7 +292,7 @@ export function askService(s: GameState, bonus = 0): { ok: boolean; text: string
   if (tried[clan] === s.turn) return { ok: true, who: L.id, line: '今日は会わぬ。', text: '門前で待たされたまま、日が暮れた。' };
   tried[clan] = s.turn;
   const p = Math.max(0.05, Math.min(0.95, serviceChance(s, clan) + bonus));
-  if (rand(s) < p) {
+  if (zRoll(s, p)) { // 目通りの舌戦で決まっていればその勝ち負け（zessen.ts）
     const { kept, az } = joinClan(s, clan, serviceRank(s));
     return { ok: true, hired: true, who: L.id, line: fameOf(s) >= 40 ? `${me.name}か。名は聞いておる。……わが家で働け。` : `よかろう。働きしだいで取り立ててやる。`, text: `${C.name}家に仕官した（${R.RANK_NAME[me.rank]}）。主君は${L.name}。${kept.length ? `配下の${kept.join('・')}は家臣に。` : ''}${az.length ? `家臣の枠を超えた${az.join('・')}は${C.name}家の直参になった（家臣にはできないが、推した者として縁は残る）。` : ''}${kept.length + az.length >= 2 ? '一党を率いての仕官として迎えられた。' : ''}` };
   }

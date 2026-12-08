@@ -1,5 +1,6 @@
 // 武将で遊ぶ（物語の外）: 足軽組頭・足軽大将の演出。寄親（付いた時・合戦の前後・推挙しない時・取り立て）と同輩（顔合わせ・盤の前後・先を越された・討ち死に）。
 // 節目は場面（画面いっぱい）、合戦の前は短い場面、合戦の後は掛け合い（顔とセリフを二、三行）。セリフは data/kumi_kake.ts
+import * as ZS from './zessen';
 import * as IK from './ikikata';
 import type { Beat, Choice } from '../data/story_toshiie';
 import * as K from '../data/kumi_kake';
@@ -178,6 +179,7 @@ function kashinMochi(s: GameState, m: string, k: string): Beat[] { const g = ret
 let last: string | null = null;
 export const takeLast = () => { const t = last; last = null; return t ?? RYK.takeLast() ?? TK.takeLast(); };
 export function choose(s: GameState, key: string, id: string): Beat[] {
+  if (key.startsWith('z_')) return ZS.choose(s, key, id); // 舌戦の手（zessen.ts）
   if (key.startsWith('k_r_')) return RYK.choose(s, key, id); // 城主・国持ちの場面
   if (key.startsWith('k_t_')) return TK.choose(s, key, id); // 大名の場面
   const k = `${s.turn}|${key}|${id}`;

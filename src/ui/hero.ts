@@ -1,4 +1,6 @@
 // 武将として遊ぶの画面: 城下の一枚絵・行ける所・人の一覧・言葉の窓・日記。旅は日本地図の上を部隊の移動と同じように進む
+import * as ZU from '../engine/zessenUse';
+import * as ZSN from '../engine/zessen';
 import * as IKK from '../engine/ikikata';
 import * as ONK from '../engine/ongaeshi';
 import * as KSH from '../engine/kishitsu';
@@ -923,7 +925,8 @@ function kakeHtml(st: GameState, k: RK.Kake) {
 function ronBeats(st: GameState): Beat[] { return [...RK.newOfferBeats(st), ...(kakeOn() ? RK.rumorBeats(st) : []), ...KK.pendingBeats(st, kakeOn())]; } // 組頭・足軽大将: 寄親・同輩・取り立ての場面
 // 場面で選んだ答えの結び: 城下に出して、旬を進める
 function ronAfter(st: GameState): boolean {
-  const t = RK.takeLast() ?? KK.takeLast(); if (!t) return false;
+  { const lt = ZU.takeLord(); if (lt) { inherit(st, [lt]); return true; } } // 跡目の評定の舌戦で家督を継いだ
+  const t = RK.takeLast() ?? KK.takeLast() ?? ZU.takeLast(); if (!t) return false;
   H.note(st, t); say = { text: t }; save(); render(); void advance(); return true;
 }
 // 選ぶところのある場面を、行いとして始める（病・月の報告・忙しい時は始めない）
@@ -1039,7 +1042,7 @@ async function advance() {
 type Theater = (beats: Beat[], done: () => void, choose?: (key: string, id: string) => Beat[], opt?: { part2?: boolean; label?: string; cast?: Record<string, string>; tx?: (x: string) => string }) => void;
 let theater: Theater | null = null;
 export function setTheater(f: Theater) { theater = f; }
-const chooser = (st: GameState) => (key: string, id: string) => (key.startsWith('r_') ? RK.choose(st, key, id) : key.startsWith('k_') ? KK.choose(st, key, id) : M.storyChoose(st, key, id).beats); // k_: 足軽大将の場面（持ち場・与吉） // r_: 浪人の場面（誘い・目通り・連歌会） // 結果の数値は物語の画面に出さず、場面のあとで城下に
+const chooser = (st: GameState) => (key: string, id: string) => (key.startsWith('z_') ? ZSN.choose(st, key, id) : key.startsWith('r_') ? RK.choose(st, key, id) : key.startsWith('k_') ? KK.choose(st, key, id) : M.storyChoose(st, key, id).beats); // k_: 足軽大将の場面（持ち場・与吉） // r_: 浪人の場面（誘い・目通り・連歌会） // 結果の数値は物語の画面に出さず、場面のあとで城下に
 const opt0 = (st: GameState) => { const d = st.hero!.storyDone ?? []; return { part2: d.includes('katoku'), label: d.includes('ryo4') ? '残り火　第五部' : d.includes('ryo3') ? '残り火　第四部' : d.includes('ryo') ? '残り火　第三部' : d.includes('katoku') ? '残り火　第二部' : '残り火　第二幕' }; };
 const opt = (st: GameState) => CR.freeHero(st) ? { part2: false, label: CR.houseName(st), cast: { ...RK.CAST, ...Object.fromEntries(Object.values(st.generals).map((g) => [g.id, g.name])) }, tx: (x: string) => M.genText(x, st) } : opt0(st);
 function runStory() {
@@ -1303,6 +1306,7 @@ function onClick(e: Event) {
   if (h === 'atome-open') { dlg = { kind: 'atome' }; say = null; render(); showDlg(); return; }
   if (h === 'atome-do') { const st = s; dlg = null;
     if (id === 'waru') { const ms = ATM.prepWaru(st); const Hh = st.hero!; if (Hh.fuchu !== undefined) { Hh.town = Hh.fuchu; Hh.field = undefined; } H.note(st, `跡目の評定を蹴り、家を割る（味方の重臣${ms.length}人）。`); rebelUp(); return; }
+    { const zb = ZU.atomeBeats(st, id as ATM.AtomeWay); if (zb) { ronScene(zb, 'tojo'); return; } } // 後見・継ぐは舌戦で（zessenUse.ts）
     const r = ATM.decideAtome(st, id as ATM.AtomeWay); H.note(st, r.text); save();
     if (r.lord) { inherit(st, [r.text]); return; }
     say = { text: r.text, hold: true }; render(); return; }
@@ -1319,12 +1323,12 @@ function onClick(e: Event) {
   if (h === 'kachu-seat') { const r = HT.jinji(s, kachuSel ?? '', id); kachuMsg = r.text; H.note(s, r.text); kachuSel = null; save(); render(); return; }
   if (h === 'kachu-mik') { const r = HT.mikkoku(s, id); kachuMsg = r.text; H.note(s, r.text); save(); render(); return; }
   if (h === 'ken-open') { dlg = { kind: 'ken' }; say = null; render(); showDlg(); return; }
-  if (h === 'ken-do') { const st = s; void act(() => { const r = RHY.heroKensaku(st, id); if (r.tried) { st.hero!.jun++; H.note(st, r.text); } return { ok: !!r.tried, text: r.text, who: r.who, line: r.line }; }, 'tojo'); return; }
+  if (h === 'ken-do') { const zb = ZU.kenBeats(s, id); if (zb) { ronScene(zb, 'tojo'); return; } /* 舌戦（zessenUse.ts）。仕切る月はそのまま */ const st = s; void act(() => { const r = RHY.heroKensaku(st, id); if (r.tried) { st.hero!.jun++; H.note(st, r.text); } return { ok: !!r.tried, text: r.text, who: r.who, line: r.line }; }, 'tojo'); return; }
   if (h === 'ken-pass') { const H0 = s.hero as unknown as { kenTopic?: { turn: number; k: unknown } }; H0.kenTopic = { turn: s.turn, k: null }; dlg = null; save(); render(); return; }
   if (h === 'rihan-open') { dlg = { kind: 'rihan' }; say = null; render(); showDlg(); return; }
   if (h === 'rh-do') { const [tid, how] = id.split(':'); const st = s, t = st.generals[tid]; if (!t) return; void act(() => { const w = rihanWorker(st), r = RHN.doRihan(st, w, t, how as RHN.RihanHow, H.heroOf(st)!.clan!, (g) => { if (st.hero!.gold < g) return false; st.hero!.gold -= g; return true; }); if (r.ok) st.hero!.jun++; return { ok: r.ok, text: r.text }; }, 'town'); return; }
   if (h === 'kuni') { const [k, gid] = id.split(':'); const r = KN.doKuni(s, k as KN.KuniAct, gid ? s.generals[gid] : null); if (r.ok && k === 'cha') s.hero!.jun++; ryoMsg = r.text; save(); render(); return; }
-  if (h === 'tr-do') { const [cl, k] = id.split(':'); const st = s; void act(() => { const r = TRI.doTori(st, cl, k as TRI.ToriKind); if (r.tried || r.ok) { st.hero!.jun++; H.note(st, r.text); } return { ok: r.ok || !!r.tried, text: r.text }; }, 'town'); return; }
+  if (h === 'tr-do') { const [cl, k] = id.split(':'); { const zb = ZU.toriBeats(s, cl, k as TRI.ToriKind); if (zb) { ronScene(zb, 'tojo'); return; } } const st = s; void act(() => { const r = TRI.doTori(st, cl, k as TRI.ToriKind); if (r.tried || r.ok) { st.hero!.jun++; H.note(st, r.text); } return { ok: r.ok || !!r.tried, text: r.text }; }, 'town'); return; }
   if (h === 'rh-tempt') { const st = s, t = st.generals[id]; if (!t) return; void act(() => { const me = H.heroOf(st)!, own = t.clan, r = RHN.tempt(st, t, me.clan!); st.hero!.jun++; if (r.ok && t.clan !== own) { me.merit += 20; st.hero!.favor = Math.min(100, st.hero!.favor + 3); return { ok: true, text: `${r.text}主家への大きな働きとなった（功績+20・主君との親しさ+3）。` }; } return { ok: r.ok, text: r.text }; }, 'town'); return; }
   if (h === 'ongaeshi') { const [gid, k] = id.split(':'); const r = ONK.tanomu(s, gid, k as ONK.Tanomi); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; } // 恩を返させる頼みは一度だけ
   if (h === 'jitai') { const r = KSH.jitai(s); H.note(s, r.text); say = { text: r.text, hold: true }; save(); render(); return; }

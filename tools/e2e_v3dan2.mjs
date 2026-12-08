@@ -49,7 +49,7 @@ async function open(save) {
     await kb.click(); await p.waitForTimeout(300); console.log('献策の窓:', (await dlgText(p)).slice(0, 120));
     await p.screenshot({ path: `${out}/v3-kensaku.png` });
     const d = await vis(p, '#hero [data-h="ken-do"]');
-    if (d) { await d.click(); await p.waitForTimeout(900); const sy = await p.evaluate(() => window.__hero.hero.diary.slice(-3).map((x) => x.text).join(' ／ ')); console.log('献策の結果:', sy.slice(-160)); if (!sy.includes('献策した')) errors.push('献策の結果が日記にない'); }
+    if (d) { await d.click(); await p.waitForTimeout(500); const zs = await p.$eval('#story:not([hidden])', (e) => e.textContent).catch(() => ''); console.log('舌戦:', zs.slice(0, 80)); if (!zs.includes('舌戦') && !zs.includes('仕切る')) console.log('（舌戦の場面が出なかった。仕切る月か）'); await clear(p); await p.waitForTimeout(400); const sy = await p.evaluate(() => window.__hero.hero.diary.slice(-3).map((x) => x.text).join(' ／ ')); console.log('献策の結果:', sy.slice(-160)); if (!sy.includes('献策した')) errors.push('献策の結果が日記にない'); }
     else console.log('今月は献策を求められなかった');
   }
   await p.close();
