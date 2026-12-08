@@ -1,6 +1,7 @@
 // 武将で遊ぶ（物語の外）: 槍働きと論功行賞。
 // 主人公の加わった軍勢（率いる軍勢も）が戦った月の終わりに、主人公自身の働き（首級）が決まり、名のある敵将が一騎討ちを挑んでくることがある。
 // 働きは「手柄」として積もり、次に主君の城へ登城した時の論功行賞で、感状・金・名物・覚えになって返ってくる
+import { hasNa, IKI } from './ikikata';
 import { takeHead } from './kubi';
 import { keeperOf } from './joshu';
 import type { Act } from './hero';
@@ -58,7 +59,7 @@ export function aftermath(s: GameState): { lines: string[]; duel: string | null;
   if (rand(s) < p) { d.kubi++; H.kubi = (H.kubi ?? 0) + 1; me.merit += YARI.KUBI_MERIT; out.push(`${b.foeName}との合戦で、${me.name}は自ら槍を振るい、首級を挙げた（功績+${YARI.KUBI_MERIT}）。`); }
   else out.push(`${b.foeName}との合戦に加わった（${b.won ? '勝ち戦' : '負け戦'}）。`);
   const foe = b.foe ? s.generals[b.foe] : undefined;
-  if (foe && foe.status !== 'dead' && foe.status !== 'captive' && rand(s) < YARI.DUEL_P) { H.duel = { foe: foe.id, turn: s.turn }; return { lines: out, duel: foe.id }; }
+  if (foe && foe.status !== 'dead' && foe.status !== 'captive' && rand(s) < YARI.DUEL_P * (hasNa(s, 'yari') ? IKI.DUEL_K : 1)) { /* 槍の名手は名乗りを上げ、一騎討ちになりやすい */ H.duel = { foe: foe.id, turn: s.turn }; return { lines: out, duel: foe.id }; }
   return { lines: out, duel: null };
 }
 export const duelOf = (s: GameState) => { const d = X(s).duel; return d && d.turn === s.turn ? s.generals[d.foe] : null; };

@@ -1,6 +1,7 @@
 // 家の蔵（SPEC_v3 4章・PLAN_v3 第5段）: 金の置き場は一つ。知行・俸禄・商いの儲けはすべて家の蔵（H.gold）へ入れ、払いもすべて家の蔵から。手元と蔵の出し入れはない。
 // 大名の画面（領主として治める）の間も、領（Front）の蔵の金は家の蔵そのもの（f.gold を H.gold に結ぶ。bindPurse）。
 // 方面軍団長の間だけ、方面の蔵（主家からの預かり金）を別に持つ（PLAN_v3 2-1）。領の窓の費えは方面の蔵から。
+import { addIki, hasNa, IKI } from './ikikata';
 import { tierOf } from './ladder';
 import type { Castle, Front, GameState } from './types';
 import { enactRakuichi } from './economy';
@@ -66,7 +67,7 @@ export const purseGold = (s: GameState) => kuraGold(s);
 export const purseName = (s: GameState) => (azuFront(s) ? '方面の蔵' : '家の蔵');
 export function payPurse(s: GameState, n: number) { addKura(s, -n); }
 export const hasBugyo = (s: GameState) => Object.values(s.generals).some((g) => g.bugyo === '@' + s.hero!.id && g.status !== 'dead');
-export const teOf = (s: GameState, c: Castle) => { if (teFree(s)) return TE_FREE; const g = govOf(s, c), id = s.hero!.id; return (g?.id === id || c.i === SH(s).fuchu ? TE.OWN : g?.yoriki === id ? TE.YORIKI : TE.NONE) + (hasBugyo(s) ? TE.BUGYO : 0); };
+export const teOf = (s: GameState, c: Castle) => { if (teFree(s)) return TE_FREE; const g = govOf(s, c), id = s.hero!.id; return (g?.id === id || c.i === SH(s).fuchu ? TE.OWN : g?.yoriki === id ? TE.YORIKI : TE.NONE) + (hasBugyo(s) ? TE.BUGYO : 0) + (hasNa(s, 'ri') ? IKI.TE : 0); }; // 能吏は城ごとに+1
 export const teLeft = (s: GameState, c: Castle) => { const H = SH(s), u = H.sashi?.turn === s.turn ? H.sashi.used[c.i] ?? 0 : 0; return Math.max(0, teOf(s, c) - u); };
 // 蔵の金で本体の政を行う（家の金を借りる形。家の金は増えも減りもしない）
 export function withKura(s: GameState, cost: number, f: () => boolean): boolean {
@@ -117,6 +118,7 @@ export function doSashi(s: GameState, ci: number, k: Sashi): { ok: boolean; text
   else if (k === 'chohei') { payPurse(s, TE.CHOHEI.cost); c.garrison = Math.min(garrisonMax(c), c.garrison + TE.CHOHEI.add); }
   if (!ok) return { ok: false, text: 'できなかった' };
   const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1; if (FREE_ONCE.includes(k)) ((H.sashi.once ??= {})[c.i] ??= []).push(k); (H.sashi.log ??= []).push([c.i, k]); // その月の指図（役目の一覧に「自ら直に」として出す）
+  addIki(s, k === 'hodokosu' || k === 'meshi' ? 'jin' : 'ri'); // 生き方の名の数え（施しは仁者、ほかは能吏）
   return { ok: true, text: `${c.name}に${SASHI_NAME[k]}を指図した（治安${Math.round(c.chian)}・開発${Math.round(c.dev * 100)}%・城兵${c.garrison}・${purseName(s)}${purseGold(s)}貫${teFree(s) ? '' : `。この城の手数あと${teLeft(s, c)}`}）。` };
 }
 // 手数を一つ使う（大名の画面の内政の表から行った時）

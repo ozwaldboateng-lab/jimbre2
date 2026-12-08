@@ -5,6 +5,7 @@
 // - 取り立ての物差し: 功績に、前の取り立てからの働きを上乗せして見る。武断は首級（一つ15）と落とした城（一つ40）、吏僚は果たした役目（一つ10）、
 //   猜疑は主君との親しさ（50を超えた分×4）、寛容は功績だけ（その代わり、主君との親しさの関門が5低い）。上乗せは次の身分の功績の3割まで
 // - 疑い: 猜疑の主君は疑いが1.5倍積もり、密告を信じやすい（1.5倍）。寛容の主君は0.6倍・0.7倍
+import { hasNa, IKI, ikiYaku } from './ikikata';
 import { deedsOf } from './yari';
 import * as R from './rules';
 import type { GameState, General } from './types';
@@ -43,7 +44,7 @@ export function favorPool<T extends { kind: string }>(s: GameState, pool: T[], t
 type KX = { favor: number; kishiBase?: { kubi: number; castles: number; yaku: number } };
 const X = (s: GameState) => s.hero as unknown as KX;
 const yakuOf = (s: GameState) => (deedsOf(s) as unknown as { yaku?: number }).yaku ?? 0;
-export function countYaku(s: GameState) { if (!s.hero) return; const d = deedsOf(s) as unknown as { yaku?: number }; d.yaku = (d.yaku ?? 0) + 1; }
+export function countYaku(s: GameState, kind?: string) { if (!s.hero) return; ikiYaku(s, kind); /* 生き方の名の数え（ikikata.ts） */ const d = deedsOf(s) as unknown as { yaku?: number }; d.yaku = (d.yaku ?? 0) + 1; }
 export function markPromoted(s: GameState) { const d = deedsOf(s); X(s).kishiBase = { kubi: d.kubi, castles: d.castles, yaku: yakuOf(s) }; }
 // 物差しの上乗せ（功績に足して見る）と、その中身
 export function yardstick(s: GameState): { k: Kishitsu | null; bonus: number; why: string } {
@@ -59,7 +60,7 @@ export function yardstick(s: GameState): { k: Kishitsu | null; bonus: number; wh
 export const meritSeen = (s: GameState) => { const me = s.generals[s.hero!.id]; return me.merit + yardstick(s).bonus; };
 export const favorGate = (s: GameState, base: number) => base - (lordKishitsu(s) === 'kanyo' ? KISHI.KANYO_FAVOR : 0);
 export const utaMult = (s: GameState) => { const k = lordKishitsu(s); return k ? KISHI.UTA[k] : 1; };
-export const mikkokuMult = (s: GameState) => { const k = lordKishitsu(s); return k ? KISHI.MIKKOKU[k] : 1; };
+export const mikkokuMult = (s: GameState) => { const k = lordKishitsu(s); return (k ? KISHI.MIKKOKU[k] : 1) * (hasNa(s, 'cho') ? IKI.MIKKOKU : 1); }; // 調略家は密告を見抜く
 // 画面の一行
 export function kishitsuLine(s: GameState): string {
   const L = lordOf(s), k = lordKishitsu(s); if (!L || !k) return '';

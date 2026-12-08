@@ -1,4 +1,5 @@
 // 武将として遊ぶの画面: 城下の一枚絵・行ける所・人の一覧・言葉の窓・日記。旅は日本地図の上を部隊の移動と同じように進む
+import * as IKK from '../engine/ikikata';
 import * as ONK from '../engine/ongaeshi';
 import * as KSH from '../engine/kishitsu';
 import { govCastle, isGov } from '../engine/joshu';
@@ -282,6 +283,7 @@ function meInfo(st: GameState) {
     ...(next !== null ? [['功績', `${Math.round(me.merit)}／${next}（${R.RANK_NAME[me.rank - 1]}まで）${bar(me.merit, next)}`] as [string, string]] : me.clan ? [['功績', `${Math.round(me.merit)}`] as [string, string]] : []),
     ['体力', `${SK.isSick(st) ? '<b style="color:#d26a5c">病</b> ' : ''}${hp}／${hpm}${bar(hp, hpm, hp <= SK.HP.TIRED ? ' low' : ' hp')}`],
     ...(L && L.id !== me.id ? [['主君との親しさ', `${Hh.favor}${bar(Hh.favor, 100)}`] as [string, string]] : []),
+    ...(st.hero!.story !== 'toshiie' ? [['生き方', esc(IKK.ikiLine(st))] as [string, string]] : []), // 生き方の名（ikikata.ts）
     ...([['名声', `${Hh.fame ?? 0}${fd.length ? `・札${fd.map((x) => `「${esc(x.name)}」`).join('')}` : ''}`] as [string, string]]),
     ...(sks ? [['技能', sks] as [string, string]] : []),
     ...(KB.kubichoOf(st).length ? [['首帳', KB.kubichoOf(st).slice(-4).reverse().map((k) => `${esc(k.name)}（${KB.KUBI_NAME[k.grade]}）`).join('・') + (KB.kubichoOf(st).length > 4 ? `ほか${KB.kubichoOf(st).length - 4}` : '')] as [string, string]] : []), // 討ち取った名のある将

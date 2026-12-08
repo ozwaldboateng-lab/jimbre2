@@ -2,6 +2,7 @@
 // 家臣を主家の直参に推せる（家臣の枠が空き、縁は残る）。腹心は親しさが「友」（70）以上の直参の呼び名（第4段。預けの枠はなくした）。腹心が主家で出世すれば主人公の覚え・功績にも返り、
 // 城主に推して主家の要職を埋めておけば、謀反の時に親しさと主家への恩に応じて城・軍勢ごとついて来る。
 // 腹心が要職に多く就くと、主君の疑いが積もる（派閥が大きいと睨まれる）
+import { hasNa, IKI } from './ikikata';
 import { recordOn } from './ongaeshi';
 import { freeHero } from './career';
 import { govCastle, isBanshu, isGov, setGov, syncYoriki } from './joshu';
@@ -168,7 +169,7 @@ export function followP(s: GameState, g: General) {
   const rel = X(s).rel[g.id] ?? 0;
   if (rel >= FK.FOLLOW_ALL) return 1;
   if (rel < FK.FOLLOW_MIN) return 0;
-  return clamp((rel - 40) / 40 + (50 - (g.on ?? 50)) / 100, 0, 1);
+  return clamp((rel - 40) / 40 + (50 - (g.on ?? 50)) / 100 + (hasNa(s, 'jin') ? IKI.FOLLOW : 0), 0, 1); // 仁者はついて来やすい
 }
 // career.ts の rebel から、城と軍勢を決める前に: ついて来る直参を味方の約束（plot.ts の pact）に加える。由来（寄子・与力・推した者・ただの同輩）は問わず、親しさと主家への恩で決まる（SPEC_v3 5.2）
 export function fukushinRebel(s: GameState): { go: General[]; stay: General[] } {

@@ -6,6 +6,7 @@
 // 置き場（H.retainers・H.followers・H.yoriko・g.yoriki）は残し、ここから引く（第3段の役目と同じ流儀）。
 // 心服: 付けられた者は、自分との親しさと主家への恩で決まる（shinpuku.ts）。国衆は国の治め方への満足（kuni.ts の kshin）。抱えた者は親しさだけ。
 // 妬み: 城や恩賞を一人に与えると、同じ由来の者の親しさが少し下がる（気性で違い、妬まない者もいる）。茶会で戻せる。主君（大名の画面）にも同じ決まり（恩が下がる）。
+import { addIki, hasNa } from './ikikata';
 import { isGov, govCastle } from './joshu';
 import { kunishuOf, kshinOf } from './kuni';
 import { SHIN, shinOf } from './shinpuku';
@@ -98,7 +99,8 @@ export function netami(s: GameState, to: General, big = true, key?: string): str
 export const netamiText = (names: string[]) => (names.length ? `${names.slice(0, 3).join('・')}${names.length > 3 ? `ほか${names.length - 3}人` : ''}が面白くない顔をした（親しさが下がった。茶会で戻せる）。` : '');
 // 茶会: 招いた者の妬みを戻す
 export function teaRestore(s: GameState, guests: string[]): number {
-  const H = X(s); if (!H?.netami) return 0;
+  const H = X(s); if (!H) return 0; addIki(s, 'suki'); if (!H.netami) return 0; // 茶会は数寄者の数え
+  if (hasNa(s, 'suki')) guests = Object.keys(H.netami); // 数寄者は、招かなかった者の妬みも一度に戻る
   let n = 0;
   for (const id of guests) { const v = H.netami[id]; if (!v) continue; H.rel[id] = Math.min(100, (H.rel[id] ?? 0) + v); delete H.netami[id]; n++; }
   return n;

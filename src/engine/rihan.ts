@@ -1,6 +1,7 @@
 // 離反工作（DESIGN_rihan.md）: 敵の武将の心を、何か月かかけて主家から離す。熟したら寝返りを持ちかけ、武将や城ごと得る
 // 工作の手: 流言（恩を大きく下げる）・贈り物（誼を大きく上げる）・旧縁（縁のある相手に両方）。担い手一人で一人を狙い、月に一度進む
 // 誼（よしみ）: 相手の武将ごと・家ごとの傾き（0〜100。毎月少しずつ冷める）。恩30未満・誼50以上で「熟した」
+import { addIki, hasNa, IKI } from './ikikata';
 import { goodBondOf } from './bushi';
 import { presOf } from './court';
 import { hexDist } from './map';
@@ -53,7 +54,7 @@ export function rihanChance(s: GameState, w: General, t: General, how: RihanHow,
   const bond = goodBondOf(w, t) ? RIHAN.BOND : 0;
   const kyuen = how === 'kyuen' && !bond && !(t.formerClan && t.formerClan === w.formerClan) ? -0.2 : 0; // 旧縁は、縁か同じ旧主がないと効きにくい
   const mt = t.clan ? metsukeOf(s, t.clan) : null, guard = mt ? Math.max(0, (mt.int - 50) / RIHAN.METSUKE) : 0;
-  const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + (presOf(s, clan) - presOf(s, t.clan)) / 200 + kyuen - guard + kunishuRihan(t);
+  const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + (presOf(s, clan) - presOf(s, t.clan)) / 200 + kyuen - guard + kunishuRihan(t) + (s.hero && (w.id === s.hero.id || w.liege === s.hero.id) && hasNa(s, 'cho') ? IKI.RIHAN : 0); // 調略家
   return Math.max(RIHAN.LO, Math.min(RIHAN.HI, p));
 }
 export const ripe = (t: General, clan: string) => onOf(t) < RIHAN.RIPE_ON && yoshimiOf(t, clan) >= RIHAN.RIPE_YO;
@@ -73,7 +74,7 @@ export function doRihan(s: GameState, w: General, t: General, how: RihanHow, cla
   if (!pay(RIHAN.COST[how])) return { ok: false, text: `${RIHAN_NAME[how]}の費え${RIHAN.COST[how]}貫が足りない`, mine };
   const p = rihanChance(s, w, t, how, clan);
   if (rand(s) < p) {
-    const e = RIHAN.EFF[how]; bumpOn(t, -e.on); bumpYo(t, clan, e.yo);
+    const e = RIHAN.EFF[how]; bumpOn(t, -e.on); bumpYo(t, clan, e.yo); if (s.hero && (w.id === s.hero.id || w.liege === s.hero.id)) addIki(s, 'cho');
     return { ok: true, text: `${w.name}の${RIHAN_NAME[how]}が効いた。${t.name}（${clanName(s, t.clan)}家）の主家への恩−${e.on}・こちらへの誼+${e.yo}（恩${Math.round(onOf(t))}・誼${yoshimiOf(t, clan)}${ripe(t, clan) ? '。寝返りを持ちかけられる' : ''}）。`, mine };
   }
   const mt = metsukeOf(s, t.clan), ex = rand(s) < RIHAN.EXPOSE * (mt ? 2 : 1);

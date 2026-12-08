@@ -1,4 +1,5 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
+import { ikikataMonth } from './ikikata';
 import { countYaku, favorGate, favorPool, markPromoted, meritSeen, notePromotion, promoBlocked } from './kishitsu';
 import { chance } from './yakume';
 import { fameVisitMonth } from './hitode';
@@ -394,7 +395,7 @@ function reportQuest(s: GameState, who: string, fav: number, yori?: General, awa
       const extra = q.kind === 'kenkin' ? Math.floor(Math.sqrt(q.need / 100)) : q.kind === 'kenjo' ? Math.floor(Math.sqrt(q.need)) : 0;
       const merit = HERO.MERIT[q.kind] + extra * 4, favor = Math.round((HERO.FAVOR_OK[q.kind] + extra * 2) * fav);
       if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) + YORI_MEI.REL_OK);
-      addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; countYaku(s); addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
+      addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; countYaku(s, q.kind); addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
       note(s, `主命（${QUEST_NAME[q.kind]}・${s.castles[q.castle].name}）を果たし、${to || L.name + 'に'}報告した。${HERO.PAYOUT[q.kind] ? `褒美に金${HERO.PAYOUT[q.kind]}貫。` : ''}`);
       H.quest = null; H.declines = 0;
       return { ok: true, who, line: yori ? pickLine(s, YORI_PRAISE) : pickLine(s, PRAISE[q.kind]), text: `${to}主命の首尾を申し上げた。功績+${merit}、主君との親しさ+${favor}${yori ? `（寄親の言上で）・寄親との親しさ+${YORI_MEI.REL_OK}` : ''}${HERO.PAYOUT[q.kind] ? `、金+${HERO.PAYOUT[q.kind]}貫` : ''}。${q.note ?? ''}` };
@@ -721,6 +722,7 @@ export function heroMonth(s: GameState): string[] {
     out.push(`${R.RANK_NAME[me.rank]}に取り立てられた！`); note(s, `${R.RANK_NAME[me.rank]}に取り立てられた。`);
     addLog(s, `${me.name}が${R.RANK_NAME[me.rank]}に取り立てられた。`, 'info', true);
   }
+  out.push(...ikikataMonth(s)); // 生き方の名（ikikata.ts）
   H.jun = 0;
   return out;
 }

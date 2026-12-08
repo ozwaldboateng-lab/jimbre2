@@ -1,5 +1,6 @@
 // 武将で遊ぶ（物語の外）: 足軽組頭・足軽大将の演出。寄親（付いた時・合戦の前後・推挙しない時・取り立て）と同輩（顔合わせ・盤の前後・先を越された・討ち死に）。
 // 節目は場面（画面いっぱい）、合戦の前は短い場面、合戦の後は掛け合い（顔とセリフを二、三行）。セリフは data/kumi_kake.ts
+import * as IK from './ikikata';
 import type { Beat, Choice } from '../data/story_toshiie';
 import * as K from '../data/kumi_kake';
 import { MOCHI_NAME, type Ban, type Mochi } from './ban';
@@ -71,6 +72,16 @@ function evBeats(s: GameState, e: KumiEv): Beat[] {
     }
     if (!bs.length) return [];
     return headed('小役の首尾', [{ bg: 'zashiki_night', text: '月の終わり。振った小役の首尾が、次々と届いた。' }, ...bs]);
+  }
+  if (e.k === 'ikina') { // 生き方の名が付いた（ikikata.ts）
+    const ik = e.kind as IK.Iki; if (!IK.IKI_NAME[ik]) return [];
+    const sp = retainersOf(s)[0] ?? yoriOf(s) ?? null;
+    return headed('生き方の名', [
+      { bg: ik === 'yari' ? 'jinmaku' : ik === 'kyo' ? 'sakaya' : 'zashiki_day', text: `${IK.IKI_NARR[ik]}いつしか「${IK.IKI_NAME[ik]}」と呼ばれるようになっていた。` },
+      ...(sp ? [{ who: sp.id, text: IK.IKI_SAY[ik] }] : []),
+      { who: me.id, text: IK.IKI_HERO[ik] },
+      { text: `（${IK.IKI_TE[ik]}）` },
+    ]);
   }
   if (e.k === 'mourn') { // 訃報: 寄親・寄子・家臣が討たれた・病で亡くなった・捕らわれた
     const g = gen(s, e.id); if (!g) return [];
@@ -225,7 +236,7 @@ const yk = (s: GameState): YK => { const H = s.hero as unknown as { yk?: YK }; r
 export const YOKICHI = { KUBI_AFTER: 2, KUBI_KILLS: 3, HURT_P: 0.3, ASK_AFTER: 4, ASK_AGAIN: 6 };
 // 利家の物語の中: 権六・与吉（汎用の主人公の組の者）は出さない。寄親・同輩・寄子・取り立て・城主の出来事は、物語の場面が語る
 const inStory = (s: GameState) => (s.hero as { story?: string } | undefined)?.story === 'toshiie';
-const NOT_IN_STORY = new Set(['yori', 'rival', 'ahead', 'rivalDead', 'suisen', 'promote', 'yokichi', 'yoriko', 'yorikoSour', 'quarrel', 'inkyo', 'letter', 'kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'homenGoal', 'homenRemind', 'homenReview', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo', 'shunin', 'mokuOk', 'mokuNg']); // 城主・方面の出来事（ryokake.ts の RYO_KINDS）も物語が語る
+const NOT_IN_STORY = new Set(['yori', 'rival', 'ahead', 'rivalDead', 'suisen', 'promote', 'yokichi', 'yoriko', 'yorikoSour', 'quarrel', 'inkyo', 'letter', 'kazo', 'genpo', 'seki', 'zan', 'mitsushi', 'nyujo', 'homenGoal', 'homenRemind', 'homenReview', 'homenOk', 'homenNg', 'yorikiWin', 'yorikiLost', 'gonjo', 'senpo', 'shunin', 'mokuOk', 'mokuNg', 'ikina']); // 城主・方面の出来事（ryokake.ts の RYO_KINDS）も物語が語る
 function storyCut<T extends { who?: string }>(s: GameState, xs: T[]): T[] { return inStory(s) ? xs.filter((x) => x.who !== 'g_gonroku' && x.who !== 'g_yokichi') : xs; }
 // 溜まった出来事の場面（取り立てがあれば、同じ月の「推挙されない」は出さない）
 export function pendingBeats(s: GameState, on: boolean): Beat[] {

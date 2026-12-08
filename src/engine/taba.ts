@@ -191,7 +191,7 @@ export function tabaMonth(s: GameState): string[] {
       } else if (!it.long && it.selfAt === undefined) it.done = -1; // 自分で当たる単発: 月のうちに当たらなければ不首尾
       const fin = it.done >= it.need ? true : it.done < 0 || s.turn + 1 >= it.until ? false : undefined;
       if (fin === undefined) { if (it.long) out.push(`${whoName(s, it)}の${shoText(s, it)}が進む。`); continue; }
-      it.ok = fin; if (fin) countYaku(s); // 吏僚の主君は果たした役目を取り立ての物差しに
+      it.ok = fin; if (fin) countYaku(s, it.kind); // 吏僚の主君は果たした役目を取り立ての物差しに
       const eff = fin && it.selfAt === undefined ? shoEffect(s, it) : '';
       if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + TABA.REL_OK); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
       out.push(`${it.who === H.id ? '自分で当たった' : `${yobinaOf(s, g)}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);

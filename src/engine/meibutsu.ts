@@ -1,5 +1,6 @@
 // 武将で遊ぶ（物語の外）: 金の使い道。家の格（屋敷の普請）・名物（茶器・刀・馬）・茶会・手勢の扶持。
 // 出世で増える俸禄と知行が積み上がるばかりだったので、身分と家の大きさに見合った掛かりと、名を上げる買い物を足す
+import { addIki } from './ikikata';
 import { teaRestore } from './kachu';
 import type { Act } from './hero';
 import { lv } from './skill';
@@ -76,7 +77,7 @@ export function buyMeibutsu(s: GameState, id: string): Act {
   if (H.field || H.army) return { ok: false, text: '城下にいる時だけ' };
   if (!m || m.id !== id) return { ok: false, text: 'その名物は、もう売りに出ていない' };
   if (H.gold < m.price) return { ok: false, text: `金が足りない（${m.price.toLocaleString('ja-JP')}貫）` };
-  H.gold -= m.price; (H.meibutsu ??= []).push(m.id); H.jun++;
+  H.gold -= m.price; (H.meibutsu ??= []).push(m.id); H.jun++; addIki(s, 'suki');
   H.fame = Math.min(100, (H.fame ?? 0) + m.fame);
   return { ok: true, text: `${m.kind}「${m.name}」を${m.price.toLocaleString('ja-JP')}貫で求めた。名声+${m.fame}。茶会を開くか、主君に献上できる。` };
 }

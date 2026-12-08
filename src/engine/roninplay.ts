@@ -1,6 +1,7 @@
 // 武将で遊ぶ: 浪人の遊び（物語の外）。主命も俸禄もない代わりに、どこへでも行ける。
 // 稼ぐ（陣借り・用心棒・武芸の指南・商い）、名を上げる（名声）、仲間を集める（浪人の武将を配下に・牢人衆を雇う）、
 // そして仕官するか、国衆の城を乗っ取って旗揚げする（旗揚げすれば、その家の当主として大名プレイへ）
+import { addIki } from './ikikata';
 import type { Act } from './hero';
 import { newIe } from './maeda';
 import { hexDist } from './map';
@@ -66,7 +67,7 @@ function mercMonth(s: GameState): string[] {
     const me = s.generals[H.id], kubi = rand(s) < RONIN.MERC_KUBI + me.bra / 400 + lv(s, 'yari') * 0.05;
     const pay = Math.round(RONIN.MERC_PAY * (1 + fameOf(s) / 100));
     H.gold += pay; renown(s, 'sen', RONIN.MERC_FAME + (kubi ? 2 : 0)); if (kubi) H.kubi = (H.kubi ?? 0) + 1;
-    H.merc = undefined; if (a.main) H.rel[a.main] = clamp((H.rel[a.main] ?? 0) + MERC_REL); /* 一戦だけ。率いた将と縁ができる */
+    H.merc = undefined; addIki(s, 'kyo'); if (a.main) H.rel[a.main] = clamp((H.rel[a.main] ?? 0) + MERC_REL); /* 一戦だけ。率いた将と縁ができる */
     return [`陣借りした${clanName(s, m.clan)}家の合戦で働いた。雇い賃${pay}貫・名声+${RONIN.MERC_FAME + (kubi ? 2 : 0)}${kubi ? '。首級を挙げた' : ''}。一戦の約束を果たし、陣を離れた（${s.generals[a.main]?.name ?? '将'}との親しさ+${MERC_REL}）。`];
   }
   return [];
@@ -77,7 +78,7 @@ export function yojinbo(s: GameState): Act {
   used(s);
   if (rand(s) < RONIN.GUARD_RISK - me.bra / 1000) { H.gold += RONIN.GUARD_PAY[0] / 2; return { ok: true, text: `荷を護る道中で野盗に襲われ、手傷を負った。半分の${RONIN.GUARD_PAY[0] / 2}貫だけ受け取った。` }; }
   const pay = Math.round(RONIN.GUARD_PAY[0] + rand(s) * (RONIN.GUARD_PAY[1] - RONIN.GUARD_PAY[0]));
-  H.gold += pay; renown(s, 'chi', RONIN.GUARD_FAME); H.rel['merchant'] = clamp((H.rel['merchant'] ?? 0) + 3);
+  H.gold += pay; renown(s, 'chi', RONIN.GUARD_FAME); addIki(s, 'kyo'); H.rel['merchant'] = clamp((H.rel['merchant'] ?? 0) + 3);
   return { ok: true, text: `商人の荷を護って隣の宿まで送った。${pay}貫。名声+${RONIN.GUARD_FAME}。` };
 }
 // 武芸の指南（武勇70以上、大きな城下で）
