@@ -1,4 +1,5 @@
 // 武将として遊ぶの画面: 城下の一枚絵・行ける所・人の一覧・言葉の窓・日記。旅は日本地図の上を部隊の移動と同じように進む
+import * as KSH from '../engine/kishitsu';
 import { govCastle, isGov } from '../engine/joshu';
 import { SCENE_ART } from '../data/sceneArt';
 import { MINATO_ART } from '../data/scenes';
@@ -272,7 +273,8 @@ function meInfo(st: GameState) {
   const fd = ronin ? MS.fudaOf(st) : [];
   const hp = SK.hpOf(st), hpm = SK.hpMax(st);
   const rows: [string, string][] = [
-    ...(L && L.id !== me.id ? [['主君', esc(L.name)] as [string, string]] : []),
+    ...(L && L.id !== me.id ? [['主君', `${esc(L.name)}${KSH.lordKishitsu(st) ? `（${KSH.KISHI_NAME[KSH.lordKishitsu(st)!]}）` : ''}`] as [string, string]] : []),
+    ...(L && L.id !== me.id && KSH.kishitsuLine(st) ? [['気質', esc(KSH.kishitsuLine(st))] as [string, string]] : []), // 評定の役目の向き・取り立ての物差し・疑い（kishitsu.ts）
     ...(yo ? [['寄親', `${esc(yo.name)}（親しさ${Hh.rel[yo.id] ?? 0}）`] as [string, string]] : yoLost ? [['寄親', `${esc(yoLost.name)}を失った（月が変わると新しい寄親が付く）`] as [string, string]] : []),
     ...(yk.length ? [['寄子', yk.map((g) => esc(g.name)).join('・')] as [string, string]] : []),
     ...(cap || rs.length ? [['家臣', `${rs.length}／${cap}人`] as [string, string]] : []),

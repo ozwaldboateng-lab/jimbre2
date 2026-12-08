@@ -1,6 +1,7 @@
 // 命の束（DESIGN_ladder.md 3章）: 侍大将から、主君の評定で大役（今の主命 H.quest）に加えて小役をまとめて受け、寄子・家臣に振る。
 // 小役の首尾は月の終わりに決まり（旬を使わない）、次の評定で報告と次の束の受け取りを一度に済ませる。主君の城下を離れている月は代参
 // 命の種類: 単発（その月の終わりに決着）・長丁場（期日まで務めに縛られ、毎月進み具合を積む）
+import { countYaku, favorPool } from './kishitsu';
 import { jushinOf, shikiru } from './hitto';
 import { freeHero } from './career';
 import { hexDist } from './map';
@@ -69,6 +70,7 @@ function genSho(s: GameState, n: number, seq: number, avoid: Set<string>): Sho[]
   if (ronin) add('toyo', ronin.loc, { target: ronin.id });
   // 城主から: 自分の領の政
   // 自分の領のこと（治安・兵・自分の城の普請）は小役にしない。領の窓の指図で行う（DESIGN_direct.md 3.4）
+  pool.push(...favorPool(s, pool, 'SHO').slice(pool.length)); // 主君の気質で、好む小役が出やすい（kishitsu.ts）
   const out: Sho[] = [];
   while (pool.length && out.length < n) {
     const i = Math.floor(rand(s) * pool.length), q = pool[i];
@@ -189,7 +191,7 @@ export function tabaMonth(s: GameState): string[] {
       } else if (!it.long && it.selfAt === undefined) it.done = -1; // 自分で当たる単発: 月のうちに当たらなければ不首尾
       const fin = it.done >= it.need ? true : it.done < 0 || s.turn + 1 >= it.until ? false : undefined;
       if (fin === undefined) { if (it.long) out.push(`${whoName(s, it)}の${shoText(s, it)}が進む。`); continue; }
-      it.ok = fin;
+      it.ok = fin; if (fin) countYaku(s); // 吏僚の主君は果たした役目を取り立ての物差しに
       const eff = fin && it.selfAt === undefined ? shoEffect(s, it) : '';
       if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + TABA.REL_OK); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
       out.push(`${it.who === H.id ? '自分で当たった' : `${yobinaOf(s, g)}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);

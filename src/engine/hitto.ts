@@ -4,6 +4,7 @@
 // - 派閥: 家中の重臣（城主・方面軍団長）を、自分との親しさで味方（40から）・中立・敵（0未満）に分ける。
 // - 密告: 謀反を企てる同輩（他家に寝返りを約した者・主家への恩20未満）を主君に知らせる。当たれば主君との親しさ+8・その者は城と方面を解かれる。外れれば主君との親しさ−6・その者と親しさ−20。
 //   主人公が味方の約束・密約を持っていれば、敵の重臣が月に4%で主人公を密告する（主君との親しさ−8・疑い+15）。
+import { mikkokuMult } from './kishitsu';
 import { tierOf } from './ladder';
 import { pledgeOf } from './rihan';
 import { setGov, unsetGov, syncYoriki } from './joshu';
@@ -103,7 +104,7 @@ export function mikkoku(s: GameState, gid: string): { ok: boolean; text: string 
 export function hittoMonth(s: GameState): string[] {
   if (!isHitto(s)) return [];
   const H = X(s), out: string[] = [];
-  if (((H.pact ?? []).length || H.secret) && rand(s) < HITTO.BETRAY_P) {
+  if (((H.pact ?? []).length || H.secret) && rand(s) < HITTO.BETRAY_P * mikkokuMult(s)) { /* 猜疑の主君は密告を信じやすい */
     const t = jushinOf(s).filter((g) => haOf(s, g) === 'teki')[0];
     if (t) { H.favor = Math.max(0, H.favor - HITTO.BETRAY_FAVOR); addUtagai(s, HITTO.BETRAY_UTA); out.push(`${t.name}が、主君に「第一の臣に二心あり」と密告した（主君との親しさ−${HITTO.BETRAY_FAVOR}・疑い+${HITTO.BETRAY_UTA}）。`); }
   }

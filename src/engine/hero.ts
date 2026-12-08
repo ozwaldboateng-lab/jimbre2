@@ -1,4 +1,5 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
+import { countYaku, favorGate, favorPool, markPromoted, meritSeen } from './kishitsu';
 import { chance } from './yakume';
 import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
@@ -393,7 +394,7 @@ function reportQuest(s: GameState, who: string, fav: number, yori?: General, awa
       const extra = q.kind === 'kenkin' ? Math.floor(Math.sqrt(q.need / 100)) : q.kind === 'kenjo' ? Math.floor(Math.sqrt(q.need)) : 0;
       const merit = HERO.MERIT[q.kind] + extra * 4, favor = Math.round((HERO.FAVOR_OK[q.kind] + extra * 2) * fav);
       if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) + YORI_MEI.REL_OK);
-      addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
+      addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; countYaku(s); addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
       note(s, `主命（${QUEST_NAME[q.kind]}・${s.castles[q.castle].name}）を果たし、${to || L.name + 'に'}報告した。${HERO.PAYOUT[q.kind] ? `褒美に金${HERO.PAYOUT[q.kind]}貫。` : ''}`);
       H.quest = null; H.declines = 0;
       return { ok: true, who, line: yori ? pickLine(s, YORI_PRAISE) : pickLine(s, PRAISE[q.kind]), text: `${to}主命の首尾を申し上げた。功績+${merit}、主君との親しさ+${favor}${yori ? `（寄親の言上で）・寄親との親しさ+${YORI_MEI.REL_OK}` : ''}${HERO.PAYOUT[q.kind] ? `、金+${HERO.PAYOUT[q.kind]}貫` : ''}。${q.note ?? ''}` };
@@ -540,7 +541,7 @@ function questPool(s: GameState): Quest[] {
   const allow = HERO.QUESTS[me.rank] ?? HERO.QUESTS[3];
   { const keep = pool.filter((q) => allow.includes(q.kind) && !(q.kind === 'choryaku' && me.rank === 2 && s.castles[q.castle].owner) && !(q.kind === 'choryaku' && me.rank <= 1 && !s.castles[q.castle].owner)); pool.length = 0; pool.push(...keep); }
   if (frozen(s)) { const keep = pool.filter((q) => q.kind === 'fushin' || q.kind === 'kenkin' || q.kind === 'kenjo' || q.kind === 'tsukaiban'); pool.length = 0; pool.push(...keep); } // 天下の静けさ（物語の第五部）: 戦の主命は出ない
-  return pool;
+  return favorPool(s, pool, 'QUEST'); // 主君の気質で、好む役目が出やすい（kishitsu.ts）
 }
 export function makeQuest(s: GameState): Quest | null {
   const pool = questPool(s);
@@ -711,10 +712,11 @@ export function heroMonth(s: GameState): string[] {
   out.push(...yoriMonth(s, () => H.favor >= 30 + (3 - me.rank) * 10));
   out.push(...yorikoMonth(s)); // 侍大将からは寄子が付く
   // 取り立て（功績が満ちて、主君との親しさがよく、寄親の推挙があれば）
-  { const sb = me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 ? suisenBlock(s) : null; if (sb) { out.push(`功績は満ちたが、取り立てられない: ${sb}。`); const KX = H as unknown as { kkSuisen?: number }; if (KX.kkSuisen !== me.rank) { KX.kkSuisen = me.rank; pushKumi(s, { k: 'suisen' }); } } } // 寄親の言い分は身分ごとに一度
-  { const kb = me.rank === 1 && me.merit >= R.MERIT_AT[0] && H.favor >= 60 ? shukuroBlock(s) : null; const KX = H as unknown as { kkShuku?: number }; if (kb && KX.kkShuku !== s.year) { KX.kkShuku = s.year; out.push(`功績は宿老に届いたが、取り立てられない: ${kb}。`); } } // 宿老には城主であることが要る（年に一度知らせる）
-  while (me.rank > 0 && me.merit >= R.MERIT_AT[me.rank - 1] && H.favor >= 40 + (3 - me.rank) * 10 && !suisenBlock(s) && !(me.rank === 1 && shukuroBlock(s))) {
-    me.rank--; H.favor = clamp(H.favor - 10); pushKumi(s, { k: 'promote', rank: me.rank }); // 宿老に上がる時も取り立ての場面
+  // 取り立ての物差しは主君の気質で（kishitsu.ts）: 功績に、気質の好む働きを上乗せして見る。寛容の主君は親しさの関門が低い
+  { const sb = me.rank > 0 && meritSeen(s) >= R.MERIT_AT[me.rank - 1] && H.favor >= favorGate(s, 40 + (3 - me.rank) * 10) ? suisenBlock(s) : null; if (sb) { out.push(`功績は満ちたが、取り立てられない: ${sb}。`); const KX = H as unknown as { kkSuisen?: number }; if (KX.kkSuisen !== me.rank) { KX.kkSuisen = me.rank; pushKumi(s, { k: 'suisen' }); } } } // 寄親の言い分は身分ごとに一度
+  { const kb = me.rank === 1 && meritSeen(s) >= R.MERIT_AT[0] && H.favor >= favorGate(s, 60) ? shukuroBlock(s) : null; const KX = H as unknown as { kkShuku?: number }; if (kb && KX.kkShuku !== s.year) { KX.kkShuku = s.year; out.push(`功績は宿老に届いたが、取り立てられない: ${kb}。`); } } // 宿老には城主であることが要る（年に一度知らせる）
+  while (me.rank > 0 && meritSeen(s) >= R.MERIT_AT[me.rank - 1] && H.favor >= favorGate(s, 40 + (3 - me.rank) * 10) && !suisenBlock(s) && !(me.rank === 1 && shukuroBlock(s))) {
+    me.rank--; me.merit = Math.max(me.merit, R.MERIT_AT[me.rank]); markPromoted(s); // 上乗せで届いた分は功績に繰り入れる H.favor = clamp(H.favor - 10); pushKumi(s, { k: 'promote', rank: me.rank }); // 宿老に上がる時も取り立ての場面
     { const Y = (H as unknown as { yk?: { kumi?: boolean } }).yk; if (me.rank === 1 && !Y?.kumi) pushKumi(s, { k: 'yokichi' }); } // 侍大将に上がる時、まだなら権六が「組を与吉に」と願い出る（出世が早くても物語が途切れないよう） // 取り立ての場面（侍大将まで。寄親・同輩のいる身分から）
     out.push(`${R.RANK_NAME[me.rank]}に取り立てられた！`); note(s, `${R.RANK_NAME[me.rank]}に取り立てられた。`);
     addLog(s, `${me.name}が${R.RANK_NAME[me.rank]}に取り立てられた。`, 'info', true);

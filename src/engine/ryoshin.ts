@@ -3,6 +3,7 @@
 //   50で詰問（出向けば申し開き、拒めば疑いが極まる）、80で減封（領の城を一つ召し上げ）、100で討手（謀反・出奔・最後の申し開き）。
 // 加増: 主君との親しさ75以上・疑い30未満で、年に一度ほど、領の隣の自家の城を一つ加える。国替え: 三年に一度ほど、主君の都合で領を別の土地へ移す（従うか背くか）。
 // 家中の競争: 家中の城持ちのうち、領の石高と功績で席次を付ける。張り合う城主（親しくない者）が主君に讒言することがある（主君と懇意なら退けられる）
+import { utaMult } from './kishitsu';
 import { hexDist } from './map';
 import { pushKumi } from './kumiev';
 import { gonMonth } from './ryokake';
@@ -21,7 +22,7 @@ const me = (s: GameState) => s.generals[X(s).id];
 const lordOf = (s: GameState) => { const c = me(s).clan; const L = c ? s.clans[c].leader : null; return L ? s.generals[L] : null; };
 export const utagaiOf = (s: GameState) => X(s)?.utagai ?? 0;
 export const utagaiName = (v: number) => (v >= SHIN.GENPO ? '謀反を疑われている' : v >= SHIN.KITSUMON ? '強く疑われている' : v >= 25 ? '疑われはじめている' : '信を得ている');
-export function addUtagai(s: GameState, n: number) { const H = X(s); if (!H || H.mode !== 'ryoshu') return; H.utagai = clamp((H.utagai ?? 0) + n); }
+export function addUtagai(s: GameState, n: number) { const H = X(s); if (!H || H.mode !== 'ryoshu') return; H.utagai = clamp((H.utagai ?? 0) + (n > 0 ? n * utaMult(s) : n)); } // 猜疑の主君は積もりやすく、寛容は積もりにくい（kishitsu.ts）
 // 領（府中と預かった城）
 const fiefIdx = (s: GameState): number[] => { const H = X(s); return [...(H.fuchu !== undefined ? [H.fuchu] : []), ...(H.ryo ?? [])].filter((i) => s.castles[i].owner === me(s).clan); };
 const fiefKoku = (s: GameState) => fiefIdx(s).reduce((t, i) => t + castleKoku(s.castles[i]), 0);
