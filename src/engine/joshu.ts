@@ -132,7 +132,7 @@ export function syncYoriki(s: GameState) {
     if (!want.has(g.id) && !isGov(s, g) && (s.fronts ?? []).some((f) => !f.vacant && f.leader === g.kyushu)) want.set(g.id, g.kyushu);
   }
   // 推挙した腹心: 主人公が城持ちなら主人公の与力（主家のほかの城の城主になれば外れる）
-  if (H && me?.clan && H.fuchu !== undefined) for (const id of H.azuke ?? []) { const g = s.generals[id]; if (g && g.clan === me.clan && !g.liege && !want.has(id) && !isGov(s, g) && g.status !== 'dead') want.set(id, H.id); }
+  if (H && me?.clan && H.fuchu !== undefined) for (const id of H.suishin ?? []) { const g = s.generals[id]; if (g && g.clan === me.clan && !g.liege && !want.has(id) && !isGov(s, g) && g.status !== 'dead') want.set(id, H.id); }
   const homen = !!H && (H.career?.steps ?? []).includes('homen'); // 方面軍団長の与力は、方面の仕組み（career.ts）が付け外しする
   for (const g of Object.values(s.generals)) {
     const w = want.get(g.id);

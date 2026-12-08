@@ -1,6 +1,7 @@
 // 私事（第五段）: 月に2度まで、政のほかに人と交わる。領主（武将で遊ぶの主人公）と大名（当主）の両方に。
 // 領主: 武将の画面の屋敷と同じこと（訪ねる・進物・師事・縁組・召し抱え・内々の誘い）を、領の城と主君の居城にいる者に。茶会、他家の当主との密約も。旬は使わない（体力は使う）
 // 大名: 当主が家臣を訪ねる（恩+）・進物（金100貫で恩+10）・茶会（居城にいる家臣みなの恩+5、3か月に一度）・縁組（宿老・家老に一門の娘を嫁がせる。恩+25、年に一度）・他家の当主へ書状（親密度+）
+import { teaRestoreLord } from './kachu';
 import * as H from './hero';
 import { ryoshuOf } from './ryoshu';
 import { onOf, vassalsOf } from './on';
@@ -122,7 +123,8 @@ export function dChakai(s: GameState): H.Act {
   return dGo(s, (C, L) => {
     const why = dChakaiBlock(s); if (why) return { ok: false, text: why };
     const gs = dGuests(s); C.gold -= WK.TEA_GOLD; C.wkTea = s.turn; for (const g of gs) bumpOn(g, WK.TEA_ON);
-    return { ok: true, text: `${L.name}が${s.castles[L.loc].name}で茶会を開いた（${gs.slice(0, 4).map((g) => g.name).join('・')}${gs.length > 4 ? `ほか${gs.length - 4}人` : ''}・恩+${WK.TEA_ON}・金${WK.TEA_GOLD}貫）。` };
+    const back = teaRestoreLord(gs); // 妬みで下がった恩が戻る（第4段）
+    return { ok: true, text: `${L.name}が${s.castles[L.loc].name}で茶会を開いた（${gs.slice(0, 4).map((g) => g.name).join('・')}${gs.length > 4 ? `ほか${gs.length - 4}人` : ''}・恩+${WK.TEA_ON}・金${WK.TEA_GOLD}貫）。${back ? `妬んでいた${back}人のわだかまりも解けた。` : ''}` };
   });
 }
 export const dWedBlock = (s: GameState, g: General) => { const C = s.clans[s.player] as CX; return (g as GX).en === s.player ? 'もう縁者' : g.kin ? '一門の者' : g.rank > WK.WED_RANK ? '宿老・家老に' : C.wkWed !== undefined && s.turn - C.wkWed < WK.WED_EVERY ? `縁組は年に一度（あと${C.wkWed + WK.WED_EVERY - s.turn}か月）` : null; };

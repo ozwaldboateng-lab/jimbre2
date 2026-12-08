@@ -138,7 +138,7 @@ SPEC_v3.md（あるべき仕様）へ、いまの作り（SPEC_v1.1.md）から�
 - 古いセーブ: `migrateYakume`（`H.quest`・`H.taba`・自領の役目を、役目の列へ移す）。
 - 確かめ: e2e_taba・e2e_shunin 系・e2e_ryo・物語の三つ。
 
-## 第4段 家中を一つの名簿に（大・SPEC 5.2）
+## 第4段 家中を一つの名簿に（大・SPEC 5.2）（済。置き場は残し、名簿は見え方。預けは推挙した者の記録に）
 
 - 手を入れる所: `kashin.ts`・`joshu.ts`（与力の付け外し）・`fukushin.ts`（腹心・預け）・`yorioya.ts`（寄子）・`corps.ts`。
 - やること:

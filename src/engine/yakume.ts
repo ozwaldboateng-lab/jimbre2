@@ -6,6 +6,7 @@
 // いまは役目ごとの置き場（H.quest・H.taba・H.orders・取次）はそのままに、見込みと進みをここの式で出し、yakumeOf で一つの列に並べて見せる
 import { lv, type SkillKey } from './skill';
 import { shinOf } from './shinpuku';
+import { yorikoOf } from './yorioya';
 import type { GameState, General } from './types';
 
 export type YakuKind = 'fushin' | 'kaihatsu' | 'shogyo' | 'chian' | 'chohei' | 'choryaku' | 'teisatsu' | 'monomi' | 'toyo' | 'tsukaiban' | 'toritsugi' | 'negaeri' | 'kouryaku' | 'shutsujin' | 'zeriai' | 'joban' | 'kenjo' | 'kenkin' | 'tanren';
@@ -58,7 +59,7 @@ export function chance(s: GameState, kind: YakuKind, to: General, from: string |
   const k = YAKU_KIND[kind], H = HH(s);
   const skill = H && to.id === H.id && k.skill ? lv(s, k.skill) * YK.SKILL : 0;
   const ks = (to as General & { kshin?: number }).kshin; // 国衆の心服（kuni.ts）: 低いと国の役目を渋る（PLAN_v3 2-6 の残り）
-  const shin = !H || from !== H.id ? 0 : ks !== undefined ? (ks - 50) / YK.SHIN_W : to.yoriki === H.id ? (shinOf(s, to) - 50) / YK.SHIN_W : 0;
+  const shin = !H || from !== H.id ? 0 : ks !== undefined ? (ks - 50) / YK.SHIN_W : to.yoriki === H.id || yorikoOf(s).includes(to) ? (shinOf(s, to) - 50) / YK.SHIN_W : 0; /* 付けられた者（与力・寄子）は心服が効く（第4段） */
   const p = k.base + k.fit(to) / YK.FIT_W + skill + relBetween(s, from, to.id) / YK.REL_W + shin + (opt.jiki ? YK.JIKI : 0) + (opt.extra ?? 0);
   return Math.max(YK.MIN, Math.min(opt.cap ?? YK.MAX, p));
 }

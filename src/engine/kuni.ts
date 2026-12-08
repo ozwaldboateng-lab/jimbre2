@@ -2,6 +2,7 @@
 // 国衆: 自分の国（府中と預かる城）の城主のうち、自分の家臣でない者と、降って本領を安堵された家の者（取次で降った家の `kunishu`）。
 // 国衆の心服（0〜100）を持つ。低ければ隣国の調略に乗りやすく（rihan.ts の見込みに足す）、その城に一揆の火種（残り火）が積もる。
 // 仕置き（領の窓の「国」の欄。費えは領の蔵、1旬）: 検地・城割り・人質・本領安堵・茶会
+import { teaRestore } from './kachu';
 import { castleKoku, addLog } from './state';
 import { kuraGold, payKura } from './ryo';
 import { tierOf } from './ladder';
@@ -72,7 +73,7 @@ export function doKuni(s: GameState, k: KuniAct, g?: General | null): { ok: bool
     addLog(s, `国に検地を入れた（${cs.map((c) => c.name).join('・')}）。`, 'econ', true);
     return { ok: true, text: `検地を入れた。国の石高 ${k0.toFixed(1)}万 → ${k1.toFixed(1)}万石。国衆は面白くない（心服${KUNI.KENCHI.shin}）。` };
   }
-  if (k === 'cha') { payKura(s, KUNI.CHA.cost); for (const x of ks) { bump(x, KUNI.CHA.shin); H.rel[x.id] = Math.min(100, (H.rel[x.id] ?? 0) + KUNI.CHA.rel); } return { ok: true, text: `国衆${ks.length}人を茶会に招いた（心服+${KUNI.CHA.shin}・親しさ+${KUNI.CHA.rel}・費え${KUNI.CHA.cost}貫）。` }; }
+  if (k === 'cha') { payKura(s, KUNI.CHA.cost); for (const x of ks) { bump(x, KUNI.CHA.shin); H.rel[x.id] = Math.min(100, (H.rel[x.id] ?? 0) + KUNI.CHA.rel); } const back = teaRestore(s, ks.map((x) => x.id)); return { ok: true, text: `国衆${ks.length}人を茶会に招いた（心服+${KUNI.CHA.shin}・親しさ+${KUNI.CHA.rel}・費え${KUNI.CHA.cost}貫）。${back ? `妬んでいた${back}人のわだかまりも解けた。` : ''}` }; }
   if (k === 'wari') {
     const c = govCastleOf(s, kg) as KC; payKura(s, KUNI.WARI.cost); c.wari = true;
     c.chian = Math.min(100, c.chian + KUNI.WARI.chian); c.ember = Math.max(0, (c.ember ?? 0) + KUNI.WARI.ember); c.garrison = Math.floor(c.garrison * KUNI.WARI.garrison); bump(kg, KUNI.WARI.shin);

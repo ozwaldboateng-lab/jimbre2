@@ -2,6 +2,7 @@
 // - 方面の方針（攻略・防衛・軍備増強）と攻略目標（家か城）を決める。方面の軍勢は月の初めに、方針に従って大名のAIが陣触・進軍する
 // - 方面の軍勢（与力・家臣の部隊）一つひとつに「この城へ向かえ」と下知する（Army.geko）。下知は方針より先に従う。城が落ちれば解ける
 // - 与力が下知を渋っている月（shinpuku.ts）は、その部隊は動かない
+import { netami, netamiText } from './kachu';
 import { homenOf, setHomenPolicy } from './career';
 import { frontArmies } from './fronts';
 import { goalOf } from './homenshin';
@@ -66,7 +67,8 @@ export function onsho(s: GameState, g: General): { ok: boolean; text: string } {
   const why = onshoBlock(s, g); if (why) return { ok: false, text: why };
   const H = JH(s), n0 = shinOf(s, g);
   addKura(s, -HJIN.ONSHO); g.on = Math.min(100, onOf(g) + HJIN.ONSHO_ON); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + HJIN.ONSHO_REL); (H.hjOn ??= {})[g.id] = s.turn;
-  return { ok: true, text: `方面の蔵から${g.name}に恩賞${HJIN.ONSHO}貫を与えた（心服${n0} → ${shinOf(s, g)}）。` };
+  const nt = netamiText(netami(s, g, false)); // 同じ由来の者が妬む（第4段）
+  return { ok: true, text: `方面の蔵から${g.name}に恩賞${HJIN.ONSHO}貫を与えた（心服${n0} → ${shinOf(s, g)}）。${nt}` };
 }
 // 据えられる方面の城（自分が城主の城を除く）
 export function govSeats(s: GameState): Castle[] {
@@ -87,5 +89,6 @@ export function setHomenGov(s: GameState, g: General, c: Castle): { ok: boolean;
   setGov(s, c, g);
   H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + HJIN.GOV_REL);
   if (old && old.yoriki === H.id) H.rel[old.id] = Math.max(-100, (H.rel[old.id] ?? 0) + HJIN.OUT_REL);
-  return { ok: true, text: `${g.name}を${c.name}の城主に据えた${old ? `（${old.name}は城主を解かれ、面白く思っていない）` : ''}。` };
+  const nt = netamiText(netami(s, g, true, `gov${c.i}`));
+  return { ok: true, text: `${g.name}を${c.name}の城主に据えた${old ? `（${old.name}は城主を解かれ、面白く思っていない）` : ''}。${nt}` };
 }

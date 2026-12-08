@@ -64,7 +64,7 @@ export function acceptOffer(s: GameState, clan: string): { ok: boolean; text: st
   const { kept, az } = joinClan(s, clan, o.rank);
   H.gold += o.shitaku; (H as { payExtra?: number }).payExtra = Math.max(0, o.pay - (HERO.PAY[s.generals[H.id].rank] ?? 50));
   H.title = o.yaku; H.offers = [];
-  return { ok: true, who: L, line: 'よう来てくれた。そなたの名、わが家で高めてみせよ。', text: `${clanName(s, clan)}家の誘いを受け、${R.RANK_NAME[s.generals[H.id].rank]}として仕えた（役目: ${o.yaku}。支度金${o.shitaku}貫・俸禄月${o.pay}貫）。${kept.length ? `配下の${kept.join('・')}は家臣に。` : ''}${az.length ? `${az.join('・')}は主家に預けた。` : ''}` };
+  return { ok: true, who: L, line: 'よう来てくれた。そなたの名、わが家で高めてみせよ。', text: `${clanName(s, clan)}家の誘いを受け、${R.RANK_NAME[s.generals[H.id].rank]}として仕えた（役目: ${o.yaku}。支度金${o.shitaku}貫・俸禄月${o.pay}貫）。${kept.length ? `配下の${kept.join('・')}は家臣に。` : ''}${az.length ? `${az.join('・')}は主家の直参になった（縁は残る）。` : ''}` };
 }
 // 吊り上げる（一度だけ）: 見込みは 0.35＋ほかの誘いの数×0.15＋名声÷300（札が合えば+0.1）
 export const raiseChance = (s: GameState, o: Offer) => Math.min(0.9, SASOI.RAISE_P + (offersOf(s).length - 1) * SASOI.RAISE_RIVAL + fameOf(s) * SASOI.RAISE_FAME + (o.match ? SASOI.RAISE_MATCH : 0));

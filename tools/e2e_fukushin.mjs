@@ -28,12 +28,12 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const sui = await p.$('#modal-body [data-act="fk-sui"]:not([disabled])');
   if (!sui) errors.push(vp.tag + ' 直参に推す札がない');
   else { await sui.click(); await p.waitForTimeout(250); console.log(vp.tag, '推挙:', (await p.$eval('#toast', (e) => e.textContent).catch(() => '')).slice(0, 80)); }
-  await p.evaluate(() => { const st = window.__sengoku.state; for (const id of st.hero.azuke ?? []) st.generals[id].lea = 99; }); await p.click('#modal-body [data-act="stab"][data-id="fukushin"]').catch(() => {}); await p.waitForTimeout(250); // 城はどこも城主がいるので、統率の勝る腹心に
+  await p.evaluate(() => { const st = window.__sengoku.state; for (const id of st.hero.suishin ?? []) { st.generals[id].lea = 99; st.hero.rel[id] = 80; } }); await p.click('#modal-body [data-act="stab"][data-id="fukushin"]').catch(() => {}); await p.waitForTimeout(250); // 城はどこも城主がいるので、統率の勝る腹心に（腹心は親しさ友70からの直参。第4段）
   const jo = await p.$('#modal-body [data-act="fk-jo"]:not([disabled])');
   if (!jo) errors.push(vp.tag + ' 城主に推す札がない');
   else { await jo.click(); await p.waitForTimeout(250); console.log(vp.tag, '城主に推す:', (await p.$eval('#toast', (e) => e.textContent).catch(() => '')).slice(0, 80)); }
   await p.screenshot({ path: `${out}/fk-${vp.tag}-2.png` });
-  const fk = await p.evaluate(() => window.__sengoku.state.hero.azuke?.length ?? 0); console.log(vp.tag, '腹心', fk); if (!fk) errors.push(vp.tag + ' 腹心がいない');
+  const fk = await p.evaluate(() => window.__sengoku.state.hero.suishin?.length ?? 0); console.log(vp.tag, '推した者', fk); if (!fk) errors.push(vp.tag + ' 腹心がいない');
   // 城下へ出て、武将の画面の人材の窓
   await p.click('#modal-close').catch(() => {}); await p.waitForTimeout(150);
   await p.click('#btn-jokaku').catch(() => {}); await p.waitForTimeout(500);

@@ -273,7 +273,7 @@ export function joinClan(s: GameState, clan: string, rank: number): { kept: stri
   H.favor = 35 + Math.round(fameOf(s) / 4) + Math.min(3, H.kubi ?? 0) * 3; H.title = undefined; H.kubi = 0;
   const kept = followersToRetainers(s); // 配下は家臣に（上限まで）。あふれた者は主家の武将に
   const az: string[] = [];
-  for (const g of fol) if (!kept.includes(g.name)) { g.clan = clan; g.status = 'free'; g.loc = L.loc; g.rank = Math.max(2, g.rank); (H.azuke ??= []).push(g.id); az.push(g.name); } // 枠を超えた者は預け（主家の直臣として仕え、枠が空けば呼び戻せる）
+  for (const g of fol) if (!kept.includes(g.name)) { g.clan = clan; g.status = 'free'; g.loc = L.loc; g.rank = Math.max(2, g.rank); (H.suishin ??= []).push(g.id); az.push(g.name); } // 枠を超えた者は主家の直参に（推挙した者として縁は残る。預けは第4段でなくした）
   H.followers = [];
   const d = delegateOf(s); for (const k of Object.keys(d) as (keyof typeof d)[]) d[k] = true; // 家の政は大名（AI）が行う
   addLog(s, `${me.name}が${C.name}家に仕官した。`, 'info', true);
@@ -293,7 +293,7 @@ export function askService(s: GameState, bonus = 0): { ok: boolean; text: string
   const p = Math.max(0.05, Math.min(0.95, serviceChance(s, clan) + bonus));
   if (rand(s) < p) {
     const { kept, az } = joinClan(s, clan, serviceRank(s));
-    return { ok: true, hired: true, who: L.id, line: fameOf(s) >= 40 ? `${me.name}か。名は聞いておる。……わが家で働け。` : `よかろう。働きしだいで取り立ててやる。`, text: `${C.name}家に仕官した（${R.RANK_NAME[me.rank]}）。主君は${L.name}。${kept.length ? `配下の${kept.join('・')}は家臣に。` : ''}${az.length ? `家臣の枠を超えた${az.join('・')}は${C.name}家に預けた（直臣として仕え、枠が空けば屋敷から呼び戻せる）。` : ''}${kept.length + az.length >= 2 ? '一党を率いての仕官として迎えられた。' : ''}` };
+    return { ok: true, hired: true, who: L.id, line: fameOf(s) >= 40 ? `${me.name}か。名は聞いておる。……わが家で働け。` : `よかろう。働きしだいで取り立ててやる。`, text: `${C.name}家に仕官した（${R.RANK_NAME[me.rank]}）。主君は${L.name}。${kept.length ? `配下の${kept.join('・')}は家臣に。` : ''}${az.length ? `家臣の枠を超えた${az.join('・')}は${C.name}家の直参になった（家臣にはできないが、推した者として縁は残る）。` : ''}${kept.length + az.length >= 2 ? '一党を率いての仕官として迎えられた。' : ''}` };
   }
   return { ok: true, who: L.id, line: fameOf(s) < 20 ? '聞かぬ名だな。……名を上げてから参れ。' : '今は浪人を抱える余裕はない。……また参れ。', text: `${C.name}家への仕官はかなわなかった（見込み${Math.round(p * 100)}%）。月を改めて、また願い出ることができる。` };
 }

@@ -4,6 +4,7 @@ import { heroSaveLabel, openHero, openHeroAt, openHeroWith, resumeHero, setDaimy
 import * as RY from '../engine/ryoshu';
 import { govCastle, isBanshu, isGov, setGov } from '../engine/joshu';
 import * as KS from '../engine/kashin';
+import { migrateKachu, netamiLord, netamiText } from '../engine/kachu';
 import * as RH from '../engine/ryohyojo';
 import * as NE from '../engine/ryoplot';
 import * as SH from '../engine/ryoshin';
@@ -137,7 +138,7 @@ function store(key: string, value: string | null) {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; } catch { return false; }
 }
 function load(key: string): GameState | null {
-  try { const t = localStorage.getItem(key); const st = t ? (JSON.parse(t) as GameState) : null; if (st) { migrateRanks(st); migrateMoney(st); migrateLife(st); migrateCorps(st); initNanban(st); migrateOn(st); migrateFiefs(st); KS.migrateDaikan(st); initBonds(st); migrateBakufu(st); migrateMap(st); initStores(st); st.revealed = (st.revealed ?? []).filter((id) => st.generals[id]); } return st; } catch { return null; }
+  try { const t = localStorage.getItem(key); const st = t ? (JSON.parse(t) as GameState) : null; if (st) { migrateRanks(st); migrateMoney(st); migrateLife(st); migrateCorps(st); initNanban(st); migrateOn(st); migrateFiefs(st); KS.migrateDaikan(st); migrateKachu(st); initBonds(st); migrateBakufu(st); migrateMap(st); initStores(st); st.revealed = (st.revealed ?? []).filter((id) => st.generals[id]); } return st; } catch { return null; }
 }
 
 export function boot(saved?: { state?: GameState }) {
@@ -192,7 +193,7 @@ export function boot(saved?: { state?: GameState }) {
   // 城の札: 地図で選んだ城を家臣に与える
   $('panel').addEventListener('change', (e) => {
     const el = e.target as HTMLSelectElement;
-    if (el.dataset.fgrantc && el.value && s) { const c = s.castles[+el.dataset.fgrantc], g = s.generals[el.value]; const why = grantBlock(s, g, c); if (why) toast(why); else { grantCastle(s, g, c); toast(`${g.name}に${c.name}を与えた`); cutin(s, g, 'chigyo', { castle: c.name }); } refresh(); }
+    if (el.dataset.fgrantc && el.value && s) { const c = s.castles[+el.dataset.fgrantc], g = s.generals[el.value]; const why = grantBlock(s, g, c); if (why) toast(why); else { grantCastle(s, g, c); toast(`${g.name}に${c.name}を与えた。${netamiText(netamiLord(s, g))}`); cutin(s, g, 'chigyo', { castle: c.name }); } refresh(); }
   });
   $('modal-body').addEventListener('change', (e) => {
     const t0 = e.target as HTMLSelectElement;
@@ -245,7 +246,7 @@ export function boot(saved?: { state?: GameState }) {
     if (el.dataset.sgdp && el.value && s) { const g = s.generals[el.value], pv = el.dataset.sgdp; const why = shugodaiBlock(s, g, pv); if (why) toast(why); else { appointShugodai(s, g, pv); toast(`${g.name}を${pv}の守護代に任じた`); cutin(s, g, 'ninkan', { kan: `${pv}守護代` }); } refresh(); reopen(); }
     if (el.dataset.fbaiG && el.value && s) { const f = frontById(s, +el.value), g = s.generals[el.dataset.fbaiG]; if (f && g) { const why = baishinBlock(s, g, f); if (why) toast(why); else { makeBaishin(s, g, f); toast(`${g.name}を${s.generals[f.leader].name}の陪臣とした`); } } refresh(); reopen(); }
     if (el.dataset.fbai && el.value && s) { const f = frontById(s, +el.dataset.fbai), g = s.generals[el.value]; if (f && g) { const why = baishinBlock(s, g, f); if (why) toast(why); else { makeBaishin(s, g, f); toast(`${g.name}を${s.generals[f.leader].name}の陪臣とした`); } } refresh(); reopen(); }
-    if (el.dataset.fgrant && el.value && s) { const g = s.generals[el.dataset.fgrant], c = s.castles[+el.value]; const why = grantBlock(s, g, c); if (why) toast(why); else { grantCastle(s, g, c); toast(`${g.name}に${c.name}を与えた`); cutin(s, g, 'chigyo', { castle: c.name }); } refresh(); reopen(); }
+    if (el.dataset.fgrant && el.value && s) { const g = s.generals[el.dataset.fgrant], c = s.castles[+el.value]; const why = grantBlock(s, g, c); if (why) toast(why); else { grantCastle(s, g, c); toast(`${g.name}に${c.name}を与えた。${netamiText(netamiLord(s, g))}`); cutin(s, g, 'chigyo', { castle: c.name }); } refresh(); reopen(); }
     if (el.dataset.govg && el.value && s) {
       const c = s.castles[+el.value], g = s.generals[el.dataset.govg];
       setGov(s, c, g);
@@ -459,7 +460,7 @@ function openShuke(st: GameState) {
     <dt>承っている命</dt><dd>${RH.currentOrder(st) ? esc(RH.orderText(st, RH.currentOrder(st)!)) : 'なし（月のはじめの評定で受ける）'}</dd>
     ${C.kensaku && st.turn <= C.kensaku.until ? `<dt>通った献策</dt><dd>${[C.kensaku.target !== undefined && st.turn <= (C.kensaku.tUntil ?? C.kensaku.until) ? `${C.kensaku.target ? `${esc(clanName(st, C.kensaku.target))}家を攻める` : '守りを固める'}（${turnDate(st, C.kensaku.tUntil ?? C.kensaku.until)}まで）` : '', C.kensaku.stance && st.turn <= (C.kensaku.sUntil ?? C.kensaku.until) ? `${C.kensaku.stance}に構える（${turnDate(st, C.kensaku.sUntil ?? C.kensaku.until)}まで。攻められて危うい時は守りを優先）` : ''].filter(Boolean).join('・')}</dd>` : ''}
     <dt>上納</dt><dd>領の商いから月${fmt(tr.gold)}貫ほど（年貢・商いの${Math.round(R.FIEF_TRIBUTE * 100)}%。十月の収穫からも同じ割合）</dd>
-    <dt>軍役</dt><dd>${g ? (g.done ? `${esc(clanName(st, g.clan))}家攻めの軍役は果たした（来月、覚えに）` : `${esc(clanName(st, g.clan))}家攻めに兵${fmt(g.troops)}（${turnDate(st, g.until)}まで）。その家との合戦に領の部隊を出すか、兵を差し出す。<br><button class="act" data-act="ryo-send">兵${fmt(g.troops)}を差し出す</button>`) : '申し付けられていない'}</dd>${shukeEn(st)}${KS.azukeOf(st).length ? `<dt>預けている者</dt><dd>${KS.azukeOf(st).map((g) => { const why = KS.recallBlock(st, g); return `${esc(g.name)} <button class="mini" data-act="ryo-recall" data-id="${g.id}" ${why ? `disabled title="${esc(why)}"` : ''}>呼び戻す</button>${why ? `<span class="hint" style="margin:0">（${esc(why)}）</span>` : ''}`; }).join('<br>')}</dd>` : ''}</dl>`);
+    <dt>軍役</dt><dd>${g ? (g.done ? `${esc(clanName(st, g.clan))}家攻めの軍役は果たした（来月、覚えに）` : `${esc(clanName(st, g.clan))}家攻めに兵${fmt(g.troops)}（${turnDate(st, g.until)}まで）。その家との合戦に領の部隊を出すか、兵を差し出す。<br><button class="act" data-act="ryo-send">兵${fmt(g.troops)}を差し出す</button>`) : '申し付けられていない'}</dd>${shukeEn(st)}</dl>`);
 }
 // 領主の画面で、遊び手が触れない操作（主家のこと）を止める。止める時は理由を返す
 const RYO_MONEY = ['inv-agri', 'inv-com', 'shinden', 'fort', 'rakuichi'];
@@ -3256,7 +3257,6 @@ function onModalClick(e: Event) {
     wkSay = { who: r.who, line: r.line, text: r.text };
     refresh(); store(AUTO_KEY, JSON.stringify(st)); openWatakushi(st); return;
   }
-  if (act === 'ryo-recall') { toast(KS.recall(st, id).text); refresh(); openShuke(st); return; }
   if (act === 'ryo-send') { toast(RY.sendTroops(st).text); refresh(); openShuke(st); return; }
   if (act === 'offer-hire' || act === 'offer-refuse') {
     const g = st.generals[id];
@@ -3289,7 +3289,7 @@ function onModalClick(e: Event) {
   if (act === 'fief-grant') {
     const gid = ($('modal-body').querySelector('#sel-fief-gen') as HTMLSelectElement | null)?.value, ci = ($('modal-body').querySelector('#sel-fief-castle') as HTMLSelectElement | null)?.value;
     const g = gid ? st.generals[gid] : undefined, c = ci ? st.castles[+ci] : undefined;
-    if (g && c) { const why = grantBlock(st, g, c); if (why) toast(why); else { grantCastle(st, g, c); toast(`${g.name}に${c.name}を与えた`); cutin(st, g, 'chigyo', { castle: c.name }); } }
+    if (g && c) { const why = grantBlock(st, g, c); if (why) toast(why); else { grantCastle(st, g, c); toast(`${g.name}に${c.name}を与えた。${netamiText(netamiLord(st, g))}`); cutin(st, g, 'chigyo', { castle: c.name }); } }
     refresh(); reopen(); return;
   }
   if (act === 'yoriki-open') { yorikiFor = yorikiFor === +id ? null : +id; reopen(); return; }
@@ -3316,7 +3316,7 @@ function onModalClick(e: Event) {
   if (act === 'front-off') { const f = frontById(st, +id); if (f) { if (f.vacant) dissolveFront(st, f, '（召し上げて直轄に）'); else { const n = frontName(st, f); for (const i of [...f.castles]) removeCastle(st, f, st.castles[i], true); toast(`${n}をすべて召し上げた`); } } refresh(); reopen(); return; }
   if (act === 'rw-gold') {
     const [gid, amt] = id.split(':'), g = st.generals[gid];
-    if (g && g.clan === st.player && (!RY.isRyoshu(st) || RY.canUse(st, g))) { const v = RY.withFiefGold(st, () => giveGold(st, g, +amt)); if (v) { toast(`${g.name}に金${fmt(+amt)}貫を与えた（恩+${v}）`); } }
+    if (g && g.clan === st.player && (!RY.isRyoshu(st) || RY.canUse(st, g))) { const v = RY.withFiefGold(st, () => giveGold(st, g, +amt)); if (v) { toast(`${g.name}に金${fmt(+amt)}貫を与えた（恩+${v}）。${netamiText(netamiLord(st, g, false))}`); } }
     refresh(); reopen(); return;
   }
   if (act === 'rw-kanjo' || act === 'rw-kazo' || act === 'rw-promote') {
@@ -3324,7 +3324,7 @@ function onModalClick(e: Event) {
     if (g) {
       const pw = act === 'rw-promote' ? rwPromoteBlock(st, g) : null; if (pw) { toast(pw); return; }
       const ok = act === 'rw-kanjo' ? kanjo(st, g) : act === 'rw-kazo' ? RY.withFiefGold(st, () => kazo(st, g)) : promoteOne(st, g);
-      if (ok) { toast(act === 'rw-kanjo' ? `${g.name}に感状を与えた` : act === 'rw-kazo' ? `${g.name}に加増した` : `${g.name}を${R.RANK_NAME[g.rank]}に取り立てた`); cutin(st, g, act === 'rw-kanjo' ? 'kanjo' : act === 'rw-kazo' ? 'reward' : 'promote', { rank: R.RANK_NAME[g.rank] }); }
+      if (ok) { toast(act === 'rw-kanjo' ? `${g.name}に感状を与えた` : act === 'rw-kazo' ? `${g.name}に加増した。${netamiText(netamiLord(st, g, false))}` : `${g.name}を${R.RANK_NAME[g.rank]}に取り立てた`); cutin(st, g, act === 'rw-kanjo' ? 'kanjo' : act === 'rw-kazo' ? 'reward' : 'promote', { rank: R.RANK_NAME[g.rank] }); }
     }
     refresh();
     reopen();

@@ -69,7 +69,7 @@ export interface Hero {
   yoriko?: string[]; yorikoSuisen?: Record<string, number>; ronko?: { turn: number; pool: number; foe: string }; // 寄子・寄子を推挙した月・論功行賞（yorioya.ts）
   yorioya?: string; yoriRank?: number; rival?: string; rivalAhead?: string; // 寄親と、その身分（出世を見る）・張り合う同輩・先を越された知らせ（yorioya.ts）
   ryoOrder?: import('./ryohyojo').RyoOrder; ryoHyojo?: number; ryoEv?: import('./ryohyojo').HyojoEv; // 領主の評定（ryohyojo.ts）
-  azuke?: string[]; // 預け: 家臣の枠を超えて主家に預けた配下（kashin.ts）
+  suishin?: string[]; netami?: Record<string, number>; // 直参に推した者（目利きの功・城持ちの与力。預けは第4段でなくした）・妬みで下がった親しさ（茶会で戻る。kachu.ts）
   mode?: 'ryoshu'; out?: boolean; // out: 領主が城下に出ている（武将の画面で私事・主家との縁） // 城持ちより上: 大名の画面で自分の領を動かす（ryoshu.ts）
   hyojo?: { turn: number; cands: Quest[]; yori?: string }; yoriMeiAt?: number; // 評定で示された主命の候補（その月だけ。yori: 寄親が示した）
   declined?: number; declines?: number; // 主命を断った月・続けて断った数（果たせば0に戻る）

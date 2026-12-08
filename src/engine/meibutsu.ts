@@ -1,5 +1,6 @@
 // 武将で遊ぶ（物語の外）: 金の使い道。家の格（屋敷の普請）・名物（茶器・刀・馬）・茶会・手勢の扶持。
 // 出世で増える俸禄と知行が積み上がるばかりだったので、身分と家の大きさに見合った掛かりと、名を上げる買い物を足す
+import { teaRestore } from './kachu';
 import type { Act } from './hero';
 import { lv } from './skill';
 import { clanName } from './state';
@@ -107,8 +108,9 @@ export function chakai(s: GameState, guests: string[]): Act {
   const bonus = Math.round(tea.fame / 3) + lv(s, 'sado') * 2; // 茶道一段ごとに+2
   for (const id of guests) H.rel[id] = Math.min(100, (H.rel[id] ?? 0) + CHAKAI.REL + bonus);
   H.fame = Math.min(100, (H.fame ?? 0) + CHAKAI.FAME);
+  const back = teaRestore(s, guests); // 妬みで下がった親しさが戻る（第4段）
   const names = guests.slice(0, 4).map((id) => s.generals[id]?.name).filter(Boolean).join('・');
-  return { ok: true, text: `「${tea.name}」を出して茶会を開いた（${CHAKAI.COST}貫）。${names ? `${names}${guests.length > 4 ? 'ほか' : ''}を招き、` : ''}招いた者との親しさ+${CHAKAI.REL + bonus}・名声+${CHAKAI.FAME}。` };
+  return { ok: true, text: `「${tea.name}」を出して茶会を開いた（${CHAKAI.COST}貫）。${names ? `${names}${guests.length > 4 ? 'ほか' : ''}を招き、` : ''}招いた者との親しさ+${CHAKAI.REL + bonus}・名声+${CHAKAI.FAME}。${back ? `妬んでいた${back}人のわだかまりも解けた。` : ''}` };
 }
 
 // ───────── 毎月の掛かり（物語の外）: 手勢の扶持と屋敷の掛かり ─────────

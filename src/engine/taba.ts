@@ -11,6 +11,7 @@ import { addMerit } from './ranks';
 import { clanCastles, clanName, garrisonMax, hostile, rand } from './state';
 import type { GameState, General } from './types';
 import { yorikoOf } from './yorioya';
+import { shibuRoll, yobinaOf } from './kachu';
 import { pushKumi } from './kumiev';
 import { temperOf } from './lines';
 import { chance, fitOf as ykFit, stepChance, YAKU_KIND, type YakuKind } from './yakume';
@@ -180,7 +181,9 @@ export function tabaMonth(s: GameState): string[] {
       if (g && (g.status === 'dead' || g.status === 'captive')) { it.who = undefined; it.halt = true; out.push(`小役の${shoText(s, it)}は、${g.name}を失って止まった。`); continue; }
       if (g && halted(g)) { it.halt = true; out.push(`寄子の${g.name}が陣触れで出陣し、${shoText(s, it)}は中断した。次の評定で替える。`); if (!it.long) { T.rep.push(it); it.ok = undefined; } continue; }
       it.halt = false;
-      if (g) {
+      const shibu = g ? shibuRoll(s, g) : null; // 付けられた者（寄子・与力・国衆）は心服が低いと渋る（第4段）
+      if (g && shibu !== null) { out.push(`${yobinaOf(s, g)}の${g.name}が${shoText(s, it)}を渋った（心服${shibu}）。${it.long ? '今月は進まない' : 'この小役はしくじりになる'}。恩賞・茶会で心服を上げる。`); if (!it.long) it.done = -1; }
+      else if (g) {
         if (it.long) { if (rand(s) < stepChance(it.kind as YakuKind, g)) { it.done++; out.push(...longEffect(s, it, g)); } }
         else it.done = rand(s) < chance(s, it.kind as YakuKind, g, H.id) ? it.need : -1; // 振った自分が命じる者（親しさ・与力の心服が効く）
       } else if (!it.long && it.selfAt === undefined) it.done = -1; // 自分で当たる単発: 月のうちに当たらなければ不首尾
@@ -189,7 +192,7 @@ export function tabaMonth(s: GameState): string[] {
       it.ok = fin;
       const eff = fin && it.selfAt === undefined ? shoEffect(s, it) : '';
       if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + TABA.REL_OK); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
-      out.push(`${it.who === H.id ? '自分で当たった' : `${yorikoOf(s).includes(g!) ? '寄子' : '家臣'}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);
+      out.push(`${it.who === H.id ? '自分で当たった' : `${yobinaOf(s, g)}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);
       T.rep.push(it); fresh.push(it);
     }
     { const ids = fresh.filter((x) => x.ok !== undefined && x.who && x.who !== H.id && !x.halt).slice(-3).map((x) => `${x.ok ? 'ok' : 'ng'}:${x.who}:${x.kind}:${x.long ? 1 : 0}`); if (ids.length) pushKumi(s, { k: 'sho', ids }); } // 首尾を場面に（三件まで）

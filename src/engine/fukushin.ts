@@ -1,5 +1,5 @@
 // 腹心（武将で遊ぶ・物語の外）: 宿老から、大名と同じ相手（主家の城にいる浪人・主家の捕虜）を自分の家臣に登用でき、
-// 家臣を主家の直参に推せる（家臣の枠が空き、縁は残る＝腹心）。腹心が主家で出世すれば主人公の覚え・功績にも返り、
+// 家臣を主家の直参に推せる（家臣の枠が空き、縁は残る）。腹心は親しさが「友」（70）以上の直参の呼び名（第4段。預けの枠はなくした）。腹心が主家で出世すれば主人公の覚え・功績にも返り、
 // 城主に推して主家の要職を埋めておけば、謀反の時に親しさと主家への恩に応じて城・軍勢ごとついて来る。
 // 腹心が要職に多く就くと、主君の疑いが積もる（派閥が大きいと睨まれる）
 import { freeHero } from './career';
@@ -13,6 +13,7 @@ import { addUtagai } from './ryoshin';
 import * as R from './rules';
 import { addLog, clanName, rand } from './state';
 import type { GameState, General } from './types';
+import { KACHU } from './kachu';
 
 export const FK = {
   RONIN_GOLD: 200, // 登用の支度金（手元の金から）
@@ -24,7 +25,7 @@ export const FK = {
   FOLLOW_ALL: 80, FOLLOW_MIN: 50, // 謀反の時: 親しさ80からは必ず、50未満はついて来ない
   JO_BASE: 0.25, JO_FAIL_FAVOR: 2, // 城主に推す
 };
-type FX = { retainers?: string[]; azuke?: string[]; rel: Record<string, number>; favor: number; gold: number; jun: number; fame?: number; mode?: string; story?: string; quest?: { proxy?: string } | null; fkRank?: Record<string, number>; fkGov?: Record<string, boolean>; fkAsk?: number; pact?: string[]; fuchu?: number };
+type FX = { retainers?: string[]; suishin?: string[]; rel: Record<string, number>; favor: number; gold: number; jun: number; fame?: number; mode?: string; story?: string; quest?: { proxy?: string } | null; fkRank?: Record<string, number>; fkGov?: Record<string, boolean>; fkAsk?: number; pact?: string[]; fuchu?: number };
 const X = (s: GameState) => s.hero as unknown as FX;
 const meOf = (s: GameState) => s.generals[s.hero!.id];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -79,7 +80,11 @@ export function toyo(s: GameState, gid: string): Act {
 }
 
 // ───────── 直参に推す（家臣 → 主家の直臣。腹心として縁は残る） ─────────
-export const fukushinOf = (s: GameState): General[] => { const me = meOf(s); return (X(s).azuke ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead' && g.clan === me.clan); };
+// 腹心: 主家の直参（自分の家臣でない者・主君を除く）で、自分との親しさが友（70）以上の者。由来は問わない
+const directOf = (s: GameState): General[] => { const me = meOf(s), L = me.clan ? s.clans[me.clan].leader : null, rs = X(s).retainers ?? []; return me.clan ? Object.values(s.generals).filter((g) => g.clan === me.clan && g.id !== me.id && g.id !== L && !g.liege && !g.kin && !rs.includes(g.id) && !isBanshu(g) && !['dead', 'young'].includes(g.status)) : []; };
+export const fukushinOf = (s: GameState): General[] => directOf(s).filter((g) => (X(s).rel[g.id] ?? 0) >= KACHU.FRIEND);
+// 直参に推した者（目利きの功が返る）
+export const suishinOf = (s: GameState): General[] => { const me = meOf(s); return (X(s).suishin ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead' && g.clan === me.clan); };
 export function suiBlock(s: GameState, g: General): string | null {
   const b = fkBlock(s); if (b) return b;
   if (!(X(s).retainers ?? []).includes(g.id)) return '自分の家臣だけ';
@@ -95,7 +100,7 @@ export function suikyo(s: GameState, gid: string): Act {
   H.retainers = (H.retainers ?? []).filter((x) => x !== gid);
   const jo = H.fuchu !== undefined; // 城持ちなら、推した者は自分の与力に付き、自分の城（城番の城）の城主に置ける
   g.liege = undefined; g.status = 'free'; g.loc = jo ? H.fuchu! : L ? L.loc : g.loc; g.rank = Math.max(1, Math.min(g.rank, 3)); initOn(s, g, true);
-  (H.azuke ??= []).includes(gid) || H.azuke.push(gid);
+  (H.suishin ??= []).includes(gid) || H.suishin.push(gid);
   const seat = jo ? domain(s).find((c) => c.i !== H.fuchu && (!c.governor || isBanshu(s.generals[c.governor]))) : undefined;
   if (seat) setGov(s, seat, g);
   syncYoriki(s);
@@ -103,18 +108,18 @@ export function suikyo(s: GameState, gid: string): Act {
   H.rel[gid] = Math.min(100, (H.rel[gid] ?? 0) + FK.SUI_REL);
   H.favor = Math.min(100, H.favor + FK.SUI_FAVOR); addMerit(s, me.id, FK.SUI_MERIT);
   addLog(s, `${me.name}の推挙で、${g.name}が${clanName(s, me.clan!)}家の直参に取り立てられた。`, 'info', true);
-  return { ok: true, who: gid, line: '殿のお引き立て、生涯忘れませぬ。……どこにおりましても、それがしは殿の者にござる。', text: `${g.name}を主家の直参に推した（家臣の枠が一つ空いた。腹心として縁は残る${jo ? `。自分の与力に付いた${seat ? `（${seat.name}の城主に）` : ''}` : ''}。主君の覚え+${FK.SUI_FAVOR}・功績+${FK.SUI_MERIT}・${g.name}との親しさ+${FK.SUI_REL}）。` };
+  return { ok: true, who: gid, line: '殿のお引き立て、生涯忘れませぬ。……どこにおりましても、それがしは殿の者にござる。', text: `${g.name}を主家の直参に推した（家臣の枠が一つ空いた。縁は残り、親しさが友（${KACHU.FRIEND}）なら腹心${jo ? `。自分の与力に付いた${seat ? `（${seat.name}の城主に）` : ''}` : ''}。主君の覚え+${FK.SUI_FAVOR}・功績+${FK.SUI_MERIT}・${g.name}との親しさ+${FK.SUI_REL}）。` };
 }
 
 // ───────── 城主に推す ─────────
 export function joTargets(s: GameState, g: General) {
   const me = meOf(s), L = lordOf(s), mine = new Set(domain(s).map((c) => c.i));
-  return s.castles.filter((c) => c.owner === me.clan && c.i !== L?.loc && !mine.has(c.i) && (!c.governor || isBanshu(s.generals[c.governor]) || (!(X(s).azuke ?? []).includes(c.governor) && s.generals[c.governor].lea < g.lea && s.generals[c.governor].id !== me.id)));
+  return s.castles.filter((c) => c.owner === me.clan && c.i !== L?.loc && !mine.has(c.i) && (!c.governor || isBanshu(s.generals[c.governor]) || (!fukushinOf(s).some((x) => x.id === c.governor) && s.generals[c.governor].lea < g.lea && s.generals[c.governor].id !== me.id)));
 }
 export const joP = (s: GameState, g: General, ci: number) => { const c = s.castles[ci], gov = c.governor ? s.generals[c.governor] : null; return clamp(FK.JO_BASE + (X(s).favor - 50) / 100 + (g.lea - (gov?.lea ?? 40)) / 100, 0.05, 0.8); };
 export function joBlock(s: GameState, g: General): string | null {
   const b = fkBlock(s); if (b) return b;
-  if (!fukushinOf(s).includes(g)) return '腹心（直参に推した者）だけ';
+  if (!fukushinOf(s).includes(g)) return `腹心（親しさ${KACHU.FRIEND}からの直参）だけ`;
   if (isGov(s, g)) return 'もう城主';
   if (g.status !== 'free') return '役目に就いている（部隊・奉行）';
   if (X(s).fkAsk === s.turn) return '主君に願い出るのは月に一度';
@@ -143,7 +148,7 @@ export function fukushinMonth(s: GameState): string[] {
   if (!me.clan) return out;
   const rk = (H.fkRank ??= {}), gv = (H.fkGov ??= {});
   let govMerit = 0;
-  for (const g of fukushinOf(s)) {
+  for (const g of suishinOf(s)) {
     if (rk[g.id] !== undefined && g.rank < rk[g.id]) { H.favor = Math.min(100, H.favor + FK.UP_FAVOR); addMerit(s, me.id, FK.UP_MERIT); out.push(`推挙した${g.name}が${R.RANK_NAME[g.rank]}に取り立てられた。目利きの功で覚え+${FK.UP_FAVOR}・功績+${FK.UP_MERIT}。`); }
     rk[g.id] = g.rank;
     if (isGov(s, g)) { if (!gv[g.id]) { gv[g.id] = true; H.favor = Math.min(100, H.favor + FK.GOV_FAVOR); out.push(`推挙した${g.name}が${govCastle(s, g.id)?.name ?? '城'}の城主になった（覚え+${FK.GOV_FAVOR}）。`); } govMerit++; }
@@ -152,8 +157,8 @@ export function fukushinMonth(s: GameState): string[] {
   if (govMerit) addMerit(s, me.id, Math.min(FK.GOV_MERIT_CAP, govMerit) * FK.GOV_MERIT_MONTH);
   const n = postsOf(s).length;
   if (n > FK.POSTS_FREE) addUtagai(s, (n - FK.POSTS_FREE) * FK.POSTS_UTAGAI); // 領主の間だけ積もる（ryoshin.ts）
-  // 主家を離れた・亡くなった腹心は一覧から外す
-  H.azuke = (H.azuke ?? []).filter((id) => { const g = s.generals[id]; return g && g.status !== 'dead'; });
+  // 主家を離れた・亡くなった推挙の記録は外す
+  H.suishin = (H.suishin ?? []).filter((id) => { const g = s.generals[id]; return g && g.status !== 'dead'; });
   return out;
 }
 
@@ -164,15 +169,14 @@ export function followP(s: GameState, g: General) {
   if (rel < FK.FOLLOW_MIN) return 0;
   return clamp((rel - 40) / 40 + (50 - (g.on ?? 50)) / 100, 0, 1);
 }
-// career.ts の rebel から、城と軍勢を決める前に: ついて来る腹心を味方の約束（plot.ts の pact）に加える
+// career.ts の rebel から、城と軍勢を決める前に: ついて来る直参を味方の約束（plot.ts の pact）に加える。由来（寄子・与力・推した者・ただの同輩）は問わず、親しさと主家への恩で決まる（SPEC_v3 5.2）
 export function fukushinRebel(s: GameState): { go: General[]; stay: General[] } {
   const H = X(s), go: General[] = [], stay: General[] = [];
-  for (const g of fukushinOf(s)) {
+  for (const g of directOf(s).filter((x) => (H.rel[x.id] ?? 0) >= FK.FOLLOW_MIN)) {
     if (g.status === 'captive' || g.status === 'young') continue;
     if (rand(s) < followP(s, g)) { go.push(g); (H.pact ??= []).includes(g.id) || H.pact.push(g.id); }
     else stay.push(g);
   }
-  H.azuke = [];
   return { go, stay };
 }
 export { KASHIN };
