@@ -79,6 +79,7 @@ const BG: Record<string, string> = { town: 'ichi', tojo: 'zashiki_day', yashiki:
 type Face = (id: string | null | undefined, w: number) => string;
 let s: GameState | null = null;
 try { Object.defineProperty(window, "__hero", { get: () => s, configurable: true }); } catch { /* 試験用。なくても動く */ }
+try { (window as unknown as { __heroRender?: () => void }).__heroRender = () => { save(); render(); }; } catch { /* 試験用 */ }
 let face: Face = () => '';
 let onQuit: () => void = () => {};
 let root: HTMLElement | null = null;

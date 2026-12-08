@@ -28,7 +28,7 @@ const q = H.makeQuest(s); if (q) { s.hero.quest = { ...q, from: L }; }
 s.hero.town = s.generals[L].loc; s.hero.field = false; s.hero.jun = 0;
 const th = TB.tabaHyojo(s); console.log('小役', th.slice(0, 120));
 // 自領の役目
-const kr = (s.hero.retainers ?? [])[0]; if (kr) console.log(MY.cycle(s, kr));
+const kr = MY.orderable(s)[0]?.id; /* 小役に当たっていない家臣 */ if (kr) console.log(MY.cycle(s, kr));
 // 領の指図（自ら直に）
 const ci = RY.domainCastles(s)[0]?.i; if (ci !== undefined) console.log(RY.doSashi(s, ci, 'mimawari').text.slice(0, 60));
 const ys = YK.yakumeOf(s);
