@@ -1,0 +1,33 @@
+// 段5〜7の試しの足場（PLAN_v3 第0段）: 柴田勝家で始め、国持ち → 家中第一の臣にして、それぞれの保存を書き出す。主君を亡くす入口も確かめる
+// 使い方: node tools/e2e_ladder_setup.mjs <出力先>（save_kuni.json・save_hitto.json を書く。localStorage の sengoku-hero-auto にそのまま入れて読む形）
+import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const [out] = process.argv.slice(2);
+const b = await chromium.launch(); const errors = [];
+const p = await b.newPage({ viewport: { width: 1360, height: 820 } });
+p.on('pageerror', (e) => errors.push(e.message));
+await p.goto('file://' + process.cwd() + '/dist/index.html', { timeout: 90000 }); await p.waitForTimeout(400);
+await p.click('[data-act="t-hero"]'); await p.waitForTimeout(300);
+await p.click('#title [data-act="pick-scen"][data-id="1560"]'); await p.waitForTimeout(400); await p.click('[data-h="pclan"][data-id="oda"]'); await p.waitForTimeout(200);
+await p.click('[data-h="pick"][data-id="shibata_katsuie"]'); await p.waitForTimeout(800);
+const close = async () => { for (let n = 0; n < 30; n++) { const fx = await p.$('#story:not([hidden]) .st-fx'); if (fx) { await fx.click().catch(() => {}); await p.waitForTimeout(80); continue; } const sk = await p.$('#story:not([hidden]) [data-s="skip"]'); if (sk) { await sk.click().catch(() => {}); await p.waitForTimeout(120); continue; } break; } };
+await close();
+const dump = () => p.evaluate(() => JSON.stringify(window.__sengoku.state));
+const tier = () => p.evaluate(() => { const s = window.__sengoku.state, H = s.hero; return { steps: H.career?.steps, title: H.title, ryo: [H.fuchu, ...(H.ryo ?? [])].filter((x) => x !== undefined).map((i) => s.castles[i].name) }; });
+const k = await p.evaluate(() => window.__sengoku.kuni()); await close();
+const t5 = await tier(); console.log('国持ち', JSON.stringify(t5));
+if (!t5.steps?.includes('kuni') || t5.ryo.length < 2) errors.push('国持ちにならない');
+writeFileSync(`${out}/save_kuni.json`, await dump());
+await p.evaluate(() => window.__sengoku.hitto()); await close();
+const t7 = await tier(); console.log('第一の臣', JSON.stringify(t7));
+if (!t7.steps?.includes('homen') || !t7.steps?.includes('hitto')) errors.push('家中第一の臣にならない');
+writeFileSync(`${out}/save_hitto.json`, await dump());
+const before = await p.evaluate(() => window.__sengoku.state.clans.oda.leader);
+const after = await p.evaluate(() => window.__sengoku.lordDies()); await close();
+console.log('主君', before, '→', after);
+if (!after || after === before) errors.push('主君が替わらない');
+await p.screenshot({ path: `${out}/ladder-setup.png` });
+console.log(errors.length ? 'NG\n' + errors.join('\n') : 'OK');
+await b.close(); process.exit(errors.length ? 1 : 0);

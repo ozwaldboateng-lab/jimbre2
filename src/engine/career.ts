@@ -58,7 +58,7 @@ export function goalText(s: GameState): string {
 }
 
 // 城を選ぶ: 主君の本城でない自家の城で、近いものから（国持ちでは一つ目の城の近く）
-function pickCastle(s: GameState, near?: Castle): Castle | null {
+export function pickCastle(s: GameState, near?: Castle): Castle | null {
   const H = s.hero!, me = s.generals[H.id], L = me.clan ? s.clans[me.clan].leader : null;
   const seat = L ? s.generals[L].loc : -1;
   const taken = new Set(domain(s).map((c) => c.i));
@@ -112,16 +112,7 @@ export function careerMonth(s: GameState): CareerEvent | null {
   if (hasStep(s, 'shiro') && !hasStep(s, 'kuni') && me.rank === 0 && H.fuchu !== undefined && car.since !== undefined && s.turn - car.since >= CAREER.KUNI_MONTHS && s.castles[H.fuchu].chian >= CAREER.KUNI_CHIAN && H.favor >= CAREER.KUNI_FAVOR) {
     const c = pickCastle(s, s.castles[H.fuchu]);
     if (!c) return null;
-    car.steps.push('kuni'); car.kuniAt = s.turn; addFame(s, 12); (H.ryo ??= []).push(c.i); syncYoriki(s); addMerit(s, me.id, 40); H.gold += 1000; // 預かる城の城主は与力に
-    if (H.ie) H.ie.kachu = Math.min(100, H.ie.kachu + 5);
-    H.title = `国持ち（${s.castles[H.fuchu].name}・${c.name}）`;
-    addLog(s, `${me.name}が${c.name}も預かり、国持ちとなった。`, 'info', true);
-    return { beats: [
-      { kind: 'door', head: '国持ち', text: '国持ち', sub: `${s.year}年` },
-      { head: c.name, bg: 'ishigaki', text: `${s.castles[H.fuchu].name}に加えて、${c.name}を預かった。城を持つのではない。城で国を持つ。背中が、また一つ増えた。` },
-      ...(lord ? [{ who: lord.id, bg: 'zashiki_day', text: `${me.name}。そなたの城は、よう持っておる。……ならば、もう一つ持て` }] : []),
-      { who: me.id, bg: 'zashiki_day', text: '持たせます' },
-    ], lines: [`${c.name}も治める城に加わった（国持ち。功績+40・金1000貫）`] };
+    return grantKuni(s, c);
   }
   if (hasStep(s, 'kuni') && !hasStep(s, 'homen') && H.favor >= CAREER.HOMEN_FAVOR && (H.retainers ?? []).length >= CAREER.HOMEN_KASHIN) {
     const f = makeHomen(s);
@@ -145,6 +136,21 @@ export function careerMonth(s: GameState): CareerEvent | null {
     ], lines: [`${clanName(s, me.clan)}家の家中第一の臣となった。これより上の節目はない。家と国を持たせ、いずれ隠居して家を譲る`] };
   }
   return null;
+}
+// 国持ちに取り立てる（二つ目の城を預ける）
+export function grantKuni(s: GameState, c: Castle): CareerEvent {
+  const H = s.hero!, me = s.generals[H.id], car = (H.career ??= { steps: [] }), L = lordId(s), lord = L ? s.generals[L] : null;
+  const fu = s.castles[H.fuchu ?? c.i];
+  car.steps.push('kuni'); car.kuniAt = s.turn; addFame(s, 12); (H.ryo ??= []).push(c.i); syncYoriki(s); addMerit(s, me.id, 40); H.gold += 1000; // 預かる城の城主は与力に
+  if (H.ie) H.ie.kachu = Math.min(100, H.ie.kachu + 5);
+  H.title = `国持ち（${fu.name}・${c.name}）`;
+  addLog(s, `${me.name}が${c.name}も預かり、国持ちとなった。`, 'info', true);
+  return { beats: [
+    { kind: 'door', head: '国持ち', text: '国持ち', sub: `${s.year}年` },
+    { head: c.name, bg: 'ishigaki', text: `${fu.name}に加えて、${c.name}を預かった。城を持つのではない。城で国を持つ。背中が、また一つ増えた。` },
+    ...(lord ? [{ who: lord.id, bg: 'zashiki_day', text: `${me.name}。そなたの城は、よう持っておる。……ならば、もう一つ持て` }] : []),
+    { who: me.id, bg: 'zashiki_day', text: '持たせます' },
+  ], lines: [`${c.name}も治める城に加わった（国持ち。功績+40・金1000貫）`] };
 }
 // 城を預かる（主君から声がかかるか、登城して願い出る）
 export function grantShiro(s: GameState, c: Castle): CareerEvent {
