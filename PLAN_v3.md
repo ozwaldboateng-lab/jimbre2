@@ -124,7 +124,7 @@ SPEC_v3.md（あるべき仕様）へ、いまの作り（SPEC_v1.1.md）から�
 
 確かめ（第2段）: tools/sim_azukari・sim_shinpuku・sim_toritsugi・sim_heitori・sim_kuni・sim_seki・sim_hitto・sim_atome（.ts）と tools/e2e_v3dan2.mjs（国の欄・献策・家中の窓・取次・跡目の評定）。e2e_hyojo・e2e_hitto・e2e_atome は e2e_v3dan2 に一つにまとめた。
 
-## 第3段 役目を一つに（大・SPEC 6章）
+## 第3段 役目を一つに（大・SPEC 6章）（済。置き場は残し、型・式・一覧を一つに）
 
 - 新しく `engine/yakume.ts`: `Yakume = { kind, from, to, target, until, progress }` と、首尾の式（6.3）を一つ。
 - 寄せる順（一つ寄せるごとに回帰の組）:

@@ -13,9 +13,10 @@ import type { GameState, General } from './types';
 import { yorikoOf } from './yorioya';
 import { pushKumi } from './kumiev';
 import { temperOf } from './lines';
+import { chance, fitOf as ykFit, stepChance, YAKU_KIND, type YakuKind } from './yakume';
 
 export type ShoKind = 'fushin' | 'teisatsu' | 'monomi' | 'tsukaiban' | 'choryaku' | 'toyo' | 'chian' | 'chohei';
-export interface Sho extends ShoRel { id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
+export interface Sho extends ShoRel { from?: string; id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
 export interface Taba { turn: number; items: Sho[]; rep: Sho[]; seq: number; at?: number; daisan?: number; fixed?: number; last?: Partial<Record<ShoKind, string>> } // last: 種類ごとに前に当たった者（前の月と同じ割り振り）
 export interface ShoRel { relAt?: number } // 割り振りでの親しさの上げ下げは、小役ごとに月に一度
 type TX = { taba?: Taba; quest?: unknown; id: string; town: number; field?: boolean; army?: number | null; leads?: number; favor: number; gold: number; jun: number; rel: Record<string, number>; story?: string; mode?: string; daikan?: Record<number, string>; fuchu?: number };
@@ -25,13 +26,13 @@ export const SHO_NAME: Record<ShoKind, string> = { fushin: '普請', teisatsu: '
 export const TABA = {
   SHO: { 3: 2, 4: 3, 5: 4, 6: 0, 7: 4 } as Record<number, number>, // 段ごとの小役の数（振れる顔ぶれの数まで）。方面軍団長（段6）は方面を大名の画面で自ら治めるので小役はない（DESIGN_homen.md）
   LONG: { fushin: 2, chian: 2, chohei: 2 } as Partial<Record<ShoKind, number>>, // 長丁場（か月）
-  BASE: { fushin: 0.4, teisatsu: 0.4, monomi: 0.45, tsukaiban: 0.55, choryaku: 0.15, toyo: 0.25, chian: 0.45, chohei: 0.45 } as Record<ShoKind, number>,
   MERIT: 6, REL_OK: 2, REL_NG: 1, // 果たした者の功績・親しさ
   FAVOR_OK: 2, MERIT_OK: 3, FAVOR_NG: 1, GOLD_OK: 40, // 振った自分への褒美（一つ果たすごと）・不首尾（一つごと）
   DAISAN: 0.7, MISS: 1, // 代参の月は覚えの上がり方を七割に。上旬の評定に出なかった月は覚え−1
 };
-// 向いた能力（0〜100）
-export const fitOf = (k: ShoKind, g: General) => ({ fushin: g.lea, teisatsu: g.int, monomi: g.int, tsukaiban: (g.int + g.cha) / 2, choryaku: (g.int + g.cha) / 2, toyo: g.cha, chian: (g.lea + g.cha) / 2, chohei: (g.lea + g.cha) / 2 }[k]);
+// 向いた能力（0〜100）・見込み・進みは役目の式（yakume.ts）。小役の種類は役目の種類と同じ名
+export const fitOf = (k: ShoKind, g: General) => ykFit(k as YakuKind, g);
+export const baseOf = (k: ShoKind) => YAKU_KIND[k as YakuKind].base;
 
 // 物語の外の侍大将から（大名の画面の領主の間は、今のところ主家の評定のまま）
 // 大名の画面（領主）の間は、主家の評定で受ける（ryohyojo.ts の hyojoEvent が tabaHyojo を呼ぶ）
@@ -55,7 +56,7 @@ function genSho(s: GameState, n: number, seq: number, avoid: Set<string>): Sho[]
   const own = new Set<number>([...(H.fuchu !== undefined ? [H.fuchu] : []), ...((H as unknown as { ryo?: number[] }).ryo ?? [])]);
   const others = mine.filter((c) => c.i !== L?.loc), weak = others.filter((c) => !own.has(c.i)).sort((a, b) => a.chian - b.chian);
   const pool: Omit<Sho, 'id'>[] = [];
-  const add = (kind: ShoKind, castle: number, extra: Partial<Sho> = {}) => { const long = !!TABA.LONG[kind]; pool.push({ kind, castle, need: TABA.LONG[kind] ?? 1, done: 0, until: long ? s.turn + (TABA.LONG[kind] ?? 1) + 1 : until, long, ...extra }); };
+  const add = (kind: ShoKind, castle: number, extra: Partial<Sho> = {}) => { const long = !!TABA.LONG[kind]; pool.push({ from: L?.id, kind, castle, need: TABA.LONG[kind] ?? 1, done: 0, until: long ? s.turn + (TABA.LONG[kind] ?? 1) + 1 : until, long, ...extra }); };
   if (weak[0]) add('fushin', weak[Math.floor(rand(s) * Math.min(3, weak.length))].i);
   if (foes[0]) add('teisatsu', foes[0].i);
   const border = others.filter((c) => foes.some((f) => hexDist(f.hex, c.hex) <= R.hx(5)));
@@ -180,9 +181,8 @@ export function tabaMonth(s: GameState): string[] {
       if (g && halted(g)) { it.halt = true; out.push(`寄子の${g.name}が陣触れで出陣し、${shoText(s, it)}は中断した。次の評定で替える。`); if (!it.long) { T.rep.push(it); it.ok = undefined; } continue; }
       it.halt = false;
       if (g) {
-        const fit = fitOf(it.kind, g), rel = H.rel[g.id] ?? 0;
-        if (it.long) { if (rand(s) < 0.7 + fit / 300) { it.done++; out.push(...longEffect(s, it, g)); } }
-        else it.done = rand(s) < TABA.BASE[it.kind] + fit / 250 + rel / 500 ? it.need : -1;
+        if (it.long) { if (rand(s) < stepChance(it.kind as YakuKind, g)) { it.done++; out.push(...longEffect(s, it, g)); } }
+        else it.done = rand(s) < chance(s, it.kind as YakuKind, g, H.id) ? it.need : -1; // 振った自分が命じる者（親しさ・与力の心服が効く）
       } else if (!it.long && it.selfAt === undefined) it.done = -1; // 自分で当たる単発: 月のうちに当たらなければ不首尾
       const fin = it.done >= it.need ? true : it.done < 0 || s.turn + 1 >= it.until ? false : undefined;
       if (fin === undefined) { if (it.long) out.push(`${whoName(s, it)}の${shoText(s, it)}が進む。`); continue; }
@@ -228,10 +228,10 @@ export function selfWork(s: GameState, id: number): { ok: boolean; text: string 
   const H = X(s), it = H.taba?.items.find((x) => x.id === id);
   if (!it || it.who !== H.id || it.ok !== undefined) return { ok: false, text: 'その小役はない' };
   if (it.selfAt === s.turn) return { ok: false, text: '今月の分は、もう当たった' };
-  const me = s.generals[H.id], fit = fitOf(it.kind, me);
+  const me = s.generals[H.id];
   it.selfAt = s.turn; H.jun++;
-  if (it.long) { let eff = ''; if (rand(s) < 0.75 + fit / 300) { it.done++; eff = longEffect(s, it, me).join(''); } return { ok: true, text: `${shoText(s, it)}に自ら当たった。${eff}${it.done >= it.need ? '月の終わりに首尾を申し上げる。' : '来月も続ける。'}` }; }
-  const okk = rand(s) < TABA.BASE[it.kind] + 0.1 + fit / 250;
+  if (it.long) { let eff = ''; if (rand(s) < stepChance(it.kind as YakuKind, me, true)) { it.done++; eff = longEffect(s, it, me).join(''); } return { ok: true, text: `${shoText(s, it)}に自ら当たった。${eff}${it.done >= it.need ? '月の終わりに首尾を申し上げる。' : '来月も続ける。'}` }; }
+  const okk = rand(s) < chance(s, it.kind as YakuKind, me, it.from ?? null, { jiki: true }); // 自ら直に: 技能と、命じた主君との親しさも効く
   it.done = okk ? it.need : -1;
   return { ok: true, text: `${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）に自ら当たり、${okk ? `首尾よく果たした。${shoEffect(s, it)}` : 'しくじった。'}報告は次の評定で。` };
 }

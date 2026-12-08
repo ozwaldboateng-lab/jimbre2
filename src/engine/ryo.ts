@@ -43,7 +43,7 @@ export function moveKura(s: GameState, toKura: boolean): { ok: boolean; text: st
 export type Sashi = 'inv-agri' | 'inv-com' | 'shinden' | 'fort' | 'rakuichi' | 'mimawari' | 'shimeru' | 'hidane' | 'chohei' | 'hodokosu' | 'meshi';
 export const SASHI_NAME: Record<Sashi, string> = { 'inv-agri': '開発に投じる', 'inv-com': '商業に投じる', shinden: '新田を開く', fort: '普請する', rakuichi: '楽市楽座を布く', hodokosu: '村に施す', meshi: '人を召し抱える', mimawari: '見回り', shimeru: '締める', hidane: '火元を探る', chohei: '兵を集める' };
 export const TE = { OWN: 3, YORIKI: 2, NONE: 1, BUGYO: 1, CHOHEI: { cost: 150, add: 300 }, HODOKOSU: 60, MESHI: { cost: 500, shu: 50 } }; // 手数: 自分が城主の城・与力が城主の城・どちらでもない城、奉行がいれば+1
-type SX = { ie?: { kura: number; shu: number; kachu: number }; sv?: Record<string, number>; gold: number; sashi?: { turn: number; used: Record<number, number>; once?: Record<number, string[]> }; town: number; field?: boolean; fuchu?: number; ryo?: number[]; career?: { steps: string[] } };
+type SX = { ie?: { kura: number; shu: number; kachu: number }; sv?: Record<string, number>; gold: number; sashi?: { turn: number; used: Record<number, number>; once?: Record<number, string[]>; log?: [number, Sashi][] }; town: number; field?: boolean; fuchu?: number; ryo?: number[]; career?: { steps: string[] } };
 const SH = (s: GameState) => s.hero as unknown as SX;
 // 自分の領の城（城主: 居城・国持ち: 国の城・方面軍団長から: 方面の城も）
 export function domainCastles(s: GameState): Castle[] {
@@ -110,7 +110,7 @@ export function doSashi(s: GameState, ci: number, k: Sashi): { ok: boolean; text
   else if (k === 'hidane') { const gv = govOf(s, c), g = gv && gv.yoriki === s.hero!.id ? gv : s.generals[s.hero!.id]; c.ember = cl((c.ember ?? 0) - Math.round(3 + g.int / 15 + rand(s) * 3)); }
   else if (k === 'chohei') { payPurse(s, TE.CHOHEI.cost); c.garrison = Math.min(garrisonMax(c), c.garrison + TE.CHOHEI.add); }
   if (!ok) return { ok: false, text: 'できなかった' };
-  const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1; if (FREE_ONCE.includes(k)) ((H.sashi.once ??= {})[c.i] ??= []).push(k);
+  const H = SH(s); if (H.sashi?.turn !== s.turn) H.sashi = { turn: s.turn, used: {} }; H.sashi.used[c.i] = (H.sashi.used[c.i] ?? 0) + 1; if (FREE_ONCE.includes(k)) ((H.sashi.once ??= {})[c.i] ??= []).push(k); (H.sashi.log ??= []).push([c.i, k]); // その月の指図（役目の一覧に「自ら直に」として出す）
   return { ok: true, text: `${c.name}に${SASHI_NAME[k]}を指図した（治安${Math.round(c.chian)}・開発${Math.round(c.dev * 100)}%・城兵${c.garrison}・${purseName(s)}${purseGold(s)}貫${teFree(s) ? '' : `。この城の手数あと${teLeft(s, c)}`}）。` };
 }
 // 手数を一つ使う（大名の画面の内政の表から行った時）

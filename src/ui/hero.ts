@@ -16,6 +16,7 @@ import * as SN from '../engine/shunin';
 import * as FKS from '../engine/fukushin';
 import * as HS from '../engine/homenshin';
 import * as HJ from '../engine/homenjin';
+import * as YKM from '../engine/yakume';
 import * as KB from '../engine/kubi';
 import * as RHN from '../engine/rihan';
 import * as TRI from '../engine/toritsugi';
@@ -91,7 +92,7 @@ let jinSel: number | null = null, jinMsg = ''; // 方面の陣立て: 下知す�
 let kachuSel: string | null = null, kachuMsg = ''; // 家中の窓: 推す者を選んだところ・さっきの結果
 let tabaDraft: Record<number, string> | null = null; // 割り当ての評定で選びかけの担当（決定まで） // 割り当ての評定の窓に出す、さっきの割り振りの首尾
 let offerMsg = ''; // 誘いの窓に出す、さっきの返事の首尾
-let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'ryo'; id?: number } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'shutsujin' | 'negai' | 'rihan' | 'fk' | 'jin' | 'ken' | 'kachu' | 'atome' } | { kind: 'fkjo'; id: string } | null = null;
+let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'ryo'; id?: number } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'shutsujin' | 'negai' | 'rihan' | 'fk' | 'jin' | 'ken' | 'kachu' | 'atome' | 'yaku' } | { kind: 'fkjo'; id: string } | null = null;
 let leadOpt: HA.LeadOpt = {}; // 出陣の窓で選んでいる中身
 let machiB: Record<MC.Bld, string[]> | null = null;
 let tehKey: string | null = null, tehNew: string[] = []; // 手ほどき: いま押した行いの印・新しく済んだ目標の知らせ // 城下の町: 建物ごとの行動（描くたびに作り直す）
@@ -112,7 +113,7 @@ const mapMode = (st: GameState) => pane === 'tabi' || (!!st.hero!.field && !H.in
 
 export function heroSaved(): boolean { try { return !!localStorage.getItem(KEY); } catch { return false; } }
 // 合戦の采配の既定: 自ら（自動テストの間は任せる）
-function cmdDefault(st: GameState) { if (st.hero && st.hero.selfCommand === undefined) { let ask = true; try { ask = !navigator.webdriver || localStorage.getItem('sengoku-herobattle') === 'ask'; } catch { /* 続ける */ } st.hero.selfCommand = ask; } }
+function cmdDefault(st: GameState) { YKM.migrateYakume(st); if (st.hero && st.hero.selfCommand === undefined) { let ask = true; try { ask = !navigator.webdriver || localStorage.getItem('sengoku-herobattle') === 'ask'; } catch { /* 続ける */ } st.hero.selfCommand = ask; } }
 function save() { try { if (s) { localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem('sengoku-last', 'hero'); } } catch { /* 保存できなくても続ける */ } }
 
 // 入り口: 主人公を選ぶ画面から
@@ -334,7 +335,7 @@ function tabaLine(st: GameState) {
   const T = TB.tabaOf(st), me = st.hero!.id;
   const items = (T?.items ?? []).filter((x) => x.ok === undefined);
   const rows = items.map((x) => { const self = x.who === me, w = self ? '自分' : esc(st.generals[x.who ?? '']?.name ?? '（未定）'); return `${esc(TB.shoText(st, x))}→${w}${x.halt ? '（中断）' : ''}${self ? ` <button class="hr-btn sm" data-h="sho-self" data-id="${x.id}" ${x.selfAt === st.turn ? 'disabled title="今月の分は当たった"' : ''}>自ら当たる</button>` : ''}`; });
-  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}${rows.length ? ` <button class="hr-btn sm" data-h="taba-open">割り振る</button> <em>${T?.fixed !== undefined && T.fixed >= T.turn ? '決定済み' : '未決定'}</em>` : LD.tierOf(st) >= 4 || (!MH.canHold(st) && MH.orderable(st).length) ? ' <button class="hr-btn sm" data-h="taba-open">割り振る</button>' : ''}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
+  return `<div class="hr-quest"><b>小役</b> ${rows.length ? rows.join('・') : 'なし'}${rows.length ? ` <button class="hr-btn sm" data-h="taba-open">割り振る</button> <em>${T?.fixed !== undefined && T.fixed >= T.turn ? '決定済み' : '未決定'}</em>` : LD.tierOf(st) >= 4 || (!MH.canHold(st) && MH.orderable(st).length) ? ' <button class="hr-btn sm" data-h="taba-open">割り振る</button>' : ''}${YKM.yakumeOf(st).length ? ' <button class="hr-btn sm ghost" data-h="yaku-open">役目の一覧</button>' : ''}<span>${T?.rep.length ? `首尾${T.rep.length}件を次の評定で申し上げる。` : ''}上旬の評定で受ける（よそにいれば代参）。首尾は月の終わりに届く</span></div>`;
 }
 // 目標・寄親/寄子・主命・領地の帯（町の表示では右の欄の上に）
 function stripsHtml(st: GameState) {
@@ -627,6 +628,11 @@ function dlgHtml0(st: GameState) {
     const desc: Record<ATM.AtomeWay, string> = { kouken: `${heir.name}の後見として家を預かる（大名の画面へ。家の名は主家のまま）`, tsugu: '自ら家督を継ぐと名乗り出る（大名の画面へ）', waru: `味方の重臣（${sup.mikata.map((g) => g.name).join('・') || 'なし'}）を城ごと連れて家を割る（謀反。府中で旗を揚げる）`, hiku: `${heir.name}を新たな主と仰ぐ（覚えは${ATM.ATOME.HIKU_FAVOR}から）` };
     const ws = ATM.atomeWays(st).map((w) => `<button class="hr-spot${w.way === 'hiku' ? ' dim' : ''}" data-h="atome-do" data-id="${w.way}" ${w.block ? 'disabled' : ''}><b>${ATM.ATOME_NAME[w.way]}${w.way === 'kouken' || w.way === 'tsugu' ? `（見込み${Math.round(w.p * 100)}%）` : ''}</b><span>${esc(w.block ?? desc[w.way])}</span></button>`).join('');
     return `<div class="hr-dlg"><h4 class="hr-sub">跡目の評定</h4><p class="hr-dsub">${old ? `${esc(old.name)}が世を去り、` : ''}家督は${esc(heir.name)}（${heir.born ? `${st.year - heir.born}歳` : ''}）に渡ろうとしている。家中の重臣は${sup.all.length}人、うち味方${sup.mikata.length}人・敵${sup.teki.length}人。後見・継ぐが通らなければ、${(() => { const rv = ATM.rivalOf(st); return rv ? `${esc(rv.name)}が跡目を制して新しい主君になり` : `${esc(heir.name)}が継ぎ`; })()}、${esc(st.generals[st.hero!.id].name)}は家中第一の臣のまま、新しい主君に疎まれて仕える（覚えは${ATM.ATOME.LOSE_FAVOR}から）。</p>${ws}<button class="hr-btn hr-dclose" data-h="dlg-close">あとで</button></div>`;
+  }
+  if (d.kind === 'yaku') { // 役目の一覧（PLAN_v3 第3段・engine/yakume.ts）: 主命・小役・自領の役目・指図・取次を一つの列に
+    const ys = YKM.yakumeOf(st), by = (src: YKM.YakuSrc) => ys.filter((y) => y.src === src);
+    const sec = (src: YKM.YakuSrc, note: string) => { const xs = by(src); return `<h4 class="hr-sub">${YKM.SRC_NAME[src]}</h4><p class="hr-dsub">${note}</p>${xs.length ? xs.map((y) => `<p class="hr-note">${esc(YKM.yakumeText(st, y))}</p>`).join('') : '<p class="hr-none">なし</p>'}`; };
+    return `<div class="hr-dlg"><h4 class="hr-sub">役目の一覧</h4><p class="hr-dsub">役目は「種類・命じる者・担う者・的・期日」。見込みは一つの式で決まる: 種類の基本＋担う者の向いた能力÷250＋技能＋命じた者との親しさ÷500（与力は心服も）、自ら直に当たれば+15%。長丁場は毎月「0.7＋能力÷300」で一か月分進む。</p>${sec('shuke', '主君・寄親から受けた大役と小役。首尾は次の評定でまとめて申し上げる')}${sec('jibun', '自分が家中に申し付けた役目。首尾は月の終わりに')}${sec('jiki', '今月、自ら直に当たったこと（領の指図・取次）')}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
   }
   if (d.kind === 'kachu') { // 家中第一の臣の窓（PLAN_v3 2-8）: 派閥・人事・密告
     const js = HT.jushinOf(st), jb = HT.jinjiBlock(st), mb = HT.mikBlock(st), w = HT.shikiruWhy(st);
@@ -1300,6 +1306,7 @@ function onClick(e: Event) {
   if (h === 'hj-geko') { if (jinSel === null) return; const r = HJ.geko(s, jinSel, +id < 0 ? null : +id); jinMsg = r.text; if (r.ok) { H.note(s, r.text); jinSel = null; } save(); render(); return; }
   if (h === 'hj-on') { const g = s.generals[id]; if (!g) return; const r = HJ.onsho(s, g); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; }
   if (h === 'hj-gov') { const [gid, ci] = id.split(':'); const g = s.generals[gid]; if (!g) return; const r = HJ.setHomenGov(s, g, s.castles[+ci]); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; }
+  if (h === 'yaku-open') { dlg = { kind: 'yaku' }; say = null; render(); showDlg(); return; }
   if (h === 'kachu-open') { dlg = { kind: 'kachu' }; kachuSel = null; kachuMsg = ''; say = null; render(); showDlg(); return; }
   if (h === 'kachu-pick') { kachuSel = id; render(); return; }
   if (h === 'kachu-back') { kachuSel = null; render(); return; }

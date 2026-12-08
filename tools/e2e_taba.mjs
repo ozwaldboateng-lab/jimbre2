@@ -28,6 +28,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   const tj = await vis('#hero [data-h="spot"][data-id="tojo"]'); if (!tj) { errors.push(vp.tag + ' 登城の札がない'); await p.close(); continue; }
   await tj.click(); await p.waitForTimeout(300);
   const t1 = await say(); console.log(vp.tag, '評定:', t1.slice(0, 200)); if (!t1.includes('小役を受けた')) errors.push(vp.tag + ' 評定で小役を受けない');
+  { await clear(); const yb = await vis('#hero [data-h="yaku-open"]'); if (!yb) errors.push(vp.tag + ' 役目の一覧の札がない'); else { await yb.click(); await p.waitForTimeout(250); const yt = await p.$eval('#hero .hr-dlg', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''); console.log(vp.tag, '役目の一覧:', yt.slice(0, 220)); if (!yt.includes('主家の評定') || !yt.includes('小役・')) errors.push(vp.tag + ' 役目の一覧に小役が並ばない'); await p.screenshot({ path: `${out}/taba-${vp.tag}-yaku.png` }); await p.click('#hero .hr-dlg [data-h="dlg-close"]').catch(() => {}); await p.waitForTimeout(150); } } // 役目の一覧（第3段）
   await clear(); console.log(vp.tag, '束', JSON.stringify(await tb()));
   // 割り当ての評定の窓
   const ob = await vis('#hero [data-h="taba-open"]'); if (!ob) { errors.push(vp.tag + ' 割り振るの札がない'); }

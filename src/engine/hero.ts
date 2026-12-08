@@ -1,4 +1,5 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
+import { chance } from './yakume';
 import { fameVisitMonth } from './hitode';
 import { mournMonth } from './mourn';
 import { shukuroBlock, tierOf, TIER_HEI } from './ladder';
@@ -43,7 +44,7 @@ import { setGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
 
 export type QuestKind = 'fushin' | 'teisatsu' | 'choryaku' | 'shutsujin' | 'kenkin' | 'kenjo' | 'tsukaiban' | 'monomi' | 'toyo' | 'kouryaku' | 'joban' | 'negaeri' | 'zeriai'; // kenkin 献金（金を納める）・kenjo 献上（進物を納める）
-export interface Quest { sub?: 'scout' | 'youchi' | 'toride'; kind: QuestKind; castle: number; need: number; done: number; until: number; ok?: boolean; note?: string; army?: number; target?: string; joined?: boolean; proxy?: string; proxyAt?: number } // proxy: 遣わした家臣 // target: 登用する浪人。joined: 攻略の軍勢に加わったか
+export interface Quest { from?: string; sub?: 'scout' | 'youchi' | 'toride'; kind: QuestKind; castle: number; need: number; done: number; until: number; ok?: boolean; note?: string; army?: number; target?: string; joined?: boolean; proxy?: string; proxyAt?: number } // proxy: 遣わした家臣 // target: 登用する浪人。joined: 攻略の軍勢に加わったか
 export interface Hero {
   id: string; town: number; jun: number; gold: number; favor: number; goods: number;
   rel: Record<string, number>; met: Record<string, number>; // 親しさ（0〜100）と、最後に会った旬（turn*3+jun）
@@ -449,7 +450,7 @@ export function chooseQuest(s: GameState, i: number): Act {
   const H = s.hero!, L = lordOf(s), hy = H.hyojo;
   if (!hy || hy.turn !== s.turn || !hy.cands[i] || !L) return { ok: false, text: '評定は済んだ' };
   const q = hy.cands[i], Y = hy.yori ? s.generals[hy.yori] : null;
-  H.quest = q; H.lastQuest = q.castle; H.hyojo = undefined;
+  H.quest = { ...q, from: Y?.id ?? L.id }; H.lastQuest = q.castle; H.hyojo = undefined; // 命じる者: 寄親か主君（役目の式で親しさが効く）
   note(s, `${Y ? `寄親の${Y.name}から` : '評定で'}主命を受けた: ${questText(s, q)}`);
   return { ok: true, who: Y?.id ?? L.id, line: ORDER_LINE[q.kind].replace('{castle}', s.castles[q.castle].name), text: `主命を受けた。${questText(s, q)}` };
 }
@@ -593,8 +594,8 @@ export function work(s: GameState): Act {
   if (q.kind === 'toyo') {
     const g = q.target ? s.generals[q.target] : null;
     if (!g || g.status !== 'ronin' || g.loc !== c.i) { q.done = q.need; q.ok = false; q.note = '口説くはずの浪人は、もうここにいなかった。'; return { ok: true, text: q.note }; }
-    const p = 0.3 + me.cha / 250 + (s.hero!.fame ?? 0) / 150 + relOf(s, g.id) / 200 + lv(s, 'bensetsu') * 0.04;
-    if (rand(s) < Math.min(0.9, p)) {
+    const p = chance(s, 'toyo', me, q.from ?? lordOf(s)?.id ?? null, { jiki: true, extra: (s.hero!.fame ?? 0) / 150 + relOf(s, g.id) / 200 - 0.1, cap: 0.9 }); // 役目の式（自ら直に）＋名声と相手との親しさ
+    if (rand(s) < p) {
       const L = lordOf(s); g.clan = me.clan; g.status = 'free'; g.loc = L?.loc ?? g.loc; g.rank = Math.max(2, g.rank);
       q.done = q.need; q.ok = true; q.note = `浪人の${g.name}を口説き落とし、召し抱えた。`;
       addLog(s, `${me.name}の口利きで、${g.name}が${clanName(s, me.clan!)}家に仕官した。`, 'info', true);
@@ -604,8 +605,8 @@ export function work(s: GameState): Act {
   }
   if (q.kind === 'negaeri') {
     const gov = c.governor ? s.generals[c.governor] : null;
-    const p = 0.08 + (me.int + me.cha) / 600 + (s.hero!.fame ?? 0) / 250 + (gov ? relOf(s, gov.id) / 200 : 0.05) + lv(s, 'bensetsu') * 0.04;
-    if (rand(s) < Math.min(0.75, p)) {
+    const p = chance(s, 'negaeri', me, q.from ?? lordOf(s)?.id ?? null, { jiki: true, extra: (s.hero!.fame ?? 0) / 250 + (gov ? relOf(s, gov.id) / 200 : 0.05) - 0.15, cap: 0.75 });
+    if (rand(s) < p) {
       learnCastle(s, c.i, me.clan!); q.done = q.need; q.ok = true;
       if (gov && rand(s) < 0.3 + relOf(s, gov.id) / 200) {
         captureCastle(s, c, me.clan!); gov.clan = me.clan; gov.status = 'free'; setGov(s, c, gov); s.shioki = (s.shioki ?? []).filter((x) => x.castle !== c.i);
@@ -624,7 +625,7 @@ export function work(s: GameState): Act {
     return { ok: true, text: `人足を集め、普請を差配した（${q.done}/${q.need}旬）。` };
   }
   if (q.kind === 'teisatsu') {
-    const p = 0.55 + me.int / 200 + lv(s, 'ninjutsu') * 0.05;
+    const p = chance(s, 'teisatsu', me, q.from ?? lordOf(s)?.id ?? null, { jiki: true });
     if (rand(s) < p) {
       learnCastle(s, c.i, me.clan!); q.done = q.need; q.ok = true;
       q.note = `${c.name}の兵はおよそ${Math.round(c.garrison / 100) * 100}、${c.governor ? `城主は${s.generals[c.governor].name}` : '城主はいない'}。`;
@@ -634,13 +635,13 @@ export function work(s: GameState): Act {
   }
   // 国衆の調略: 持ち主のない城を寝返らせる
   if (!c.owner) {
-    const p = 0.3 + (me.int + me.cha) / 400 + (s.hero!.fame ?? 0) / 200 + lv(s, 'bensetsu') * 0.04;
-    if (rand(s) < Math.min(0.85, p)) { const gar = c.garrison; captureCastle(s, c, me.clan!); c.garrison = gar; s.shioki = (s.shioki ?? []).filter((x) => x.castle !== c.i); q.done = q.need; q.ok = true; q.note = `国衆の${c.name}がわが家に従った。`; addLog(s, `${me.name}の調略で、${c.name}の国人衆が${clanName(s, me.clan!)}家に寝返った。`, 'castle', true); return { ok: true, text: `${q.note}登城して報告せよ。` }; }
+    const p = chance(s, 'choryaku', me, q.from ?? lordOf(s)?.id ?? null, { jiki: true, extra: (s.hero!.fame ?? 0) / 200, cap: 0.85 }); // 国衆の調略
+    if (rand(s) < p) { const gar = c.garrison; captureCastle(s, c, me.clan!); c.garrison = gar; s.shioki = (s.shioki ?? []).filter((x) => x.castle !== c.i); q.done = q.need; q.ok = true; q.note = `国衆の${c.name}がわが家に従った。`; addLog(s, `${me.name}の調略で、${c.name}の国人衆が${clanName(s, me.clan!)}家に寝返った。`, 'castle', true); return { ok: true, text: `${q.note}登城して報告せよ。` }; }
     return chased(s, '国衆に話を持ちかけたが、まだ様子を見ると言われた。');
   }
   // 調略
   const gov = c.governor ? s.generals[c.governor] : null;
-  const p = 0.25 + (me.int + me.cha) / 400 - (gov ? gov.int / 400 : 0) + (gov ? relOf(s, gov.id) / 300 : 0) + lv(s, 'bensetsu') * 0.04;
+  const p = chance(s, 'choryaku', me, q.from ?? lordOf(s)?.id ?? null, { jiki: true, extra: -(gov ? gov.int / 400 : 0) + (gov ? relOf(s, gov.id) / 300 : 0) - 0.1 }); // 役目の式（自ら直に）−城主の知略＋城主との親しさ
   if (rand(s) < p) {
     c.gMorale = Math.max(0.3, c.gMorale - 0.2); c.chian = clamp(c.chian - 15); c.garrison = Math.max(0, Math.round(c.garrison * 0.85));
     learnCastle(s, c.i, me.clan!); q.done = q.need; q.ok = true;

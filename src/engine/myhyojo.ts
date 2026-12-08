@@ -7,6 +7,7 @@ import * as R from './rules';
 import { clamp100, rand } from './kashin_util';
 import { garrisonMax, learnCastle } from './state';
 import type { GameState, General } from './types';
+import { chance } from './yakume';
 
 export type Yaku = 'kaihatsu' | 'shogyo' | 'fushin' | 'chohei' | 'choryaku' | 'tanren';
 export const YAKU: Yaku[] = ['kaihatsu', 'shogyo', 'fushin', 'chohei', 'choryaku', 'tanren'];
@@ -45,6 +46,7 @@ export function cycle(s: GameState, gid: string): string {
   const H = X(s), cur = H.orders?.[gid]?.role, i = cur ? YAKU.indexOf(cur) : -1, nx = YAKU[i + 1];
   const why = canHold(s); if (why) return why;
   const g = s.generals[gid];
+  if (nx && !orderable(s).includes(g)) return `${g.name}にはいま役目を申し付けられない（小役・遣わし・陣中・病）`;
   if (!nx) { delete H.orders?.[gid]; return `${g.name}の役目を解いた。`; }
   const ci = orderCastle(s); (H.orders ??= {})[gid] = { role: nx, castle: ci };
   return `${g.name}に${YAKU_NAME[nx]}を申し付けた（${s.castles[ci].name}）。`;
@@ -64,10 +66,10 @@ export function myHyojoMonth(s: GameState): string[] {
     if (!g || g.status !== 'kashin' || c.owner !== me.clan) continue;
     const who = g.name;
     if (o.role === 'kaihatsu' || o.role === 'shogyo') {
-      const role = o.role === 'kaihatsu' ? 'agri' : 'com', st = o.role === 'kaihatsu' ? g.lea : g.int;
+      const role = o.role === 'kaihatsu' ? 'agri' : 'com';
       const blk = investBlock(s, me.clan, c, role);
       if (blk) { out.push(`${who}: ${c.name}の${YAKU_NAME[o.role]}はできなかった（${blk}）。`); continue; }
-      if (rand(s) > 0.6 + st / 250) { const half = Math.round(investCost(c, role) / 2); payPurse(s, Math.min(half, purseGold(s))); out.push(`${who}: ${c.name}の${YAKU_NAME[o.role]}はしくじり、${half}貫が無駄になった。`); continue; }
+      if (rand(s) > chance(s, o.role, g, H.id)) { /* 役目の式（開発は統率・商業は知略。親しさが効く） */ const half = Math.round(investCost(c, role) / 2); payPurse(s, Math.min(half, purseGold(s))); out.push(`${who}: ${c.name}の${YAKU_NAME[o.role]}はしくじり、${half}貫が無駄になった。`); continue; }
       const ok = withKura(s, investCost(c, role), () => invest(s, me.clan!, c, role));
       out.push(ok ? `${who}: ${c.name}の${YAKU_NAME[o.role]}に投じた（${investCost(c, role)}貫）。` : `${who}: 金が足りず、${c.name}の${YAKU_NAME[o.role]}はできなかった。`);
     } else if (o.role === 'fushin' || o.role === 'chohei' || o.role === 'choryaku') {
@@ -80,12 +82,12 @@ export function myHyojoMonth(s: GameState): string[] {
         const t = target(s, o.castle);
         if (!t) { payPurse(s, -cost); out.push(`${who}: 調略を仕掛ける敵の城が近くにない。`); continue; }
         learnCastle(s, t.i, me.clan);
-        if (rand(s) < 0.15 + g.int / 300) { t.naio = s.turn + 1; t.naioBy = me.clan; out.push(`${who}: ${t.name}に内応の約束を取りつけた（来月まで、攻めれば門が開く）。`); }
+        if (rand(s) < chance(s, 'choryaku', g, H.id)) { t.naio = s.turn + 1; t.naioBy = me.clan; out.push(`${who}: ${t.name}に内応の約束を取りつけた（来月まで、攻めれば門が開く）。`); }
         else out.push(`${who}: ${t.name}を探ったが、内応の約束は取れなかった（城の様子は分かった）。`);
       }
     } else {
       g.merit += 5;
-      if (rand(s) < 0.5) { const k = rand(s) < 0.5 ? 'bra' : 'lea'; if (g[k] < 95) g[k]++; out.push(`${who}: 鍛錬に励み、${k === 'bra' ? '武勇' : '統率'}が上がった。`); }
+      if (rand(s) < chance(s, 'tanren', g, H.id)) { const k = rand(s) < 0.5 ? 'bra' : 'lea'; if (g[k] < 95) g[k]++; out.push(`${who}: 鍛錬に励み、${k === 'bra' ? '武勇' : '統率'}が上がった。`); }
       else out.push(`${who}: 鍛錬に励んだ。`);
     }
   }
