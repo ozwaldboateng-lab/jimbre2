@@ -34,9 +34,11 @@ function wander(s: GameState, g: General) {
   for (const [i, w] of opts) { if ((x -= w) <= 0) { g.loc = i; return; } }
 }
 
+// 浪人の主人公の配下（roninplay の followers）
+const isHeroFollower = (s: GameState, g: General) => !!s.hero?.followers?.includes(g.id);
 export function hire(s: GameState, g: General, clan: string): boolean {
   const C = s.clans[clan];
-  if (g.status !== 'ronin' || C.gold < R.RONIN_GOLD) return false;
+  if (g.status !== 'ronin' || C.gold < R.RONIN_GOLD || isHeroFollower(s, g)) return false; // 浪人の主人公の配下は、よその家に仕官しない
   C.gold -= R.RONIN_GOLD;
   g.clan = clan; g.status = 'free'; g.formerClan = null; g.refused = undefined; initOn(s, g, true);
   roninRank(g);
@@ -59,10 +61,11 @@ function aiConsider(s: GameState, g: General, clan: string) {
 }
 
 export function monthlyRonin(s: GameState) {
+  { const H = s.hero; if (H?.followers?.length && !s.generals[H.id]?.clan) H.followers = H.followers.filter((id) => { const g = s.generals[id]; return !!g && (g.status === 'dead' || (g.status === 'ronin' && !g.clan)); }); } // 古いセーブ: よその家に仕えてしまった配下は名簿から外す
   const mine = (o: { gen: string; castle: number }) => s.generals[o.gen]?.status === 'ronin' && s.generals[o.gen].loc === o.castle && s.castles[o.castle].owner === s.player;
   s.offers = (s.offers ?? []).filter((o) => s.turn - o.turn < R.RONIN_OFFER_KEEP && mine(o));
   for (const g of Object.values(s.generals)) {
-    if (g.status !== 'ronin' || g.ikki) continue;
+    if (g.status !== 'ronin' || g.ikki || isHeroFollower(s, g)) continue; // 主人公の配下は流れ歩かず、仕官も願い出ない（主人公とともに動く）
     if (rand(s) < R.RONIN_MOVE) wander(s, g);
     const c = s.castles[g.loc];
     if (!c.owner || !s.clans[c.owner]?.alive || rand(s) >= offerChance(s, g, c.owner)) continue;

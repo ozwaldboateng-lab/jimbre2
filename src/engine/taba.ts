@@ -66,7 +66,7 @@ function genSho(s: GameState, n: number, seq: number, avoid: Set<string>): Sho[]
   if (others.length) add('tsukaiban', others[Math.floor(rand(s) * others.length)].i);
   if (foes[1] ?? foes[0]) add('choryaku', (foes[1] ?? foes[0]).i);
   const here = s.castles[H.town];
-  const ronin = Object.values(s.generals).filter((g) => g.status === 'ronin' && hexDist(s.castles[g.loc].hex, here.hex) <= R.hx(10)).sort((a, b) => (b.bra + b.int + b.lea) - (a.bra + a.int + a.lea))[0];
+  const ronin = Object.values(s.generals).filter((g) => g.status === 'ronin' && !s.hero?.followers?.includes(g.id) && hexDist(s.castles[g.loc].hex, here.hex) <= R.hx(10)).sort((a, b) => (b.bra + b.int + b.lea) - (a.bra + a.int + a.lea))[0];
   if (ronin) add('toyo', ronin.loc, { target: ronin.id });
   // 城主から: 自分の領の政
   // 自分の領のこと（治安・兵・自分の城の普請）は小役にしない。領の窓の指図で行う（DESIGN_direct.md 3.4）
