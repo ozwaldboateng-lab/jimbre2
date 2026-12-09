@@ -1,7 +1,7 @@
 // 武将で遊ぶ（物語の外）: 領主の評定（第三段）。月のはじめに主家の評定に呼ばれ、主君から命を受けるか、献策を求められる。
 // 命: 攻略・領の治安・普請・城兵・献金・使者（外交の得意な者だけ）。承れば期日までに果たし、果たせば覚えと功績、怠れば覚えが下がる。断れば主君との親しさ−5。
 // 献策: 次に攻める家・主家の構えについて意見を述べる。通れば主家の方針がその通りになり（6か月）、主君との親しさ+3。家中第一の臣ほど通りやすい
-import { zRoll } from './zessen';
+import { zMikomi, zRoll } from './zessen';
 import { shikiru } from './hitto';
 import { TRAITS } from '../data/traits';
 import { fortOf } from './invest';
@@ -159,13 +159,14 @@ export function heroKensaku(s: GameState, choice: string): { ok: boolean; text: 
   const k = t.k, o = t.obj ? s.generals[t.obj] : null, p = heroKensakuChance(s, t.obj ?? null), what = kenWhat(s, k, choice), L = s.clans[s.player].leader;
   H.kenTopic = { turn: s.turn, k: null };
   const objT = o ? `${o.name}が異を唱えた。` : '';
+  const mk = zMikomi(s, p); // 舌戦で決まったか、見込みか
   if (zRoll(s, p)) { /* 献策の舌戦で決まっていればその勝ち負け（zessen.ts） */
     applyKensaku(s, k, choice); H.kenOk = (H.kenOk ?? 0) + 1; H.favor = Math.min(100, H.favor + 3);
     if (o) H.rel[o.id] = Math.max(-100, (H.rel[o.id] ?? 0) - HKEN.OBJ_REL);
     return { ok: true, tried: true, who: L ?? undefined, line: 'もっともだ。そのようにいたせ。', text: `評定で「${what}」と献策した。${objT}聞き入れられた（${ORDER.KENSAKU_MONTHS}か月、主家の方針がそのように。主君との親しさ+3・席次の点+2${o ? `・${o.name}との親しさ−${HKEN.OBJ_REL}` : ''}）。` };
   }
   H.kenNg = (H.kenNg ?? 0) + 1;
-  return { ok: false, tried: true, who: o?.id ?? L ?? undefined, line: o ? 'それは早計にござる。' : '考えておく。', text: `評定で「${what}」と献策した。${objT}採られなかった（見込み${Math.round(p * 100)}%・席次の点−2）。` };
+  return { ok: false, tried: true, who: o?.id ?? L ?? undefined, line: o ? 'それは早計にござる。' : '考えておく。', text: `評定で「${what}」と献策した。${objT}採られなかった（${mk}・席次の点−2）。` };
 }
 export const currentOrder = (s: GameState) => X(s)?.ryoOrder;
 // 月の終わり: 承った命の首尾

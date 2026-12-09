@@ -1,7 +1,8 @@
 // 武将で遊ぶ: 浪人の遊び（物語の外）。主命も俸禄もない代わりに、どこへでも行ける。
 // 稼ぐ（陣借り・用心棒・武芸の指南・商い）、名を上げる（名声）、仲間を集める（浪人の武将を配下に・牢人衆を雇う）、
 // そして仕官するか、国衆の城を乗っ取って旗揚げする（旗揚げすれば、その家の当主として大名プレイへ）
-import { addIki } from './ikikata';
+import { addIki, hasNa, isBurai, toBurai } from './ikikata';
+import { spendHp } from './skill';
 import type { Act } from './hero';
 import { newIe } from './maeda';
 import { hexDist } from './map';
@@ -81,6 +82,30 @@ export function yojinbo(s: GameState): Act {
   const pay = Math.round(RONIN.GUARD_PAY[0] + rand(s) * (RONIN.GUARD_PAY[1] - RONIN.GUARD_PAY[0]));
   H.gold += pay; renown(s, 'chi', RONIN.GUARD_FAME); addIki(s, 'kyo'); H.rel['merchant'] = clamp((H.rel['merchant'] ?? 0) + 3);
   return { ok: true, text: `商人の荷を護って隣の宿まで送った。${pay}貫。名声+${RONIN.GUARD_FAME}。` };
+}
+// 略奪（SPEC 4.1: 侠の者が悪に転ぶと無頼になり、略奪ができる）。浪人の間だけ。初めての略奪で侠の名は消え「無頼」になる（戻らない）
+// 金は入るが、城下の治安と名声が下がり、誘いは来にくくなる（sasoi.ts）。追手に手傷を負うこともある。月に一度
+export const RYAKU = { GOLD: 150, GOLD_FOL: 40, CHIAN: 8, FAME: 4, CATCH: 0.2, HP: 20, SASOI: 0.5 };
+type BX = { ryakuAt?: number };
+export function ryakuBlock(s: GameState): string | null {
+  if (!isRonin(s)) return '浪人の間だけ';
+  if (!hasNa(s, 'kyo') && !isBurai(s)) return '「侠の者」と呼ばれる身でなければ、手下が付いてこない';
+  if (s.hero!.field) return '城下の村で';
+  if ((s.hero as unknown as BX).ryakuAt === s.turn) return '今月はもう荒らした';
+  return null;
+}
+export function ryaku(s: GameState): Act {
+  const w = ryakuBlock(s); if (w) return { ok: false, text: w };
+  const H = s.hero!, c = town(s), first = !isBurai(s);
+  used(s); (H as unknown as BX).ryakuAt = s.turn;
+  if (first) toBurai(s);
+  const gold = RYAKU.GOLD + followersOf(s).length * RYAKU.GOLD_FOL;
+  H.gold += gold; c.chian = Math.max(0, c.chian - RYAKU.CHIAN); addFame(s, -RYAKU.FAME);
+  for (const g of followersOf(s)) if (g.status !== 'dead') H.rel[g.id] = clamp((H.rel[g.id] ?? 0) + (first ? -5 : 0)); // 初めての時、配下は眉をひそめる
+  let hurt = '';
+  if (rand(s) < RYAKU.CATCH) { spendHp(s, RYAKU.HP); hurt = `追手に囲まれ、手傷を負って逃れた（体力−${RYAKU.HP}）。`; }
+  addLog(s, `${s.generals[H.id].name}の一党が${c.name}近くの村を荒らした`, 'info', false);
+  return { ok: true, text: `${first ? '侠の名を捨て、無頼に転んだ。' : ''}${c.name}近くの村を荒らし、${gold}貫を奪った。治安−${RYAKU.CHIAN}・名声−${RYAKU.FAME}。${hurt}${first ? '「侠の者」の名は消え、誘いは来にくくなる。' : ''}` };
 }
 // 武芸の指南（武勇70以上、大きな城下で）
 export const canTeach = (s: GameState) => isRonin(s) && s.generals[s.hero!.id].bra >= RONIN.TEACH_BRA && castleKoku(town(s)) >= 12;

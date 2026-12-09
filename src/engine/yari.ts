@@ -21,7 +21,7 @@ export const YARI = {
 type Battle = { turn: number; won: boolean; foe?: string; castle?: string; foeName: string; lead?: boolean; yori?: boolean }; // lead: 主人公が軍勢を率いていた。yori: 寄親が同じ側の軍勢にいた
 type Deeds = { kubi: number; duel: number; castles: number; wins: number; battles: number };
 export type BanPend = { turn: number; won: boolean; foe?: string; foeName: string; yori?: boolean; mochi?: 'senjin' | 'waki' | 'teppo' | 'gozume'; asked?: boolean }; // mochi: 持ち場（足軽大将から。寄親の言い渡し）・asked: 願い出たか
-type YX = { battle?: Battle; duel?: { foe: string; turn: number }; deeds?: Deeds; banPend?: BanPend };
+type YX = { battle?: Battle; duel?: { foe: string; turn: number; asked?: boolean }; deeds?: Deeds; banPend?: BanPend; nanori?: number };
 const X = (s: GameState) => s.hero! as typeof s.hero & YX;
 export const deedsOf = (s: GameState): Deeds => (X(s).deeds ??= { kubi: 0, duel: 0, castles: 0, wins: 0, battles: 0 });
 export const deedScore = (d: Deeds) => d.kubi + d.duel * 3 + d.castles * 4 + d.wins * 0.5;
@@ -58,9 +58,25 @@ export function aftermath(s: GameState): { lines: string[]; duel: string | null;
   const p = (YARI.KUBI_P + lv(s, 'yari') * YARI.KUBI_YARI + me.bra / 400) * (b.won ? 1 : 0.5);
   if (rand(s) < p) { d.kubi++; H.kubi = (H.kubi ?? 0) + 1; me.merit += YARI.KUBI_MERIT; out.push(`${b.foeName}との合戦で、${me.name}は自ら槍を振るい、首級を挙げた（功績+${YARI.KUBI_MERIT}）。`); }
   else out.push(`${b.foeName}との合戦に加わった（${b.won ? '勝ち戦' : '負け戦'}）。`);
-  const foe = b.foe ? s.generals[b.foe] : undefined;
-  if (foe && foe.status !== 'dead' && foe.status !== 'captive' && rand(s) < YARI.DUEL_P * (hasNa(s, 'yari') ? IKI.DUEL_K : 1)) { /* 槍の名手は名乗りを上げ、一騎討ちになりやすい */ H.duel = { foe: foe.id, turn: s.turn }; return { lines: out, duel: foe.id }; }
+  const foe = b.foe ? s.generals[b.foe] : undefined, asked = H.nanori !== undefined; H.nanori = undefined;
+  if (foe && foe.status !== 'dead' && foe.status !== 'captive' && (asked || rand(s) < YARI.DUEL_P * (hasNa(s, 'yari') ? IKI.DUEL_K : 1))) { /* 槍の名手は一騎討ちになりやすく、名乗りを上げていれば必ず申し込む */ H.duel = { foe: foe.id, turn: s.turn, asked }; if (asked) out.push(`合戦の前に名乗りを上げ、${foe.name}に一騎討ちを申し込んだ。`); return { lines: out, duel: foe.id }; }
+  if (asked) out.push('名乗りを上げたが、名のある敵将は出てこなかった。');
   return { lines: out, duel: null };
+}
+// 槍の名手の名乗り（SPEC 4.1）: 陣中で名乗りを上げておくと、次の合戦で名のある敵将に必ず一騎討ちを申し込む。勝てば名声、退けば物笑い
+export const NANORI = { FAME: 3, BACK: 4 };
+export const nanoriOf = (s: GameState) => X(s).nanori !== undefined;
+export function nanoriBlock(s: GameState): string | null {
+  if (!hasNa(s, 'yari')) return '「槍の名手」と呼ばれると使える';
+  const H = X(s) as YX & { army?: number | null; leads?: number | null };
+  if (H.army == null && H.leads == null) return '陣中にいる時だけ';
+  return null;
+}
+export function nanori(s: GameState): Act {
+  const w = nanoriBlock(s); if (w) return { ok: false, text: w };
+  const H = X(s); if (H.nanori !== undefined) { H.nanori = undefined; return { ok: true, text: '名乗りを取り下げた。' }; }
+  H.nanori = s.turn;
+  return { ok: true, text: '陣頭で名乗りを上げた。次の合戦で、名のある敵将に一騎討ちを申し込む（勝てば名声+' + NANORI.FAME + '、退けば名声−' + NANORI.BACK + '）。' };
 }
 export const duelOf = (s: GameState) => { const d = X(s).duel; return d && d.turn === s.turn ? s.generals[d.foe] : null; };
 export const duelChance = (s: GameState, foeId: string) => { const me = s.generals[s.hero!.id], f = s.generals[foeId]; return Math.max(0.1, Math.min(0.9, 0.5 + (me.bra + lv(s, 'yari') * 4 - f.bra) / 60)); };
@@ -68,23 +84,24 @@ export const duelChance = (s: GameState, foeId: string) => { const me = s.genera
 export function fightDuel(s: GameState, result?: boolean): Act & { won?: boolean } { // result: 一騎討ちの盤で決まった勝ち負け（なければ見込みで決める）
   const H = X(s), f = duelOf(s), me = s.generals[H.id];
   if (!f) return { ok: false, text: '挑んできた敵将はもういない' };
-  H.duel = undefined;
+  const asked = !!H.duel?.asked; H.duel = undefined;
   const won = result ?? rand(s) < duelChance(s, f.id);
   if (won) {
     const d = deedsOf(s); d.duel++; d.kubi++; H.kubi = (H.kubi ?? 0) + 1;
     const t = takeHead(s, f, 'duel', '一騎討ち'); // 首: 相手の格で討ち死にの見込みと報いが決まる
-    return { ok: true, won, who: f.id, line: f.status === 'dead' ? undefined : '……見事。この傷、忘れぬぞ', text: `一騎討ちで${f.name}を打ち負かした。${t}` };
+    if (asked) H.fame = (H.fame ?? 0) + NANORI.FAME; // 名乗って勝てば、名が上がる
+    return { ok: true, won, who: f.id, line: f.status === 'dead' ? undefined : '……見事。この傷、忘れぬぞ', text: `一騎討ちで${f.name}を打ち負かした。${t}${asked ? `名乗りに違わぬ働き（名声+${NANORI.FAME}）。` : ''}` };
   }
   spendHp(s, YARI.DUEL_HP);
   if (rand(s) < 0.4) me.sick = Math.max(me.sick ?? 0, 1);
   return { ok: true, won, who: f.id, line: 'その程度か。……命は預けておく', text: `一騎討ちで${f.name}に敗れ、深手を負った（体力−${YARI.DUEL_HP}${me.sick ? '・病に伏す' : ''}）。` };
 }
 export function declineDuel(s: GameState): Act {
-  const H = X(s), f = duelOf(s);
+  const H = X(s), f = duelOf(s), asked = !!H.duel?.asked;
   H.duel = undefined;
   if (!f) return { ok: false, text: '' };
-  H.fame = Math.max(0, (H.fame ?? 0) - 1);
-  return { ok: true, text: `${f.name}の挑みには応じず、隊を守って退いた（名声−1）。` };
+  const lose = asked ? NANORI.BACK : 1; H.fame = Math.max(0, (H.fame ?? 0) - lose);
+  return { ok: true, text: asked ? `自ら名乗りを上げながら、${f.name}との一騎討ちから退いた。物笑いの種になった（名声−${lose}）。` : `${f.name}の挑みには応じず、隊を守って退いた（名声−1）。` };
 }
 
 // ───────── 論功行賞（登城した時） ─────────

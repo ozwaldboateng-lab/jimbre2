@@ -1,12 +1,12 @@
 // 武将で遊ぶ（物語の外）: 浪人への誘い（スカウト）。名を上げた土地の近くの家から使者が来る。条件（身分・俸禄・支度金・配下の扱い・役目）を比べ、
 // 受ける・吊り上げる（一度だけ。通れば条件が上がり、通らなければ相手が引く）・断るの一往復で返す。誘いは三か月残る。
 // 家ごとに欲しい札がある（戦の家は武・戦・軍略、ほかは普請・治安・文・諜報）。札が合えば条件がよい。歳をとるほど条件が落ちる（36歳から一年に3%、半分まで）
-import { hasNa, IKI } from './ikikata';
+import { hasNa, IKI, isBurai } from './ikikata';
 import { joinClan } from './career';
 import { HERO } from './hero';
 import { hexDist } from './map';
 import { fameSpots, fudaOf, type Kei } from './meisei';
-import { fameOf, followersOf, isRonin, serviceRank } from './roninplay';
+import { fameOf, followersOf, isRonin, RYAKU, serviceRank } from './roninplay';
 import * as R from './rules';
 import { clanCastles, clanName, rand } from './state';
 import type { GameState } from './types';
@@ -44,7 +44,7 @@ export function sasoiMonth(s: GameState): string[] {
   const H = X(s), fame = fameOf(s);
   H.offers = offersOf(s);
   if (fame < SASOI.FAME_MIN || H.offers.length >= SASOI.MAX) return [];
-  if (rand(s) >= (SASOI.P_BASE + fame * SASOI.P_FAME) * (hasNa(s, 'kyo') ? IKI.SASOI : 1)) return []; // 侠の者は誘いが来やすい
+  if (rand(s) >= (SASOI.P_BASE + fame * SASOI.P_FAME) * (hasNa(s, 'kyo') ? IKI.SASOI : 1) * (isBurai(s) ? RYAKU.SASOI : 1)) return []; // 侠の者は誘いが来やすく、無頼は来にくい
   const spots = fameSpots(s); if (!spots.length) return [];
   const left = H.career?.left;
   const cands = Object.values(s.clans).filter((C) => C.alive && C.leader && !C.id.startsWith('ikki') && !H.offers!.some((o) => o.clan === C.id) && !(left && left.clan === C.id && s.turn - left.turn < 24)

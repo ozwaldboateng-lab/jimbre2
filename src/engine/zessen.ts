@@ -26,6 +26,8 @@ const X = (s: GameState) => s.hero as unknown as ZX;
 export const current = (s: GameState) => X(s)?.zs ?? null;
 
 // ───────── 見込みの振り: 舌戦で決まった勝ち負けがあればそれを、なければ見込みで ─────────
+// 結果の文に添える言葉: 舌戦で決まった時は「舌戦で決した」、そうでなければ見込み（zRoll の前に呼ぶ）
+export const zMikomi = (s: GameState, p: number) => (X(s)?.zForce !== undefined ? '舌戦で決した' : `見込み${Math.round(p * 100)}%`);
 export function zRoll(s: GameState, p: number): boolean {
   const H = X(s); if (H && H.zForce !== undefined) { const f = H.zForce; H.zForce = undefined; return f; }
   return rand(s) < p;

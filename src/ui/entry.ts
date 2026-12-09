@@ -13,7 +13,7 @@ const SIDE = E('youken', undefined, true);
 // 旬か指図かの印（表にない行い・窓を開くだけの行いは印なし）
 export const MARK: Record<string, Mark> = {
   work: 'jun', proxy: 'jun', rest: 'jun', campwait: 'jun', join: 'jun', scout: 'jun', rise: 'jun', nozoku: 'jun', nobushi: 'jun', fuuke: 'jun',
-  dojoyaburi: 'jun', teach: 'jun', renga: 'jun', chakai: 'jun', shikan: 'jun', jingari: 'jun', yojinbo: 'jun', hire: 'jun', kakae: 'jun', kaku: 'jun',
+  dojoyaburi: 'jun', teach: 'jun', ryaku: 'jun', renga: 'jun', chakai: 'jun', shikan: 'jun', jingari: 'jun', yojinbo: 'jun', hire: 'jun', kakae: 'jun', kaku: 'jun',
   info: 'jun', kenmei: 'jun', secret: 'jun', buymei: 'jun', disband: 'jun', 'rihan-open': 'jun',
   'ryo-open': 'sashi', 'pane:shiro': 'sashi', 'taba-open': 'sashi',
 };
@@ -41,7 +41,7 @@ export const ENTRY: Record<string, Entry> = {
   // 街道口: 旅・陣借り・用心棒
   'spot:tabi': E('kaido'), 'pane:tabi': E('kaido'), jingari: E('kaido'), yojinbo: E('kaido'),
   // 町はずれの村: 野盗・野武士・国衆
-  scout: E('mura'), rise: E('mura'), nozoku: E('mura'), nobushi: E('mura'), fuuke: E('mura'),
+  scout: E('mura'), rise: E('mura'), ryaku: E('mura'), nozoku: E('mura'), nobushi: E('mura'), fuuke: E('mura'),
 };
 
 // ボタン（の HTML のかけら）の行いの名: data-h、場所と面は data-id を添える

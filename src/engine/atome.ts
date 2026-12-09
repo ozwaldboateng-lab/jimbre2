@@ -6,7 +6,7 @@
 // - 身を引く: 新しい当主に仕え続ける（覚えは50から）。
 // 後見・継ぐが通らなければ、ほかの重臣が跡目を制する（相談4: 家中で続ける）。敵方の重臣がいればその者が新しい主君になり（跡目は一門として残る）、
 // いなければ跡目がそのまま継ぐ。主人公は段7のまま、その家中に残る（新しい主君との親しさは30から）。
-import { zRoll } from './zessen';
+import { zMikomi, zRoll } from './zessen';
 import { jushinOf, haOf } from './hitto';
 import { tierOf } from './ladder';
 import { addLog, clanName } from './state';
@@ -72,15 +72,16 @@ export function decideAtome(s: GameState, way: AtomeWay): { ok: boolean; text: s
   const rival = rivalOf(s); // 評定を閉じる前に決める
   H.atome = undefined;
   if (way === 'hiku') { H.favor = ATOME.HIKU_FAVOR; addLog(s, `跡目の評定で、${me.name}は${heir.name}を主と仰いだ。`, 'info', true); return { ok: true, text: `跡目の評定で身を引き、${heir.name}を新たな主と仰いだ（覚えは${ATOME.HIKU_FAVOR}から）。` }; }
+  const mk = zMikomi(s, w.p); // 舌戦で決まったか、見込みか
   if (zRoll(s, w.p)) { /* 跡目の評定の舌戦で決まっていればその勝ち負け（zessen.ts） */
     takeHouse(s, heir, way === 'kouken');
     addLog(s, way === 'kouken' ? `跡目の評定で、${me.name}が${heir.name}の後見として${cn}家を預かった。` : `跡目の評定で、${me.name}が${cn}家の家督を継いだ。`, 'info', true);
-    return { ok: true, lord: true, text: way === 'kouken' ? `跡目の評定を制し、${heir.name}の後見として${cn}家を預かることになった（見込み${Math.round(w.p * 100)}%）。` : `跡目の評定を制し、自ら${cn}家の家督を継いだ（見込み${Math.round(w.p * 100)}%）。` };
+    return { ok: true, lord: true, text: way === 'kouken' ? `跡目の評定を制し、${heir.name}の後見として${cn}家を預かることになった（${mk}）。` : `跡目の評定を制し、自ら${cn}家の家督を継いだ（${mk}）。` };
   }
   H.favor = ATOME.LOSE_FAVOR;
   if (rival) { seizeHouse(s, rival, heir); addLog(s, `跡目の評定で、${rival.name}が${heir.name}を退けて${cn}家の主となった。`, 'info', true); }
   else addLog(s, `跡目の評定は${heir.name}に決まった。`, 'info', true);
-  return { ok: false, rival: rival?.id, text: `跡目の評定で${ATOME_NAME[way]}と名乗り出たが、${rival ? `${rival.name}らに` : ''}押し切られた（見込み${Math.round(w.p * 100)}%）。${rival ? `${rival.name}が${heir.name}を退けて${cn}家の主となった。${me.name}は家中第一の臣のまま、新しい主君の家中に残る` : `${heir.name}が家を継ぎ、${me.name}は新しい主君に疎まれている`}（覚えは${ATOME.LOSE_FAVOR}から）。` };
+  return { ok: false, rival: rival?.id, text: `跡目の評定で${ATOME_NAME[way]}と名乗り出たが、${rival ? `${rival.name}らに` : ''}押し切られた（${mk}）。${rival ? `${rival.name}が${heir.name}を退けて${cn}家の主となった。${me.name}は家中第一の臣のまま、新しい主君の家中に残る` : `${heir.name}が家を継ぎ、${me.name}は新しい主君に疎まれている`}（覚えは${ATOME.LOSE_FAVOR}から）。` };
 }
 // 家を割る支度: 味方の重臣を謀反の味方の約束に入れる（城ごとついて来る）
 export function prepWaru(s: GameState): General[] {

@@ -20,7 +20,7 @@ export const IKI = { NEED: { yari: 6, ri: 8, cho: 6, suki: 6, jin: 6, kyo: 6 } a
 // 役目の種類 → 数える生き方（yakume の種類の名をそのまま）
 const YAKU_IKI: Record<string, Iki> = { fushin: 'ri', kaihatsu: 'ri', chian: 'ri', shinden: 'ri', choryaku: 'cho', negaeri: 'cho', teisatsu: 'cho', tori: 'cho' };
 
-type IX = { iki?: Partial<Record<Iki, number>>; ikiNa?: Iki[]; story?: string };
+type IX = { iki?: Partial<Record<Iki, number>>; ikiNa?: Iki[]; story?: string; burai?: boolean };
 const X = (s: GameState) => s.hero as unknown as IX;
 export const namesOf = (s: GameState): Iki[] => (s.hero ? X(s).ikiNa ?? [] : []);
 export const hasNa = (s: GameState, k: Iki) => namesOf(s).includes(k);
@@ -33,16 +33,23 @@ export function ikikataMonth(s: GameState): string[] {
   if (!s.hero || !opens(s, 'ikikata')) return [];
   const H = X(s), have = H.ikiNa ?? [];
   if (have.length >= IKI.MAX) return [];
-  const cand = IKI_KEYS.filter((k) => !have.includes(k) && countOf(s, k) >= IKI.NEED[k]).sort((a, b) => countOf(s, b) / IKI.NEED[b] - countOf(s, a) / IKI.NEED[a])[0];
+  const cand = IKI_KEYS.filter((k) => !have.includes(k) && !(k === 'kyo' && H.burai) && countOf(s, k) >= IKI.NEED[k]).sort((a, b) => countOf(s, b) / IKI.NEED[b] - countOf(s, a) / IKI.NEED[a])[0];
   if (!cand) return [];
   (H.ikiNa ??= []).push(cand);
   pushKumi(s, { k: 'ikina', kind: cand });
   return [`「${IKI_NAME[cand]}」と呼ばれるようになった（${IKI_DO[cand]}を重ねた）。${IKI_TE[cand]}。`];
 }
+// 無頼（侠の者が悪に転んだ）: 侠の名は消え、戻らない。略奪ができる（roninplay.ts）
+export const isBurai = (s: GameState) => !!s.hero && !!X(s).burai;
+export function toBurai(s: GameState) { const H = X(s); H.burai = true; H.ikiNa = (H.ikiNa ?? []).filter((k) => k !== 'kyo'); }
 // 届きの具合（わが身の欄）
 export function ikiLine(s: GameState): string {
+  if (isBurai(s)) { const r = ikiLine0(s); return `「無頼」${r === 'まだない' ? '' : r}`; }
+  return ikiLine0(s);
+}
+function ikiLine0(s: GameState): string {
   const have = namesOf(s);
-  const near = IKI_KEYS.filter((k) => !have.includes(k) && countOf(s, k) > 0).sort((a, b) => countOf(s, b) / IKI.NEED[b] - countOf(s, a) / IKI.NEED[a]).slice(0, 2);
+  const near = IKI_KEYS.filter((k) => !have.includes(k) && !(k === 'kyo' && isBurai(s)) && countOf(s, k) > 0).sort((a, b) => countOf(s, b) / IKI.NEED[b] - countOf(s, a) / IKI.NEED[a]).slice(0, 2);
   return [have.length ? have.map((k) => `「${IKI_NAME[k]}」`).join('') : 'まだない', ...(have.length < IKI.MAX ? near.map((k) => `${IKI_NAME[k]}まで${Math.max(0, IKI.NEED[k] - countOf(s, k))}`) : [])].join('・');
 }
 // 場面の文
