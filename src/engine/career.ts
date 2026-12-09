@@ -23,6 +23,7 @@ import { recordRebel } from './tosyu';
 import { addFame, fameOf, followersOf, serviceChance, serviceRank } from './roninplay';
 import { followersToRetainers, retainersToFollowers, yoriki } from './kashin';
 import type { Castle, FrontPolicy, Front, GameState } from './types';
+import { opens } from './shikumi';
 
 export type Step = 'ie' | 'shiro' | 'kuni' | 'homen' | 'hitto';
 export const STEP_NAME: Record<Step, string> = { ie: '家を立てる', shiro: '城を預かる', kuni: '国持ち', homen: '方面軍団長', hitto: '家中第一の臣' };
@@ -36,7 +37,8 @@ export const CAREER = {
   CHIGYO: 12, // 知行: 治める城の石高1万石ごとに、月に金12貫（俸禄に加えて）
   RETIRE_AGE: 50, // この年からは隠居できる（国持ちになれば年に関わらず）
 };
-export const freeHero = (s: GameState) => !!s.hero && s.hero.story !== 'toshiie';
+// 物語の外の武将か（出世の階段が開いているか）。新しく書く仕組みは shikumi.ts の opens で、自分の鍵を見る
+export const freeHero = (s: GameState) => opens(s, 'ladder');
 // 武将で遊ぶの暮らしの仕組み（技能・体力・槍働き・軍勢を率いる・屋敷と名物と茶会・自分の評定・家臣など）は、利家の物語の中でも使う（STORY_TUTORIAL_DESIGN.md）。物語の外だけのもの（出世の階段・謀反・家族・隠居など）は freeHero のまま
 export const heroPlay = (s: GameState) => !!s.hero;
 const stepsOf = (s: GameState) => (s.hero!.career ??= { steps: [] }).steps;
@@ -49,7 +51,7 @@ const domain = (s: GameState) => { const H = s.hero!; return [...(H.fuchu !== un
 // 次の節目と、そこまでに足りないもの（画面の「目標」）
 export function goalText(s: GameState): string {
   const H = s.hero!, me = s.generals[H.id];
-  if (!freeHero(s)) return '';
+  if (!opens(s, 'ladder')) return '';
   if (!me.clan) return `浪人の身。名を上げ、大名の城下で仕官を願うか、配下と手勢を集めて国衆の城で旗揚げする（名声${fameOf(s)}・配下${followersOf(s).length}・手勢${H.ie?.shu ?? 0}。これまでの到達: ${topOf(s)}）`;
   if (!hasStep(s, 'ie')) return `侍大将に取り立てられ、自分の家を立てる（いま${R.RANK_NAME[me.rank]}・功績${Math.round(me.merit)}／${R.MERIT_AT[1]}）`;
   if (!hasStep(s, 'shiro')) return `城を預かる（功績${Math.round(me.merit)}／${CAREER.SHIRO_MERIT}・主君との親しさ${H.favor}／${CAREER.SHIRO_FAVOR}。登城して願い出るか、主君から声がかかる）`;
@@ -77,7 +79,7 @@ const lordId = (s: GameState) => { const me = s.generals[s.hero!.id]; return me.
 export interface CareerEvent { beats: Beat[]; lines: string[] }
 // 毎月: 節目を越えたか（越えたら場面と言葉を返す）。治める城を失ったら外す
 export function careerMonth(s: GameState): CareerEvent | null {
-  if (!freeHero(s)) return null;
+  if (!opens(s, 'ladder')) return null;
   const H = s.hero!, me = s.generals[H.id], car = (H.career ??= { steps: [] });
   if (!me.clan || me.status === 'dead') return null;
   { const he = lordHeirEvent(s); if (he) return { lines: he.lines, beats: [
@@ -184,7 +186,7 @@ export function grantShiro(s: GameState, c: Castle): CareerEvent {
 // gov: 始める前にその武将が城主だった城（startHero で城主から外す前に拾っておく）
 export const START = { FAVOR: [60, 45, 35, 30], GOLD: [1500, 600, 200, 200], FAME: [15, 8, 0, 0], SHU: [600, 300] };
 export function startCareer(s: GameState, gov: number | null): string[] {
-  if (!freeHero(s)) return [];
+  if (!opens(s, 'ladder')) return [];
   const H = s.hero!, me = s.generals[H.id], out: string[] = [];
   if (!me.clan) return out;
   const car = (H.career ??= { steps: [] }), rk = Math.max(0, Math.min(3, me.rank));
@@ -207,10 +209,10 @@ export function startCareer(s: GameState, gov: number | null): string[] {
   return out;
 }
 // 登城して城を願い出る（条件を満たしていれば）
-export function canAskCastle(s: GameState) { const H = s.hero!, me = s.generals[H.id]; return freeHero(s) && hasStep(s, 'ie') && !hasStep(s, 'shiro') && me.rank <= 1 && me.merit >= CAREER.SHIRO_MERIT * 0.8 && H.favor >= CAREER.SHIRO_FAVOR - 10; }
+export function canAskCastle(s: GameState) { const H = s.hero!, me = s.generals[H.id]; return opens(s, 'ladder') && hasStep(s, 'ie') && !hasStep(s, 'shiro') && me.rank <= 1 && me.merit >= CAREER.SHIRO_MERIT * 0.8 && H.favor >= CAREER.SHIRO_FAVOR - 10; }
 // 知行: 治める城の石高に応じた月の収入（物語の外だけ）
 export function chigyo(s: GameState): number {
-  if (!freeHero(s)) return 0;
+  if (!opens(s, 'ladder')) return 0;
   const me = s.generals[s.hero!.id];
   return Math.round(domain(s).filter((c) => c.owner === me.clan).reduce((t, c) => t + castleKoku(c), 0) * CAREER.CHIGYO * (1 + lv(s, 'sanjutsu') * 0.05)); // 算術一段ごとに5%
 }
@@ -233,7 +235,7 @@ export function lifeSummary(s: GameState, how: 'retire' | 'death' | 'fall' | 'te
   return [`${how0}（${s.year}年・${ageOf(s)}歳、${years}年を生きた）。到達: ${top}。${verdict}${serve}${kubi}`,
     `功績${Math.round(me.merit)}・主君との親しさ${H.favor}・果たした主命${H.done}${H.ie ? `・家中${H.ie.kachu}・手勢${H.ie.shu}` : ''}${chian !== null ? `・治めた城の治安${chian}` : ''}・友${friends}人`];
 }
-export const canRetire = (s: GameState) => freeHero(s) && !s.hero!.over && (ageOf(s) >= CAREER.RETIRE_AGE || hasStep(s, 'kuni'));
+export const canRetire = (s: GameState) => opens(s, 'retire') && !s.hero!.over && (ageOf(s) >= CAREER.RETIRE_AGE || hasStep(s, 'kuni'));
 export function retire(s: GameState): string[] {
   const lines = lifeSummary(s, 'retire');
   s.hero!.over = lines.join('　');
@@ -317,7 +319,7 @@ export function followClan(s: GameState): string | null {
 
 // ───────── 本体の城主の欄: 主人公が預かった居城の城主は主人公（status は 'hero' のまま） ─────────
 export function syncGovernor(s: GameState) {
-  const H = s.hero; if (!H || H.story === 'toshiie') return;
+  const H = s.hero; if (!H || !opens(s, 'ladder')) return;
   const me = s.generals[H.id];
   for (const c of s.castles) if (c.governor === H.id && (c.i !== H.fuchu || c.owner !== me.clan || !me.clan)) c.governor = null;
   if (H.fuchu === undefined || !me.clan || ['dead', 'captive'].includes(me.status)) return; // 城主は立場: 部隊を率いている間も城主のまま
@@ -380,7 +382,7 @@ export function setHomenPolicy(s: GameState, p: FrontPolicy, target: string | nu
 // 謀反: 治める城（方面軍団長なら方面の城と軍勢、率いている軍勢も）ごと主家を離れ、家を立てる。家臣（陪臣）はついて来る。成れば大名プレイへ
 export function canRebel(s: GameState): string | null {
   const H = s.hero!, me = s.generals[H.id];
-  if (!freeHero(s) || !me.clan) return '物語の外の、主家に仕える主人公だけ';
+  if (!opens(s, 'plot') || !me.clan) return '物語の外の、主家に仕える主人公だけ';
   if (!domain(s).some((c) => c.owner === me.clan)) return '治める城がなければ謀反は起こせない';
   if (H.field) return '城下にいる時だけ';
   const own = new Set([...domain(s).map((c) => c.i), ...(homenOf(s)?.castles ?? [])]);

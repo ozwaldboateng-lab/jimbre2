@@ -2,6 +2,7 @@
 import * as D5 from '../data/story_toshiie5';
 import type { Beat } from '../data/story_toshiie';
 import type { GameState } from './types';
+import { inStory } from './shikumi';
 
 const ym = (s: GameState) => s.year * 12 + s.month;
 const at = (y: number, m: number) => y * 12 + m;
@@ -30,7 +31,7 @@ export const ACT5: Ev[] = [
 ];
 
 // 第五部は天下が定まった世: 世の中（大名たち）の動きを止め、暦と家・領国のことだけが進む
-export const frozen = (s: GameState) => { const d = s.hero?.storyDone ?? []; return s.hero?.story === 'toshiie' && d.includes('ryo4') && !s.hero.over; };
+export const frozen = (s: GameState) => { const d = s.hero?.storyDone ?? []; return inStory(s) && d.includes('ryo4') && !s.hero!.over; };
 export function calendarStep(s: GameState) {
   s.month++; if (s.month > 12) { s.month = 1; s.year++; }
   s.turn++;

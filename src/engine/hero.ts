@@ -34,7 +34,7 @@ import { hyoroMonth } from './gungi';
 import { noteSeen } from './roninplay';
 import { reward, rewardDue } from './yari';
 import { HP, hpMax, hpMonth, hpOf, lv, masterRumor, spendHp } from './skill';
-import { becomeRonin, chigyo, followClan, freeHero, lifeSummary, syncGovernor } from './career';
+import { becomeRonin, chigyo, followClan, lifeSummary, syncGovernor } from './career';
 import { delegateOf } from './delegate';
 import { addMerit } from './ranks';
 import * as R from './rules';
@@ -44,6 +44,7 @@ import { captureCastle, nearestOwnCastle } from './ops';
 import { addLog, castleAt, castleKoku, clanCastles, clanName, garrisonMax, hostile, learnCastle, rand } from './state';
 import { setGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
+import { opens, inStory } from './shikumi';
 
 export type QuestKind = 'fushin' | 'teisatsu' | 'choryaku' | 'shutsujin' | 'kenkin' | 'kenjo' | 'tsukaiban' | 'monomi' | 'toyo' | 'kouryaku' | 'joban' | 'negaeri' | 'zeriai'; // kenkin 献金（金を納める）・kenjo 献上（進物を納める）
 export interface Quest { from?: string; sub?: 'scout' | 'youchi' | 'toride'; kind: QuestKind; castle: number; need: number; done: number; until: number; ok?: boolean; note?: string; army?: number; target?: string; joined?: boolean; proxy?: string; proxyAt?: number } // proxy: 遣わした家臣 // target: 登用する浪人。joined: 攻略の軍勢に加わったか
@@ -97,7 +98,7 @@ export const QUEST_NAME: Record<QuestKind, string> = { fushin: '普請', teisats
 export const HEI = { CAP: [5000, 2500, 1000, 300], SHIRO: 1000, KUNI: 2000, HOMEN: 3000 };
 export function heiCap(s: GameState): number {
   const me = heroOf(s); if (!me) return 0;
-  if (freeHero(s) && me.clan) return TIER_HEI[tierOf(s)]; // 物語の外: 段の表から（DESIGN_ladder.md）
+  if (opens(s, 'ladder') && me.clan) return TIER_HEI[tierOf(s)]; // 物語の外: 段の表から（DESIGN_ladder.md）
   const st = s.hero!.career?.steps ?? [];
   return (HEI.CAP[me.rank] ?? 300) + (st.includes('homen') ? HEI.HOMEN : st.includes('kuni') ? HEI.KUNI : st.includes('shiro') ? HEI.SHIRO : 0);
 }
@@ -687,10 +688,10 @@ export function heroMonth(s: GameState): string[] {
   H.gold += pay + chiIn; out.push(`俸禄 ${pay}貫${chiIn ? `・知行 ${chiIn}貫` : ''}を家の蔵に納めた（家の蔵 ${H.gold}貫）。`); /* 金の置き場は家の蔵一つ（第5段） */
   out.push(...ieMonth(s));
   out.push(...upkeepMonth(s));
-  if (freeHero(s)) syncGovernor(s);
+  if (opens(s, 'ladder')) syncGovernor(s);
   out.push(...myHyojoMonth(s)); // 自領の役目の首尾
-  if (freeHero(s) && (s.hero as { mode?: string }).mode !== 'ryoshu') { out.push(...sekiMonth(s, false)); out.push(...hittoMonth(s)); } // 席次は正月に改まる（大名の画面では ryoshinMonth で）
-  if (freeHero(s) && s.month === 1) out.push(...familyYear(s));
+  if (opens(s, 'seki') && (s.hero as { mode?: string }).mode !== 'ryoshu') { out.push(...sekiMonth(s, false)); out.push(...hittoMonth(s)); } // 席次は正月に改まる（大名の画面では ryoshinMonth で）
+  if (opens(s, 'family') && s.month === 1) out.push(...familyYear(s));
   out.push(...hpMonth(s, () => rand(s))); // 体力が戻る・尽きかけていれば病に
   if (heroOf(s)?.clan) out.push(...fameVisitMonth(s, capOf(s), retainersOf(s).length)); // 名声を聞いて浪人が訪ねてくる（仕えている時）
   out.push(...roninMonth(s));
@@ -729,24 +730,24 @@ export function heroMonth(s: GameState): string[] {
 // 武将が生きて家にいるか（いなければ試作はそこで終わり）
 export function heroEnd(s: GameState): string | null {
   let e = heroEnd0(s);
-  if (e && s.hero && !s.hero.over && freeHero(s)) { const me = heroOf(s); e = lifeSummary(s, !me || me.status === 'dead' ? 'death' : 'fall').join('　'); } // 物語の外: 一生の締め
+  if (e && s.hero && !s.hero.over && opens(s, 'lifesum')) { const me = heroOf(s); e = lifeSummary(s, !me || me.status === 'dead' ? 'death' : 'fall').join('　'); } // 物語の外: 一生の締め
   if (e && s.hero) s.hero.over = e;
   return e;
 }
 function heroEnd0(s: GameState): string | null {
   const me = heroOf(s);
   if (s.hero?.over) return s.hero.over;
-  if (s.hero?.story === 'toshiie' && me && me.status !== 'dead' && !['oda', 'shibata', 'hashiba'].includes(me.clan ?? '')) return '主家を失い、利家の物語はここで途切れた。';
+  if (inStory(s) && me && me.status !== 'dead' && !['oda', 'shibata', 'hashiba'].includes(me.clan ?? '')) return '主家を失い、利家の物語はここで途切れた。';
   if (!me || me.status === 'dead') return `${me?.name ?? '主人公'}は世を去った。`;
-  if (freeHero(s) && me.status !== 'captive' && (me.status === 'ronin' || (me.clan && !s.clans[me.clan]?.alive) || (!me.clan && s.hero!.career?.ronin === undefined))) { note(s, becomeRonin(s)); return null; } // 物語の外: 主家が滅べば浪人に（本体の処理で浪人にされたときも）
-  if (freeHero(s) && !me.clan) return null; // 浪人の身
-  if (freeHero(s)) { const f = followClan(s); if (f) note(s, f); } // 本体の処理で家が替わった（降伏など）
+  if (opens(s, 'ronin') && me.status !== 'captive' && (me.status === 'ronin' || (me.clan && !s.clans[me.clan]?.alive) || (!me.clan && s.hero!.career?.ronin === undefined))) { note(s, becomeRonin(s)); return null; } // 物語の外: 主家が滅べば浪人に（本体の処理で浪人にされたときも）
+  if (opens(s, 'ronin') && !me.clan) return null; // 浪人の身
+  if (opens(s, 'ronin')) { const f = followClan(s); if (f) note(s, f); } // 本体の処理で家が替わった（降伏など）
   if (!me.clan || !s.clans[me.clan]?.alive) return `${clanName(s, s.player)}家は滅んだ。`;
   if (me.status === 'captive') return `${me.name}は敵に捕らえられた。`;
   const H = s.hero!;
   if (H.mode === 'ryoshu' && !H.out) return null; // 領主: 部隊・城主は大名の画面のまま（主人公が率いる部隊を外さない）
   H.hex ??= s.castles[H.town].hex;
-  for (const c of s.castles) if (c.governor === me.id && (c.i !== H.fuchu || !freeHero(s))) c.governor = null; // 預かった居城の城主の欄は残す
+  for (const c of s.castles) if (c.governor === me.id && (c.i !== H.fuchu || !opens(s, 'ladder'))) c.governor = null; // 預かった居城の城主の欄は残す
   if (H.army !== null && H.army !== undefined) {
     const a = s.armies[H.army];
     if (a && me.army === a.id && me.status === 'army') { followArmy(s, a); checkShutsujin(s); return null; }

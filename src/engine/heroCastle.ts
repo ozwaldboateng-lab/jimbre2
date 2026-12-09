@@ -7,6 +7,7 @@ import * as R from './rules';
 import { castleKoku, garrisonMax } from './state';
 import { storeOf } from './supply';
 import type { Castle, GameState } from './types';
+import { opens } from './shikumi';
 
 export type CastleAct = 'inv-agri' | 'inv-com' | 'shinden' | 'fort' | 'rakuichi';
 // 主人公の金で、家の金を借りる形で本体の政を行う（家の金は増えも減りもしない）
@@ -37,7 +38,7 @@ export function castleView(s: GameState, c: Castle): CastleView {
   for (const [, n] of productsAt(c)) pills.push(`特産 ${n}`);
   const gold = (cost: number) => (H.gold < cost ? `金${cost.toLocaleString('ja-JP')}貫が要る（家の蔵${H.gold}）` : null);
   const blk = (b: string | null) => (b && b.startsWith('金') ? null : b); // 金の不足は主人公の金で見る
-  const kuni = (H.career?.steps ?? []).includes('kuni') || H.story === 'toshiie';
+  const kuni = (H.career?.steps ?? []).includes('kuni') || opens(s, 'kuniView');
   const acts: CastleView['acts'] = [
     { k: 'inv-agri', label: `開発に投じる（${investCost(c, 'agri').toLocaleString('ja-JP')}貫）`, sub: `開発+${Math.round(R.INVEST_STEP * 100)}%（治安で決まる上限まで）`, block: blk(investBlock(s, clan, c, 'agri')) ?? gold(investCost(c, 'agri')) },
     { k: 'inv-com', label: `商業に投じる（${investCost(c, 'com').toLocaleString('ja-JP')}貫）`, sub: `商業+${Math.round(R.INVEST_STEP * 100)}%`, block: blk(investBlock(s, clan, c, 'com')) ?? gold(investCost(c, 'com')) },

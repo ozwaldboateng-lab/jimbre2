@@ -9,6 +9,7 @@ import { syncGovernor } from './career';
 import * as R from './rules';
 import { addLog, clanName, rand, surnameOf } from './state';
 import type { GameState, General } from './types';
+import { opens } from './shikumi';
 
 export const FAM = {
   WED_REL: 50, WED_RANK: 1, WED_AGE: 35, WED_COST: 500, WED_BASE: 0.4, WED_REL_K: 0.005, WED_FAME_K: 0.003, WED_BOND: 15, // 縁組: 懇意の侍大将以上（35歳以上）に。婚礼500貫
@@ -27,7 +28,7 @@ const GIRL = ['まつ', 'こう', 'ちよ', 'ふく', 'たね', 'きく', 'さ�
 // ───────── 縁組 ─────────
 export function wedBlock(s: GameState, g: General): string | null {
   const H = X(s), me = meOf(s);
-  if (H.story === 'toshiie' || !me.clan) return '物語の外の、主家に仕える主人公だけ';
+  if (!opens(s, 'family') || !me.clan) return '物語の外の、主家に仕える主人公だけ';
   if (H.wife) return '妻を迎えてある';
   if (!H.ie) return '家を立ててから';
   if (g.clan !== me.clan || g.id === me.id || g.rank > FAM.WED_RANK || ageOf(s, g) < FAM.WED_AGE) return '家中の侍大将以上の重臣（35歳以上）に';
@@ -56,7 +57,7 @@ export function proposeWed(s: GameState, gid: string): Act {
 // ───────── 子と元服（毎年正月） ─────────
 export function familyYear(s: GameState): string[] {
   const H = X(s), me = meOf(s), out: string[] = [];
-  if (!H.wife || H.story === 'toshiie' || me.status === 'dead') return out;
+  if (!H.wife || !opens(s, 'family') || me.status === 'dead') return out;
   const kids = (H.kids ??= []);
   if (kids.length < FAM.MAX_KIDS && ageOf(s, me) <= FAM.FERTILE_AGE && rand(s) < FAM.BIRTH_P) {
     const son = rand(s) < 0.5, n = kids.filter((k) => k.son === son).length;
@@ -130,7 +131,7 @@ export function succeedSon(s: GameState): Act {
 // ───────── 主家の後継ぎ ─────────
 export function lordHeirEvent(s: GameState): { lines: string[]; lord: string } | null {
   const H = X(s), me = meOf(s);
-  if (H.story === 'toshiie' || !me.clan || H.heirNamed) return null;
+  if (!opens(s, 'family') || !me.clan || H.heirNamed) return null;
   const C = s.clans[me.clan], L = C.leader ? s.generals[C.leader] : null;
   if (!L || !(H.career?.steps ?? []).includes('hitto') || H.favor < FAM.HEIR_FAVOR || ageOf(s, L) < FAM.HEIR_LORD_AGE) return null;
   if (C.heir && C.heir !== me.id && s.generals[C.heir]?.status !== 'dead') return null;
@@ -141,4 +142,4 @@ export function lordHeirEvent(s: GameState): { lines: string[]; lord: string } |
   return { lord: L.id, lines: [`主君${L.name}が、${me.name}を跡継ぎに指名した。主君が世を去れば、${clanName(s, me.clan)}家の家督を継ぎ、大名として家を率いる。`] };
 }
 // 主人公が主家の当主になった（指名による家督・本体の跡継ぎ選び）
-export const inherited = (s: GameState) => { const me = s.hero ? meOf(s) : null; return !!me && !!me.clan && s.hero!.story !== 'toshiie' && s.clans[me.clan]?.leader === me.id; };
+export const inherited = (s: GameState) => { const me = s.hero ? meOf(s) : null; return !!me && !!me.clan && opens(s, 'ladder') && s.clans[me.clan]?.leader === me.id; };

@@ -8,6 +8,7 @@ import { lv } from './skill';
 import * as R from './rules';
 import { addLog, clanName, hostile, rand } from './state';
 import type { Army, GameState, General } from './types';
+import { opens } from './shikumi';
 
 export const EN = {
   PACT_REL: 70, // 内々に誘えるのは「友」から
@@ -27,7 +28,7 @@ const lordId = (s: GameState) => { const me = meOf(s); return me.clan ? s.clans[
 export const pactOf = (s: GameState): General[] => (X(s).pact ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead' && g.clan === meOf(s).clan);
 export function pactBlock(s: GameState, g: General): string | null {
   const H = X(s), me = meOf(s);
-  if (H.story === 'toshiie' || !me.clan) return '物語の外の、主家に仕える主人公だけ';
+  if (!opens(s, 'plot') || !me.clan) return '物語の外の、主家に仕える主人公だけ';
   if (g.clan !== me.clan || g.id === lordId(s) || g.id === me.id) return '家中の武将だけ';
   if ((H.retainers ?? []).includes(g.id)) return '家臣はもとよりついて来る';
   if (!hasDomain(s)) return '城を持ってから';
@@ -59,7 +60,7 @@ export function invitePact(s: GameState, gid: string): Act {
 // 他家の当主のいる城下で持ちかける（城持ちから・礼物${EN.SECRET_GOLD}貫）。主家と盟を結んでいる家とは結べない
 export function secretHere(s: GameState): string | null {
   const H = s.hero!, me = meOf(s);
-  if (H.story === 'toshiie' || !me.clan || H.field || H.army) return null;
+  if (!opens(s, 'plot') || !me.clan || H.field || H.army) return null;
   for (const C of Object.values(s.clans)) if (C.alive && C.id !== me.clan && C.leader && s.generals[C.leader]?.loc === H.town && s.generals[C.leader].status !== 'dead') return C.id;
   return null;
 }

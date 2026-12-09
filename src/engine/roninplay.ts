@@ -9,6 +9,7 @@ import * as R from './rules';
 import { lv } from './skill';
 import { addLog, castleKoku, clanCastles, clanName, garrisonMax, learnCastle, rand, surnameOf } from './state';
 import type { Clan, GameState, General } from './types';
+import { opens } from './shikumi';
 
 export const RONIN = {
   UPKEEP_SELF: 10, UPKEEP_FOLLOWER: 25, UPKEEP_SHU: 0.15, // 毎月の扶持: 自分・配下一人・牢人衆一人
@@ -36,7 +37,7 @@ export function renown(s: GameState, kei: Kei, n: number) {
 }
 // 他家の城を探った（報せを売れる）
 export function noteSeen(s: GameState, castle: number) { ((s.hero! as NonNullable<GameState['hero']> & RX).seen ??= {})[castle] = s.turn; }
-export const isRonin = (s: GameState) => !!s.hero && s.hero.story !== 'toshiie' && !s.generals[s.hero.id].clan;
+export const isRonin = (s: GameState) => !!s.hero && opens(s, 'ronin') && !s.generals[s.hero.id].clan;
 export const followersOf = (s: GameState): General[] => (s.hero?.followers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead');
 export const isFollower = (s: GameState, g: General) => !!s.hero?.followers?.includes(g.id);
 const town = (s: GameState) => s.castles[s.hero!.town];

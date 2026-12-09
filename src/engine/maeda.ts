@@ -6,6 +6,7 @@ import { addMerit } from './ranks';
 import { castleKoku, surnameOf } from './state';
 import type { Castle, GameState } from './types';
 import { shuCapBonus } from './meibutsu';
+import { opens, inStory } from './shikumi';
 
 export interface Ie { shu: number; kura: number; kachu: number; mura: number; adv?: number; seen?: string[] }
 // 家督のときの前田家（荒子衆300・蔵600石・家中55・村の疲れ20）。毎月: 蔵に村の上がり（疲れで減る）、村の疲れは少しずつ癒え、荒子衆は家中と蔵に応じて戻る
@@ -14,7 +15,7 @@ const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 export const newIe = (): Ie => ({ shu: IE.SHU0, kura: IE.KURA0, kachu: IE.KACHU0, mura: IE.MURA0 });
 
 // 家の呼び名: 物語では前田家・荒子衆、物語の外では主人公の名字の家・手勢
-const ieNames = (s: GameState) => { const H = s.hero!; return H.story === 'toshiie' ? { ie: '前田家', kura: '前田の蔵', shu: '荒子衆' } : { ie: `${surnameOf(s.generals[H.id].name)}家`, kura: '家の蔵', shu: '手勢' }; };
+const ieNames = (s: GameState) => { const H = s.hero!; return inStory(s) ? { ie: '前田家', kura: '前田の蔵', shu: '荒子衆' } : { ie: `${surnameOf(s.generals[H.id].name)}家`, kura: '家の蔵', shu: '手勢' }; };
 export function ieMonth(s: GameState): string[] {
   const H = s.hero;
   if (!H?.ie) return [];
@@ -60,10 +61,10 @@ export function applyEff(s: GameState, e: Eff | undefined, tag?: string): string
   if (e.kaze) sv.kaze = (sv.kaze ?? 0) + e.kaze;
   const parts: string[] = [];
   if (e.kura) parts.push(`蔵${e.kura > 0 ? '+' : ''}${e.kura}`);
-  if (e.shu) parts.push(`${H.story === 'toshiie' ? '荒子衆' : '手勢'}${e.shu > 0 ? '+' : ''}${e.shu}`);
+  if (e.shu) parts.push(`${inStory(s) ? '荒子衆' : '手勢'}${e.shu > 0 ? '+' : ''}${e.shu}`);
   if (e.kachu) parts.push(`家中${e.kachu > 0 ? '+' : ''}${e.kachu}`);
   if (e.mura) parts.push(`村の疲れ${e.mura > 0 ? '+' : ''}${e.mura}`);
-  if (e.chian && c) parts.push(`${H.story === 'toshiie' ? '府中' : c.name}の治安${e.chian > 0 ? '+' : ''}${e.chian}`);
+  if (e.chian && c) parts.push(`${inStory(s) ? '府中' : c.name}の治安${e.chian > 0 ? '+' : ''}${e.chian}`);
   if (e.ember && c) parts.push(`残り火${e.ember > 0 ? '+' : ''}${e.ember}`);
   if (e.favor) parts.push(`主君との親しさ${e.favor > 0 ? '+' : ''}${e.favor}`);
   if (e.gold) parts.push(`金${e.gold > 0 ? '+' : ''}${e.gold}`);
@@ -104,7 +105,7 @@ function battleEnd(s: GameState, k: 'kanegasaki' | 'anegawa' | string): Beat[] {
 }
 
 // ───────── 家中の進言（月に一度） ─────────
-export const canAdvice = (s: GameState) => !!s.hero?.ie && (s.hero.story !== 'toshiie' || (s.hero.storyDone ?? []).includes('kaze')) && s.hero.ie.adv !== s.turn && !s.hero.army;
+export const canAdvice = (s: GameState) => !!s.hero?.ie && opens(s, 'advice') && s.hero.ie.adv !== s.turn && !s.hero.army;
 // 物語の外（前田利家でない主人公）では、前田家の人と土地の名を、その武将の家のものに置き換える
 const WHO_GEN: Record<string, string> = { okumura: 'ie_karo', murai: 'ie_kerai', arako_wakamono: 'mura_wakamono', kurayaku: 'kurayaku' };
 const BG_GEN: Record<string, string> = { arako: 'mura', zashiki_arako: 'zashiki_day' };
@@ -112,7 +113,7 @@ const BG_GEN: Record<string, string> = { arako: 'mura', zashiki_arako: 'zashiki_
 export function genText(x: string, s?: GameState): string {
   let t = genText0(x);
   const H = s?.hero;
-  if (s && H && H.story !== 'toshiie') {
+  if (s && H && !inStory(s)) {
     const me = s.generals[H.id], fam = surnameOf(me.name), given = me.name.slice(fam.length) || me.name;
     const rs = (H.retainers ?? []).map((id) => s.generals[id]).filter((g) => g && g.status !== 'dead');
     const karo = rs[0]?.name ?? '家老', kerai = rs[1]?.name ?? rs[0]?.name ?? '家臣';
@@ -123,7 +124,7 @@ export function genText(x: string, s?: GameState): string {
 const genText0 = (x: string) => x.replace(/前田の蔵/g, '家の蔵').replace(/（成政の道）/g, '').replace(/荒子衆/g, '手勢').replace(/前田様/g, '殿').replace(/利家様/g, '殿').replace(/前田の蔵/g, '家の蔵').replace(/荒子/g, '村');
 export function localize(s: GameState, beats: Beat[]): Beat[] {
   const H = s.hero;
-  if (!H || H.story === 'toshiie') return beats;
+  if (!H || inStory(s)) return beats;
   const rs = H.retainers ?? [], alias: Record<string, string | undefined> = { ie_karo: rs[0], ie_kerai: rs[1] ?? rs[0] }; // 家臣がいれば、家老・家臣の役はその者が
   return beats.map((b) => ({ ...b, who: b.who === 'maeda_toshiie' ? H.id : b.who ? alias[WHO_GEN[b.who] ?? ''] ?? WHO_GEN[b.who] ?? b.who : b.who, bg: b.bg ? BG_GEN[b.bg] ?? b.bg : b.bg, text: genText(b.text, s) }));
 }
@@ -146,4 +147,4 @@ export const canGovern = (s: GameState) => !!govCastle(s);
 // 府中を持たせたか（第二部の締め）
 export const FUCHU_OK = { CHIAN: 50, EMBER: 30 };
 export const fuchuHeld = (s: GameState) => { const c = fuchuOf(s); return !!c && c.owner === s.generals[s.hero!.id].clan && c.chian >= FUCHU_OK.CHIAN && (c.ember ?? 0) <= FUCHU_OK.EMBER; };
-export const fuchuText = (s: GameState) => { const c = govCastle(s) ?? fuchuOf(s); if (!c) return ''; const goal = s.hero!.story === 'toshiie' && !(s.hero!.storyDone ?? []).includes('ryo'); return `${c.name}: 治安${Math.round(c.chian)}${goal ? `／${FUCHU_OK.CHIAN}以上` : ''}・残り火${Math.round(c.ember ?? 0)}${goal ? `／${FUCHU_OK.EMBER}以下` : ''}・城兵${c.garrison}・${Math.round(castleKoku(c))}万石`; };
+export const fuchuText = (s: GameState) => { const c = govCastle(s) ?? fuchuOf(s); if (!c) return ''; const goal = inStory(s) && !(s.hero!.storyDone ?? []).includes('ryo'); return `${c.name}: 治安${Math.round(c.chian)}${goal ? `／${FUCHU_OK.CHIAN}以上` : ''}・残り火${Math.round(c.ember ?? 0)}${goal ? `／${FUCHU_OK.EMBER}以下` : ''}・城兵${c.garrison}・${Math.round(castleKoku(c))}万石`; };

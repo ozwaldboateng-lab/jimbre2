@@ -2,7 +2,7 @@
 // 場面は kumiev の 'shunin'・'mokuOk'・'mokuNg' を ryokake.ts の evBeats から。セリフは data/shunin_kake.ts
 import type { Beat } from '../data/story_toshiie';
 import * as K from '../data/shunin_kake';
-import { freeHero, hasStep } from './career';
+import { hasStep } from './career';
 import { heroOf } from './hero';
 import { pushKumi, type KumiEv } from './kumiev';
 import { temperOf } from './lines';
@@ -12,6 +12,7 @@ import { addFame } from './roninplay';
 import * as R from './rules';
 import { clanName, garrisonMax, hostile } from './state';
 import type { GameState, General } from './types';
+import { opens } from './shikumi';
 
 export const SHUNIN = { MONTHS: 12, CHIAN_UP: 15, CHIAN_MIN: 60, CHIAN_MAX: 85, CHIAN_OK: 55, HEI: 0.8, RANGE: 4, PEERS: 3, OK_FAVOR: 8, OK_MERIT: 30, OK_FAME: 3, NG_FAVOR: 6, PEER_REL: { warm: 10, rival: -5, watch: 0 } };
 export type MokuKind = 'chian' | 'hei' | 'otosu';
@@ -66,7 +67,7 @@ export const mokuOf = (s: GameState) => (s.hero ? X(s).moku : undefined);
 
 // 始める時（ui/hero.ts の begin から）: 城を持って始めたなら、始まりの場面と一年の目当て
 export function shuninStart(s: GameState, c: number | undefined): string[] {
-  if (!s.hero || !freeHero(s) || X(s).story || c === undefined || !hasStep(s, 'shiro')) return [];
+  if (!s.hero || !opens(s, 'shunin') || X(s).story || c === undefined || !hasStep(s, 'shiro')) return [];
   const me = heroOf(s)!; if (!me.clan || me.rank > 1) return [];
   const f = foeNear(s, c);
   const m = makeMoku(s, c); X(s).moku = m;
@@ -77,7 +78,7 @@ export function shuninStart(s: GameState, c: number | undefined): string[] {
 
 // 月ごと（武将の画面・領主の画面の月の終わり）: 目当ての首尾
 export function shuninMonth(s: GameState): string[] {
-  if (!s.hero || !freeHero(s)) return [];
+  if (!s.hero || !opens(s, 'shunin')) return [];
   const H = X(s), m = H.moku; if (!m || m.done) return [];
   const me = heroOf(s)!, c = s.castles[m.c];
   const ok = m.kind === 'chian' ? c.owner === me.clan && c.chian >= m.need : m.kind === 'hei' ? c.owner === me.clan && c.garrison >= m.need : m.target !== undefined && s.castles[m.target].owner === me.clan;

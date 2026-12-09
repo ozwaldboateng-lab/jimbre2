@@ -3,7 +3,6 @@
 // 命の種類: 単発（その月の終わりに決着）・長丁場（期日まで務めに縛られ、毎月進み具合を積む）
 import { countYaku, favorPool } from './kishitsu';
 import { jushinOf, shikiru } from './hitto';
-import { freeHero } from './career';
 import { hexDist } from './map';
 import { retainersOf } from './kashin';
 import { tierOf } from './ladder';
@@ -16,6 +15,7 @@ import { shibuRoll, yobinaOf } from './kachu';
 import { pushKumi } from './kumiev';
 import { temperOf } from './lines';
 import { chance, fitOf as ykFit, stepChance, YAKU_KIND, type YakuKind } from './yakume';
+import { opens } from './shikumi';
 
 export type ShoKind = 'fushin' | 'teisatsu' | 'monomi' | 'tsukaiban' | 'choryaku' | 'toyo' | 'chian' | 'chohei';
 export interface Sho extends ShoRel { from?: string; id: number; kind: ShoKind; castle: number; need: number; done: number; until: number; long: boolean; who?: string; ok?: boolean; halt?: boolean; note?: string; target?: string; selfAt?: number }
@@ -38,7 +38,7 @@ export const baseOf = (k: ShoKind) => YAKU_KIND[k as YakuKind].base;
 
 // 物語の外の侍大将から（大名の画面の領主の間は、今のところ主家の評定のまま）
 // 大名の画面（領主）の間は、主家の評定で受ける（ryohyojo.ts の hyojoEvent が tabaHyojo を呼ぶ）
-export const tabaOn = (s: GameState) => { const H = X(s); if (!H || !freeHero(s)) return false; const t = tierOf(s); return t >= 3 && t <= 7; };
+export const tabaOn = (s: GameState) => { const H = X(s); if (!H || !opens(s, 'taba')) return false; const t = tierOf(s); return t >= 3 && t <= 7; };
 export const tabaOf = (s: GameState) => X(s)?.taba;
 // 振れる顔ぶれ: 寄子と家臣（病・捕らわれ・亡くなった者を除く）
 export function crewOf(s: GameState): General[] {

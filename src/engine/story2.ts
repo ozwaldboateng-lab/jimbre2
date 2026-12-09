@@ -12,6 +12,7 @@ import { addMerit } from './ranks';
 import * as R from './rules';
 import { clanCastles, garrisonMax } from './state';
 import type { GameState } from './types';
+import { inStory } from './shikumi';
 
 export interface StoryEvent { id: string; beats: Beat[]; apply?: (s: GameState) => string[]; reset?: string }
 type Ev = { id: string; beats: Beat[] | ((s: GameState) => Beat[]); due: (s: GameState) => boolean; when: string; at?: (s: GameState) => number; apply?: (s: GameState) => string[]; reset?: string };
@@ -80,7 +81,7 @@ function endPart2(s: GameState, held: boolean): string[] {
 // いま起きる出来事（一つずつ。起きたら印をつける）
 export function storyDue(s: GameState): StoryEvent | null {
   const H = s.hero;
-  if (!H || H.story !== 'toshiie' || H.over) return null;
+  if (!H || !inStory(s) || H.over) return null;
   const done = (H.storyDone ??= []);
   if (done.includes('katoku')) H.ie ??= newIe(); // 家督のあとは前田家を持つ（前の版の保存にも）
   for (const e of ACT2) {
@@ -105,7 +106,7 @@ export function carryHero(old: GameState, g: GameState) {
 // 次の出来事（月日を送る先）
 export function nextStory(s: GameState) {
   const H = s.hero;
-  if (!H || H.story !== 'toshiie') return null;
+  if (!H || !inStory(s)) return null;
   return ACT2.find((e) => !(H.storyDone ?? []).includes(e.id)) ?? null;
 }
 
@@ -113,7 +114,7 @@ export function nextStory(s: GameState) {
 export const STORY_GUARD = { GARRISON: 0.8, GOLD: 2000 };
 export function storyGuard(s: GameState): string[] {
   const H = s.hero;
-  if (!H || H.story !== 'toshiie' || (H.storyDone ?? []).includes('ryo4')) return []; // 第四部の終わり（根を張る）まで
+  if (!H || !inStory(s) || (H.storyDone ?? []).includes('ryo4')) return []; // 第四部の終わり（根を張る）まで
   const clan = s.generals[H.id]?.clan ?? 'oda';
   const C = s.clans[clan];
   if (!C?.alive) return [];

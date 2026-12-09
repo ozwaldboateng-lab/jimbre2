@@ -3,7 +3,8 @@
 import type { GameState } from './types';
 import { addLog } from './state';
 
-export type Chap = 'maku1' | 'maku2' | 'bu2' | 'bu3' | 'bu4' | 'bu5';
+import { chapOf, opens, inStory, type Chap } from './shikumi';
+export { chapOf, type Chap };
 export const CHAP_NAME: Record<Chap, string> = { maku1: '第一幕 浪人', maku2: '第二幕 母衣衆', bu2: '第二部 北へ立つ', bu3: '第三部 裂け目', bu4: '第四部 根を張る', bu5: '第五部 残り火' };
 // 目標: key は行いの印（武将の画面のボタンの data-h。場所は spot:<id>）、または state の判定
 export interface Goal { id: string; label: string; hint: string; bld?: string; cat?: string; keys?: string[]; test?: (s: GameState) => boolean; gold?: number; favor?: number }
@@ -11,12 +12,6 @@ export interface Goal { id: string; label: string; hint: string; bld?: string; c
 const H_ = (s: GameState) => s.hero as (NonNullable<GameState['hero']> & { teh?: { did: Record<string, number>; done: Record<string, number> } });
 export const tehState = (s: GameState) => (H_(s).teh ??= { did: {}, done: {} });
 
-// いまの章（物語の中だけ）
-export function chapOf(s: GameState): Chap | null {
-  const H = s.hero; if (!H || H.story !== 'toshiie') return null;
-  const d = H.storyDone ?? [];
-  return d.includes('ryo4') ? 'bu5' : d.includes('ryo3') ? 'bu4' : d.includes('ryo') ? 'bu3' : d.includes('katoku') ? 'bu2' : 'maku2';
-}
 
 export const TEH: Record<Chap, Goal[]> = {
   maku1: [],
@@ -90,7 +85,7 @@ const KASHIN0: { id: string; name: string; bra: number; int: number; lea: number
 ];
 export function storyKit(s: GameState) {
   const H = s.hero as (NonNullable<GameState['hero']> & Kit & { skill?: Record<string, number>; retainers?: string[] }) | null;
-  if (!H || H.story !== 'toshiie') return;
+  if (!H || !inStory(s)) return;
   const K = (H.kit ??= {}), me = s.generals[H.id];
   if (!K.skill) { K.skill = true; H.skill = { ...(H.skill ?? {}), yari: Math.max(H.skill?.yari ?? 0, 200) }; }
   if (!K.kashin && (H.storyDone ?? []).includes('katoku') && me?.clan) {
@@ -137,4 +132,4 @@ export function chapOpen(s: GameState): Beat[] {
   return CHAP_OPEN[c].map((b) => ({ ...b, head: CHAP_NAME[c] }));
 }
 // 第四部だけ、大名の画面（領主）に入れる（ひと月ごとに城下へ戻る。物語の場面は城下で起きる）
-export const storyRyoOk = (s: GameState) => chapOf(s) === 'bu4';
+export const storyRyoOk = (s: GameState) => inStory(s) && opens(s, 'ryoshu'); // 第四部（物語の開ける表 shikumi.ts）

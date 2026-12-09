@@ -15,6 +15,7 @@ import { presOf } from './court';
 import { dropIkkiLeader } from './ikki';
 import { leaveArmy, membersOf } from './corps';
 import type { Army, Castle, GameState, General } from './types';
+import { opens } from './shikumi';
 
 export function nearestOwnCastle(s: GameState, clan: string, fromHex: number): Castle | null {
   const own = clanCastles(s, clan);
@@ -65,7 +66,7 @@ export function succession(s: GameState, clanId: string) {
     ?? grown.sort((a, b) => worth(b) - worth(a))[0] ?? all[0];
   clan.leader = pick.id; pick.rank = 0; // 当主の身分の値は宿老にそろえる（名目）
   { const Hh = s.hero as unknown as { id: string; story?: string; career?: { steps: string[] }; atome?: unknown } | undefined; // 跡目の評定（atome.ts）: 主人公が家中第一の臣なら、家督の決まった直後に開く
-    if (Hh && Hh.id !== pick.id && Hh.story !== 'toshiie' && s.generals[Hh.id]?.clan === clanId && (Hh.career?.steps ?? []).includes('hitto')) Hh.atome = { turn: s.turn, old: prev?.id ?? null, heir: pick.id }; }
+    if (Hh && Hh.id !== pick.id && opens(s, 'seki') && s.generals[Hh.id]?.clan === clanId && (Hh.career?.steps ?? []).includes('hitto')) Hh.atome = { turn: s.turn, old: prev?.id ?? null, heir: pick.id }; }
   const young = pick.status === 'young';
   if (young) { pick.status = 'free'; pick.genpuku = undefined; if (pick.later) { pick.name = pick.later; pick.later = undefined; } }
   if (pick.status === 'tsukai' || pick.status === 'bugyo') pick.status = 'free';

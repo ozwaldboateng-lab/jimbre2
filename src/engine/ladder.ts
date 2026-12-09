@@ -1,8 +1,9 @@
 // 身分のはしご（DESIGN_ladder.md）: 身分（rank）と役割（城主・国持ち・方面軍団長・家中第一）を一本の段にまとめる。物語の外の武将で遊ぶだけ
 // 段: 0 浪人・1 足軽組頭・2 足軽大将・3 侍大将・4 侍大将（城主）・5 宿老（国持ち）・6 宿老（方面軍団長）・7 家中第一の臣・8 大名
 // 段は身分と役割から決まる（持ち物ではない）。城をすべて失えば、宿老でも段3（宿老格）に下がり、預け直しで戻る
-import { CAREER, freeHero, hasStep } from './career';
+import { CAREER, hasStep } from './career';
 import type { GameState } from './types';
+import { opens } from './shikumi';
 
 export const TIER_NAME = ['浪人', '足軽組頭', '足軽大将', '侍大将', '侍大将（城主）', '宿老（国持ち）', '宿老（方面軍団長）', '家中第一の臣', '大名'];
 export const TIER_HEI = [300, 300, 1000, 2500, 3500, 7000, 8000, 8000, 8000]; // 率いる兵の上限（今の身分＋役割の足し算を段に置き直した値）
@@ -27,7 +28,7 @@ export function tierName(s: GameState): string {
 }
 // 宿老への取り立ての縛り（物語の外）: 城主で、城を一年持ち、治安60・主君との親しさ70（今の国持ちの条件。宿老に上がると一国を任される）
 export function shukuroBlock(s: GameState): string | null {
-  if (!freeHero(s)) return null;
+  if (!opens(s, 'ladder')) return null;
   const H = s.hero!;
   if (!hasStep(s, 'shiro') || H.fuchu === undefined) return '宿老に上がるには、まず城を預かる';
   const held = H.career?.since !== undefined ? s.turn - H.career.since : 0, c = s.castles[H.fuchu];

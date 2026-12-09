@@ -1,13 +1,13 @@
 // 来客（物語の外の武将で遊ぶ）: 月の終わりに、城下にいれば寄子・家臣・ほかの武将が訪ねてくる（月に一人まで）。用件に答える
 // 寄子は自分の出世のため（推挙を願う・大きな役目を望む）、家臣は褒美や稽古の許しを願い、ほかの武将は茶会・鷹狩り・連歌に誘い、名人は師事を勧める
 import { netami, netamiText } from './kachu';
-import { freeHero } from './career';
 import { retainersOf } from './kashin';
 import { temperOf } from './lines';
 import { addFame } from './roninplay';
 import { masterSkill, skillBlock, SKILL_NAME, study, type SkillKey } from './skill';
 import type { GameState, General } from './types';
 import { needsYoriko, suisenYoriko, yorikoOf, yorikoSuisenBlock } from './yorioya';
+import { opens } from './shikumi';
 
 export type VisitKind = 'yk-suisen' | 'yk-yaku' | 'ks-hobi' | 'ks-keiko' | 'sasoi' | 'shiji';
 export interface Visit { kind: VisitKind; gid: string; turn: number; what?: string }
@@ -39,7 +39,7 @@ export const VISIT_CHOICES: Record<VisitKind, [string, string][]> = {
 };
 // 月の終わり: 城下にいれば、三割ほどで誰か一人が訪ねてくる
 export function visitEvent(s: GameState, folk: General[], r: () => number): Visit | null {
-  const H = X(s); if (!H || !freeHero(s)) return null;
+  const H = X(s); if (!H || !opens(s, 'raikyaku')) return null;
   const me = s.generals[H.id];
   if (!me.clan || H.field || (H.army !== null && H.army !== undefined) || H.leads !== undefined || r() >= RAIKYAKU.P) return null;
   // 来る人の種類（寄子・家臣・誘い・名人）を等しく選んでから、その中の一人。主君は誘いに来ない

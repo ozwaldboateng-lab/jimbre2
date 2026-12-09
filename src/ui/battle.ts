@@ -21,6 +21,7 @@ import { openBan } from './ban';
 import * as BP from '../engine/banplay';
 import * as KS from './kassen';
 import type { Beat } from '../data/story_toshiie';
+import { opens } from '../engine/shikumi';
 // 開戦の口上を見せる劇場（app.ts が story.ts の playTheater を渡す）
 let theaterFn: ((s: GameState, beats: Beat[], done: () => void) => void) | null = null;
 export function setBattleTheater(f: typeof theaterFn) { theaterFn = f; }
@@ -1110,7 +1111,7 @@ async function runAI(alliesOnly = false) {
 let honjinDone: Tactical | null = null;
 async function honjinCheck(u: TUnit): Promise<boolean> {
   const t = tac!, s = gs!, H = s.hero;
-  if ((H && H.story === 'toshiie') || honjinDone === t || u.side === t.playerSide || u.routed || u.out) return false;
+  if ((H && !opens(s, 'honjin')) || honjinDone === t || u.side === t.playerSide || u.routed || u.out) return false;
   if (!t.playerSide) return false;
   const hq = hqOf(t, t.playerSide), lordId = s.clans[s.player]?.leader; // 主人公（総大将）か、大名なら当主が本陣にいる時
   const meId = H ? H.id : lordId;

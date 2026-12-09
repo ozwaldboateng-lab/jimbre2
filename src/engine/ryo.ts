@@ -9,6 +9,7 @@ import { FORT_NAME, fortBlock, fortCost, fortOf, invest, investBlock, investCost
 import { homenOf } from './career';
 import * as RR from './rules';
 import { garrisonMax, rand } from './state';
+import { opens } from './shikumi';
 
 
 type KX = { kura?: { gold: number; food: number }; mode?: string; id: string; gold: number; ie?: { kachu: number } };
@@ -18,7 +19,7 @@ const manualFront = (s: GameState): Front | undefined => { const H = X(s); retur
 // 家の蔵とは分け、方面の蔵から家の蔵へは移せない（家の蔵から方面へ足すのはよい）
 export const azuFront = (s: GameState): Front | undefined => { const H = X(s) as KX & { career?: { steps: string[] } }; if (!H || !(H.career?.steps ?? []).includes('homen') || tierOf(s) >= 8) return undefined; const f = homenOf(s); return f && !f.vacant ? f : undefined; };
 export const ieKura = (s: GameState) => X(s)?.gold ?? 0; // 家の蔵
-export const hasKura = (s: GameState) => !!X(s) && s.hero!.story !== 'toshiie' && tierOf(s) >= 4 && tierOf(s) <= 7; // 城主から（知行が家の蔵に多めに入る・兵糧の費えを払う）
+export const hasKura = (s: GameState) => !!X(s) && opens(s, 'kura') && tierOf(s) >= 4 && tierOf(s) <= 7; // 城主から（知行が家の蔵に多めに入る・兵糧の費えを払う）
 // 領の窓の費えの蔵: 方面軍団長なら方面の蔵、ほかは家の蔵
 export function kuraGold(s: GameState): number { const f = azuFront(s); return f ? f.gold ?? 0 : X(s)?.gold ?? 0; }
 export function addKura(s: GameState, n: number) { const f = azuFront(s); if (f) f.gold = (f.gold ?? 0) + n; else X(s).gold += n; }
@@ -92,7 +93,7 @@ export function sashiView(s: GameState, c: Castle): SashiView[] {
     { k: 'chohei', label: `${SASHI_NAME.chohei}（${TE.CHOHEI.cost}貫）`, sub: `城兵+${TE.CHOHEI.add}（上限${garrisonMax(c)}）`, block: te ?? (c.garrison >= garrisonMax(c) ? '城兵は満ちている' : kura < TE.CHOHEI.cost ? `${pn}に${TE.CHOHEI.cost}貫が要る` : null) },
     { k: 'shinden', label: `${SASHI_NAME.shinden}（${shindenCost(c).toLocaleString('ja-JP')}貫）`, sub: `${RR.SHINDEN_MONTHS}か月で石高+${(c.baseKoku * RR.SHINDEN_GAIN).toFixed(1)}万石`, block: te ?? money(shindenBlock(s, clan, c), shindenCost(c)) },
     { k: 'fort', label: top ? '普請（天守まで済み）' : `${FORT_NAME[fortOf(c) + 1]}を${SASHI_NAME.fort}（${fortCost(c).toLocaleString('ja-JP')}貫）`, sub: '守りと城兵の上限が上がる', block: top ? 'これ以上は築けない' : te ?? money(fortBlock(s, clan, c), fortCost(c)) },
-    { k: 'rakuichi', label: SASHI_NAME.rakuichi, sub: '商業の上限が上がる。座を持つ寺社・商人は反発する', block: c.rakuichi !== undefined ? 'すでに布いている' : tierOf(s) < 5 && s.hero!.story !== 'toshiie' ? '国持ちになってから' : te },
+    { k: 'rakuichi', label: SASHI_NAME.rakuichi, sub: '商業の上限が上がる。座を持つ寺社・商人は反発する', block: c.rakuichi !== undefined ? 'すでに布いている' : tierOf(s) < 5 && !opens(s, 'rakuichiAny') ? '国持ちになってから' : te },
     ...(H0.ie ? [
       { k: 'hodokosu' as Sashi, label: `${SASHI_NAME.hodokosu}（家の蔵${TE.HODOKOSU}石）`, sub: '残り火−4・治安+1・開発を少し戻す', block: te ?? (H0.ie.kura < TE.HODOKOSU ? `家の蔵に${TE.HODOKOSU}石が要る` : null) },
       { k: 'meshi' as Sashi, label: `${SASHI_NAME.meshi}（家の蔵${TE.MESHI.cost}貫）`, sub: `手勢+${TE.MESHI.shu}・家中+1`, block: te ?? (H0.gold < TE.MESHI.cost ? `家の蔵に${TE.MESHI.cost}貫が要る` : null) },

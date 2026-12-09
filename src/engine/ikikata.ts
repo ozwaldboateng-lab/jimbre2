@@ -9,6 +9,7 @@
 import { pushKumi } from './kumiev';
 import { deedsOf } from './yari';
 import type { GameState } from './types';
+import { opens } from './shikumi';
 
 export type Iki = 'yari' | 'ri' | 'cho' | 'suki' | 'jin' | 'kyo';
 export const IKI_KEYS: Iki[] = ['yari', 'ri', 'cho', 'suki', 'jin', 'kyo'];
@@ -29,7 +30,7 @@ export function ikiYaku(s: GameState, kind?: string) { const k = kind ? YAKU_IKI
 
 // 月の終わり: 届いた名を一つだけ付ける（届きの割合が高いものから。二つまで）
 export function ikikataMonth(s: GameState): string[] {
-  if (!s.hero || X(s).story === 'toshiie') return [];
+  if (!s.hero || !opens(s, 'ikikata')) return [];
   const H = X(s), have = H.ikiNa ?? [];
   if (have.length >= IKI.MAX) return [];
   const cand = IKI_KEYS.filter((k) => !have.includes(k) && countOf(s, k) >= IKI.NEED[k]).sort((a, b) => countOf(s, b) / IKI.NEED[b] - countOf(s, a) / IKI.NEED[a])[0];

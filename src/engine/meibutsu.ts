@@ -6,6 +6,7 @@ import type { Act } from './hero';
 import { lv } from './skill';
 import { clanName } from './state';
 import type { GameState } from './types';
+import { opens } from './shikumi';
 
 export const KAKU = {
   COST: [1500, 4000, 8000, 14000, 22000], // 家の格を一つ上げる普請の費え（格1〜5）
@@ -119,7 +120,7 @@ export function upkeepMonth(s: GameState): string[] {
   const H = s.hero!;
   if (!H.ie) return [];
   // 利家の物語では荒子衆は前田家の蔵で養う（屋敷の掛かりだけ払う）
-  const shu = H.story === 'toshiie' ? 0 : Math.round(H.ie.shu / 100 * SHU_FUCHI), ya = kakuOf(s) * KAKU.UPKEEP, cost = shu + ya;
+  const shu = !opens(s, 'shuFuchi') ? 0 : Math.round(H.ie.shu / 100 * SHU_FUCHI), ya = kakuOf(s) * KAKU.UPKEEP, cost = shu + ya;
   if (cost <= 0) return [];
   if (H.gold >= cost) { H.gold -= cost; return [`手勢の扶持${shu}貫${ya ? `・屋敷の掛かり${ya}貫` : ''}を払った。`]; }
   H.gold = 0;

@@ -8,6 +8,7 @@ import { pushKumi } from './kumiev';
 import * as R from './rules';
 import { addLog, rand, surnameOf } from './state';
 import type { GameState, General } from './types';
+import { opens } from './shikumi';
 
 export const YORI = { NEED: { 3: 30, 2: 45 } as Record<number, number>, PULL: 0.8, SWITCH_REL: 50, SWITCH_LOSS: 15, SEEN: 1.5, SEEN_REL: 3, BEAT_REL: 2, LOST_REL: 1, RIVAL_REL: 2 };
 type YX = { yorioya?: string; yoriRank?: number; rival?: string; rivalAhead?: string; rivalDead?: string; rel: Record<string, number>; story?: string; id: string; retainers?: string[] };
@@ -16,7 +17,7 @@ const ACTIVE = ['free', 'army', 'camp', 'governor', 'bugyo', 'tsukai'];
 const meOf = (s: GameState) => s.generals[X(s).id];
 const active = (s: GameState, g: General | undefined, clan: string | null) => !!g && g.clan === clan && ACTIVE.includes(g.status);
 // 寄親の要る身分か（物語の外で、家に仕える足軽組頭・足軽大将）
-export const needsYori = (s: GameState) => { const H = X(s); if (!H || H.story === 'toshiie') return false; const me = meOf(s); return !!me?.clan && me.rank >= 2 && me.status !== 'dead'; };
+export const needsYori = (s: GameState) => { const H = X(s); if (!H || !opens(s, 'yorioya')) return false; const me = meOf(s); return !!me?.clan && me.rank >= 2 && me.status !== 'dead'; };
 export const yoriOf = (s: GameState) => { const H = X(s), me = meOf(s), g = H?.yorioya ? s.generals[H.yorioya] : undefined; return g && active(s, g, me.clan) ? g : null; };
 export const rivalOf = (s: GameState) => { const H = X(s), me = meOf(s), g = H?.rival ? s.generals[H.rival] : undefined; return g && active(s, g, me.clan) ? g : null; };
 const relOf = (s: GameState, id: string) => X(s).rel[id] ?? 0;
@@ -45,7 +46,7 @@ export function suisenBlock(s: GameState): string | null {
 // 毎月: 寄親・同輩を付ける、失ったら付け直す、寄親の出世で引き上げる、同輩に先を越された知らせ
 export function yoriMonth(s: GameState, canRise: () => boolean): string[] {
   const out: string[] = [];
-  if (!needsYori(s)) { const H = X(s); if (H?.yorioya && H.story !== 'toshiie') { H.yorioya = undefined; H.yoriRank = undefined; } return out; }
+  if (!needsYori(s)) { const H = X(s); if (H?.yorioya && opens(s, 'yorioya')) { H.yorioya = undefined; H.yoriRank = undefined; } return out; }
   const H = X(s), me = meOf(s);
   let y = yoriOf(s);
   if (!y) {
@@ -121,7 +122,7 @@ const RANK_OF = (rank: number) => R.RANK_NAME[rank];
 export const YORIKO = { SOUR_REL: 15, SOUR_P: 0.15, QUARREL_P: 0.04, GREET_EVERY: 6, SOUR_AFTER: 6, QUARREL_REL: 6, QUARREL_MERIT: 10, N: 2, POOL_WIN: 6, POOL_LOSE: 2, MERIT_PER: 5, REL_PER: 3, SLIGHT: 3, GREED: 0.5, SUISEN_EVERY: 6, SUISEN_K: 0.8, SUISEN_REL: 15 };
 type KX = { yoriko?: string[]; yorikoSuisen?: Record<string, number>; ronko?: { turn: number; pool: number; foe: string }; mode?: string; fame?: number; kubi?: number };
 const K = (s: GameState) => s.hero as unknown as YX & KX;
-export const needsYoriko = (s: GameState) => { const H = K(s); if (!H || H.story === 'toshiie' || H.mode === 'ryoshu') return false; const me = meOf(s); return !!me?.clan && me.rank <= 1 && me.status !== 'dead'; };
+export const needsYoriko = (s: GameState) => { const H = K(s); if (!H || !opens(s, 'yoriko') || H.mode === 'ryoshu') return false; const me = meOf(s); return !!me?.clan && me.rank <= 1 && me.status !== 'dead'; };
 export const yorikoOf = (s: GameState): General[] => { const H = K(s), me = meOf(s); return (H?.yoriko ?? []).map((id) => s.generals[id]).filter((g): g is General => active(s, g, me.clan) && g.rank >= 2); };
 export function yorikoMonth(s: GameState): string[] {
   if (!needsYoriko(s)) return [];

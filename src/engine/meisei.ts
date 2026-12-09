@@ -11,6 +11,7 @@ import { hpMax, hpOf, lv, spendHp } from './skill';
 import * as R from './rules';
 import { addLog, castleKoku, clanName, learnCastle, rand } from './state';
 import type { GameState, General } from './types';
+import { opens } from './shikumi';
 
 export type { Kei };
 export { renown, noteSeen };
@@ -67,7 +68,7 @@ export function applyDojo(s: GameState, won: boolean): Act {
 
 // ───────── 治安: 野盗退治（治安の悪い城下の村から頼まれる。槍働きの盤で、配下と牢人衆を連れて。城下ごとに月に一度） ─────────
 // 仕官した後も（物語の外の武将で）、主家の城下でなら討てる（他家の城下で勝手に兵は動かせない）。軍勢を率いている・陣中の間はできない
-const canTobatsu = (s: GameState) => { const H = s.hero!, c = town(s), g = me(s); if (H.field || (H as { army?: number | null }).army != null || (H as { leads?: number }).leads !== undefined) return false; return isRonin(s) || (!!g.clan && H.story !== 'toshiie' && c.owner === g.clan); };
+const canTobatsu = (s: GameState) => { const H = s.hero!, c = town(s), g = me(s); if (H.field || (H as { army?: number | null }).army != null || (H as { leads?: number }).leads !== undefined) return false; return isRonin(s) || (!!g.clan && opens(s, 'tobatsu') && c.owner === g.clan); };
 export const nozokuHere = (s: GameState) => canTobatsu(s) && town(s).chian < 55;
 export const nozokuBlock = (s: GameState) => (X(s).nozoku?.[s.hero!.town] === s.turn ? '今月はこの村の野盗はもう退治した' : null);
 // 浪人の駒: 主人公（騎馬）・配下（型で駒）・牢人衆（50人ごとにモブ一つ、三つまで）
