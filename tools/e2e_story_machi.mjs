@@ -39,12 +39,12 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   if (t1 < 5) errors.push(vp.tag + ' 手ほどきが済まない');
   await p.screenshot({ path: `${out}/st1-${vp.tag}-1.png` });
   // 札: 記録は日記、ほかは理由
-  await p.click('#story .bar [data-s="cat"][data-id="naisei"]'); await p.waitForTimeout(80);
+  await p.click('#story .bar [data-s="cat"][data-id="sei"]'); await p.waitForTimeout(80);
   const why = await p.$eval('#story .hr-pane', (e) => e.textContent.slice(0, 40));
-  await p.click('#story .bar [data-s="cat"][data-id="kiroku"]'); await p.waitForTimeout(80);
+  await p.click('#story .bar [data-s="cat"][data-id="kurashi"]'); await p.waitForTimeout(80);
   const diary = await p.$$eval('#story .hr-diary li', (es) => es.length);
-  console.log(vp.tag, '内政', why, '| 日記', diary);
-  if (!why.includes('城を預かる')) errors.push(vp.tag + ' 札の理由が出ない'); if (!diary) errors.push(vp.tag + ' 日記が出ない');
+  console.log(vp.tag, '政', why, '| 日記', diary);
+  if (!why.includes('役目がない')) errors.push(vp.tag + ' 札の理由が出ない'); if (!diary) errors.push(vp.tag + ' 日記が出ない');
   await p.close();
 }
 console.log('errors', errors);

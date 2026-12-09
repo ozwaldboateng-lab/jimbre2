@@ -30,11 +30,11 @@ export const TEH: Record<Chap, Goal[]> = {
   ],
   bu2: [
     { id: 'advice', label: '家中の進言を聞く', hint: '自分の屋敷の窓から。奥村・村井の話を聞いて家のことを決める（月に一度）', bld: 'ie', keys: ['advice'], gold: 50 },
-    { id: 'jinji', label: '家臣と会う', hint: '上の「人事」の札から家臣を選ぶ。遣わす・鍛えるなど', cat: 'jinji', keys: ['meet'] },
-    { id: 'gov', label: '城の政を行う', hint: '上の「内政」の札から。開発・商業に投じ、見回りで治安を上げる。府中の治安と残り火が物語を左右する', cat: 'naisei', keys: ['gov', 'cact', 'sashi'], gold: 50 },
+    { id: 'jinji', label: '家臣と会う', hint: '上の「人」の札から家臣を選ぶ。遣わす・鍛えるなど', cat: 'hito', keys: ['meet'] },
+    { id: 'gov', label: '城の政を行う', hint: '上の「政」の札から。開発・商業に投じ、見回りで治安を上げる。府中の治安と残り火が物語を左右する', cat: 'sei', keys: ['gov', 'cact', 'sashi'], gold: 50 },
     { id: 'myhyo', label: '家臣に役目を申し付ける', hint: '「小役」の欄の「割り振る」から。自領の役目の段で、家臣に開発・普請・調略などの役目を申し付ける', keys: ['myhyo', 'yaku'], gold: 50 },
     { id: 'kaku', label: '屋敷を普請する', hint: '自分の屋敷の窓から。家の格が上がり、養える手勢が増える', bld: 'ie', keys: ['kaku'] },
-    { id: 'gungi', label: '軍議を開く', hint: '攻略の主命を受けたら、上の「軍事」の札から。家臣の進言を聞いて攻め方を決める', cat: 'gunji', keys: ['gungi-open'], favor: 3 },
+    { id: 'gungi', label: '軍議を開く', hint: '攻略の主命を受けたら、上の「戦」の札から。家臣の進言を聞いて攻め方を決める', cat: 'sen', keys: ['gungi-open'], favor: 3 },
   ],
   bu3: [
     { id: 'favor', label: '主君との親しさを60より上に保つ', hint: '主命を果たし、登城して報告する。名物の献上でも上がる。覚えが低いと疑われ、詰問される', test: (s) => (s.hero!.favor ?? 0) >= 60, gold: 100 },
@@ -44,7 +44,7 @@ export const TEH: Record<Chap, Goal[]> = {
   ],
   bu4: [
     { id: 'ryoshu', label: '領主として領を治める', hint: '城の窓の「領主として治める」から大名の画面へ。領の城と部隊をひと月動かし、城下へ戻る', bld: 'shiro', keys: ['ryo-back'], gold: 200 },
-    { id: 'gov4', label: '加賀を治める', hint: '上の「内政」の札から。加賀は一向一揆の残り火が強い。見回りと開発で治安を上げる', cat: 'naisei', keys: ['gov', 'cact', 'sashi'] },
+    { id: 'gov4', label: '加賀を治める', hint: '上の「政」の札から。加賀は一向一揆の残り火が強い。見回りと開発で治安を上げる', cat: 'sei', keys: ['gov', 'cact', 'sashi'] },
   ],
   bu5: [
     { id: 'advice5', label: '家中の進言を聞く', hint: '自分の屋敷の窓から。利長・利益・奥村の言い分を聞き、家の行く末を決める', bld: 'ie', keys: ['advice'] },

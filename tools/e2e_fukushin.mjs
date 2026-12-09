@@ -43,7 +43,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   else { await ob.click(); await p.waitForTimeout(300); console.log(vp.tag, '窓:', await p.$eval('#hero .hr-dlg h4', (e) => e.textContent).catch(() => '')); await p.screenshot({ path: `${out}/fk-${vp.tag}-3-hero.png` }); }
   // 上部の「人事」の窓にも登用の札
   await p.click('#hero [data-h="dlg-close"]').catch(() => {}); await p.waitForTimeout(150);
-  await p.click('#hero [data-h="cat"][data-id="jinji"]'); await p.waitForTimeout(300);
+  await p.click('#hero [data-h="cat"][data-id="hito"]'); await p.waitForTimeout(300);
   const jb = await p.$('#hero .hr-dlg [data-h="fk-open"]');
   if (!jb) errors.push(vp.tag + ' 人事の窓に登用の札がない');
   else { await p.screenshot({ path: `${out}/fk-${vp.tag}-4-jinji.png` }); await jb.click(); await p.waitForTimeout(300); console.log(vp.tag, '人事から:', await p.$eval('#hero .hr-dlg h4', (e) => e.textContent).catch(() => '')); }

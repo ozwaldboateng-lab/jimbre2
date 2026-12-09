@@ -17,7 +17,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   // 主君の城下にいる形にして（自分の城から離れて）、蔵に金を
   const info = await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id], L = s.generals[s.clans[me.clan].leader]; s.hero.town = L.loc; s.hero.hex = s.castles[L.loc].hex; s.hero.field = false; s.hero.kura = { gold: 3000, food: 0 }; return { town: s.castles[L.loc].name, fuchu: s.hero.fuchu, fname: s.castles[s.hero.fuchu].name, chian: s.castles[s.hero.fuchu].chian }; });
   console.log(vp.tag, 'いま', info.town, '自分の城', info.fname, '治安', Math.round(info.chian));
-  await p.click('#hero [data-h="cat"][data-id="naisei"]'); await p.waitForTimeout(200);
+  await p.click('#hero [data-h="cat"][data-id="sei"]'); await p.waitForTimeout(200);
   const head = await p.$eval('#hero .hr-dlg h4', (e) => e.textContent).catch(() => ''); console.log(vp.tag, '窓:', head);
   if (!head.includes('領の窓')) { errors.push(vp.tag + ' 領の窓が開かない'); await p.close(); continue; }
   const rows = await p.$$eval('#hero .hr-dlg .hr-sho', (es) => es.map((e) => e.querySelector('b').textContent + ' ' + e.querySelector('span').textContent)); console.log(vp.tag, '城:', rows.join(' ／ ').slice(0, 300));
@@ -34,7 +34,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   if (!dis.startsWith('true')) errors.push(vp.tag + ' 手数が尽きない');
   // 自分の奉行を置けば、どの城も+1
   await p.evaluate(() => { const s = window.__hero, me = s.generals[s.hero.id]; const g = Object.values(s.generals).find((x) => x.clan === me.clan && x.id !== me.id && x.status === 'free'); g.bugyo = '@' + me.id; s.hero.sashi = undefined; });
-  await p.click('#hero [data-h="cat"][data-id="naisei"]').catch(() => {}); await p.waitForTimeout(150);
+  await p.click('#hero [data-h="cat"][data-id="sei"]').catch(() => {}); await p.waitForTimeout(150);
   const te = await teOf(); console.log(vp.tag, '奉行を置いて', te); if (te !== '手数 4／4') errors.push(vp.tag + ' 奉行で手数が増えない');
   // 家の蔵は一つ（第5段）: 出し入れの札はなく、窓の見出しは家の蔵
   const kb = await p.$('#hero [data-h="kura-in"], #hero [data-h="kura-out"]'); if (kb) errors.push(vp.tag + ' 手元と蔵の出し入れの札が残っている');

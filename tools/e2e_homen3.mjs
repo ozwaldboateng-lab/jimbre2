@@ -38,7 +38,7 @@ const idle = () => p.waitForFunction(() => !document.querySelector('#hero .hr-bu
 const ok = async () => { for (let k = 0; k < 6; k++) { await skip(); let hit = false; for (const sel of ['#hero [data-h="q-pick"]', '#hero [data-h="q-accept"]', '#hero [data-h="say-close"]', '#hero [data-h="report-ok"]', '#hero .hr-dclose']) { const x = await p.$(sel); if (x && await x.isVisible()) { await x.click().catch(() => {}); await p.waitForTimeout(100); hit = true; } } if (!hit) break; } };
 await idle(); await ok();
 // 領の窓（内政）: 方面の城がすべて並び、手数は「—」。費えは方面の蔵から
-await p.click('#hero [data-h="cat"][data-id="naisei"]'); await p.waitForTimeout(300);
+await p.click('#hero [data-h="cat"][data-id="sei"]'); await p.waitForTimeout(300);
 const txt = await p.$eval('#hero .hr-dlg', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => '');
 console.log('領の窓', txt.slice(0, 140));
 const te = txt.match(/手数 [^・]+/g) ?? []; console.log('手数の表示', te.slice(0, 3).join(' '));

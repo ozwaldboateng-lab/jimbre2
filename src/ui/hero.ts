@@ -99,7 +99,7 @@ let jinSel: number | null = null, jinMsg = ''; // 方面の陣立て: 下知す�
 let kachuSel: string | null = null, kachuMsg = ''; // 家中の窓: 推す者を選んだところ・さっきの結果
 let tabaDraft: Record<number, string> | null = null; // 割り当ての評定で選びかけの担当（決定まで） // 割り当ての評定の窓に出す、さっきの割り振りの首尾
 let offerMsg = ''; // 誘いの窓に出す、さっきの返事の首尾
-let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'ryo'; id?: number } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'shutsujin' | 'negai' | 'rihan' | 'fk' | 'jin' | 'ken' | 'kachu' | 'atome' | 'yaku' } | { kind: 'fkjo'; id: string } | null = null;
+let dlg: { kind: 'person'; id: string } | { kind: 'bld'; id: MC.Bld } | { kind: 'cat'; id: Cat } | { kind: 'ryo'; id?: number } | { kind: 'dojo' | 'tera' | 'offers' | 'ronko' | 'gungi' | 'taba' | 'shutsujin' | 'negai' | 'rihan' | 'fk' | 'jin' | 'ken' | 'kachu' | 'atome' | 'yaku' | 'wagami' } | { kind: 'fkjo'; id: string } | null = null;
 let leadOpt: HA.LeadOpt = {}; // 出陣の窓で選んでいる中身
 let machiB: Record<MC.Bld, string[]> | null = null;
 let tehKey: string | null = null, tehNew: string[] = []; // 手ほどき: いま押した行いの印・新しく済んだ目標の知らせ // 城下の町: 建物ごとの行動（描くたびに作り直す）
@@ -228,7 +228,7 @@ function render() {
       </section>
       <aside class="hr-side">
         <nav class="hr-tabs">${(['spots', 'yashiki', 'tabi'] as const).filter((k) => !(machiB && k === 'yashiki')).map((k) => `<button class="${pane === k ? 'on' : ''}" data-h="pane" data-id="${k}">${{ spots: '城下', yashiki: '屋敷', tabi: '旅' }[k]}</button>`).join('')}</nav>
-        <div class="hr-pane">${pane === 'spots' ? (machiB ? MC.sideHtml(machiB, meInfo(st) + kuniInfo(st), tehHtml(st) + stripsHtml(st)) : tehHtml(st) + (townish(st) ? '<p class="hr-note"><button class="hr-btn ghost sm" data-h="machi" data-id="machi">町で表示する</button></p>' : '') + listHtml(st, spotsOut)) : pane === 'yashiki' ? peopleHtml(st) : pane === 'tabi' ? travelHtml(st) : pane === 'akinai' ? tradeHtml(st) : pane === 'shiro' ? castleHtml(st) : pane === 'homen' ? homenHtml(st) : diaryHtml(st)}</div>
+        <div class="hr-pane">${pane === 'spots' ? (machiB ? MC.sideHtml(machiB, meInfo(st) + kuniInfo(st), asobiHtml(st) + tehHtml(st) + stripsHtml(st)) : asobiHtml(st) + tehHtml(st) + (townish(st) ? '<p class="hr-note"><button class="hr-btn ghost sm" data-h="machi" data-id="machi">町で表示する</button></p>' : '') + listHtml(st, spotsOut)) : pane === 'yashiki' ? peopleHtml(st) : pane === 'tabi' ? travelHtml(st) : pane === 'akinai' ? tradeHtml(st) : pane === 'shiro' ? castleHtml(st) : pane === 'homen' ? homenHtml(st) : diaryHtml(st)}</div>
       </aside>
     </div>
     ${report ? `<div class="hr-modal"><div class="hr-report"><h3>${Hh.over && CR.freeHero(st) ? '一生の締め' : `${st.year}年${st.month}月を迎えた`}</h3><ul>${report.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${Hh.over && CR.freeHero(st) && FA.heirSon(st) ? `<button class="hr-btn primary" data-h="succeed">${esc(FA.heirSon(st)!.name)}が家を継いで続ける</button> ` : ''}<button class="hr-btn${Hh.over && FA.heirSon(st) ? '' : ' primary'}" data-h="report-ok">${Hh.over ? '閉じる' : '城下へ'}</button></div></div>` : ''}
@@ -306,18 +306,16 @@ function kuniInfo(st: GameState) {
   const cs = st.castles.filter((x) => PROVINCES[HEXES[x.hex].p] === pv);
   return `<h4 class="hr-sub">${esc(pv.name)}・${esc(c.name)}</h4><dl class="hr-kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${cs.length > 1 ? `<ul class="hr-kuni">${cs.map((x) => `<li class="${x.i === c.i ? 'here' : ''}"><span>${esc(x.name)}</span><em>${owner(x)}・${castleKoku(x).toFixed(1)}万石</em></li>`).join('')}</ul>` : ''}`;
 }
-// ───────── 画面上部（大名プレイと同じ作り）: 印・名と日付・数字・札（内政・軍事・人事・外交・商い・記録）・休む ─────────
-// 札は身分と立場で使えるようになる。使えない札は暗くし、押すと理由を出す
-const CAT_NAME: Record<Cat, string> = { naisei: '内政', gunji: '軍事', jinji: '人事', gaiko: '外交', akinai: '商い', kiroku: '記録' };
+// ───────── 画面上部（大名プレイと同じ作り）: 印・名と日付・数字・札（政・戦・人・暮らし）・休む ─────────
+// 札は四つ（PLAN_v3 第9段・SPEC 9章）。中身は行いの置き場所の表（ui/entry.ts）から拾う。使えない札は暗くし、押すと理由を一行で出す
+const CAT_NAME: Record<Cat, string> = { sei: '政', sen: '戦', hito: '人', kurashi: '暮らし' };
+const CAT_SUB: Record<Cat, string> = { sei: '役目と領の窓', sen: '出陣・論功行賞・地図', hito: '家中・人材・調略', kurashi: '商い・技能・家族・名物と茶会・記録' };
 function catWhy(st: GameState, k: Cat): string | null {
   const me = H.heroOf(st)!, Hh = st.hero!, ronin = RP.isRonin(st) || !me.clan;
-  if (Hh.over) return k === 'kiroku' ? null : 'この一生は終わった。';
-  if (k === 'naisei') return RYK.domainCastles(st).length ? null : '城を預かると使える。'; // 領主として治める間も、領の窓は大名の画面と同じ蔵・同じ手数（整理 8）
-  if (k === 'gunji') return ronin ? '浪人には率いる軍勢がない。' : me.rank <= 1 || CR.homenOf(st) ? null : '侍大将になると使える（総大将として軍勢を率いる）。';
-  if (k === 'jinji') return null; // 人材の窓（召し抱え・登用・引き抜き・推挙）はいつでも開ける
-  if (k === 'gaiko') return ronin ? '浪人には主家がない。' : !CR.freeHero(st) ? '物語の中では使えない。' : me.rank <= 2 ? null : '足軽大将になると使える（主家との縁・謀反の支度）。';
-  if (k === 'akinai') return !Hh.field && !H.inArmy(st) && T.canTrade(st, st.castles[Hh.town]) ? null : '商いのできる町にいる時に使える。';
-  return null;
+  if (Hh.over) return k === 'kurashi' ? null : 'この一生は終わった。';
+  if (k === 'sei') return RYK.domainCastles(st).length || YKM.yakumeOf(st).length || TB.tabaOn(st) ? null : ronin ? '浪人には役目がない（仕えると、主家の評定で役目を受ける）。' : '役目を受けるか、城を預かると使える。';
+  if (k === 'sen') return ronin ? '浪人には率いる軍勢がない（陣借りは城下・旅の一覧から）。' : null;
+  return null; // 人（家中・人材・調略）と暮らしはいつでも開ける
 }
 // 大名の画面（領・方面）へ戻れるか: 城下の「領へ戻る」と、上部の帯の札で同じ条件
 const ryoBackOk = (st: GameState) => !RY.homenOnHero(st) && !!((CR.freeHero(st) ? CR.hasStep(st, 'shiro') : TH.storyRyoOk(st)) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan && !st.hero!.over);
@@ -354,14 +352,11 @@ function stripsHtml(st: GameState) {
     ${YO.needsYori(st) && !Hh.over ? yoriLine(st) : ''}${YO.needsYoriko(st) && !Hh.over ? yorikoLine(st) : ''}${TB.tabaOn(st) && !Hh.over ? tabaLine(st) : ''}
     <div class="hr-quest">${q ? `<b>主命</b> ${esc(H.QUEST_NAME[q.kind])}：${esc(H.questText(st, q))} <span>${q.done >= q.need ? `<em>果たした。${H.viaYori(st) ? `寄親の${esc(YO.yoriOf(st)!.name)}に報告せよ` : '登城して報告せよ'}</em>` : `期日まで${Math.max(0, q.until - st.turn)}か月`}</span>` : `<b>主命</b> なし。${H.viaYori(st) ? `寄親の${esc(YO.yoriOf(st)!.name)}から受ける（屋敷の一覧の先頭の寄親から「命を仰ぐ」。よそにいれば使いを出して。月に一度）。` : L ? `主君${esc(L.name)}は${esc(st.castles[L.loc].name)}にいる。登城すれば主命を受けられる。` : ''}`}</div>`;
 }
-// 札を押した: 開く欄か窓
+// 札を押した: 窓を開く。政は城を預かっていれば領の窓（役目の帯を上に）
 function onCat(st: GameState, k: Cat) {
   const w = catWhy(st, k);
   if (w) { say = { text: `${CAT_NAME[k]}: ${w}` }; dlg = null; render(); return; }
-  if (k === 'kiroku') { pane = 'diary'; dlg = null; render(); return; }
-  if (k === 'naisei') { dlg = { kind: 'ryo' }; ryoMsg = ''; say = null; render(); showDlg(); return; } // どこにいても領の窓（城の政はここ一本）
-  if (k === 'gaiko') { pane = 'homen'; dlg = null; render(); return; }
-  if (k === 'akinai') { pane = 'akinai'; dlg = null; render(); return; }
+  if (k === 'sei' && RYK.domainCastles(st).length) { dlg = { kind: 'ryo' }; ryoMsg = ''; say = null; render(); showDlg(); return; } // どこにいても領の窓（城の政はここ一本）
   dlg = { kind: 'cat', id: k }; say = null; render(); showDlg();
 }
 // 一覧のボタン（札の窓は、行いの置き場所の表で札の行いを拾う）
@@ -373,25 +368,61 @@ function listHtml(st: GameState, html: string) {
   const b = MC.split(html);
   return LIST_ORDER.filter((k) => b[k].length).map((k) => `<h4 class="hr-sub hr-lsub">${k === 'youken' ? '今月の用件' : esc(k === 'ie' ? MC.ieName(false) : MC.BLD_NAME[k])}</h4>${b[k].join('')}`).join('');
 }
-// 軍事・人事の窓
+// 役目の帯（政の窓と領の窓の上）: 役目の一覧・割り振り・自分の評定
+function yakuStrip(st: GameState) {
+  const n = YKM.yakumeOf(st).length, taba = TB.tabaOn(st) && (LD.tierOf(st) >= 4 || !!TB.tabaOf(st)?.items.length || (!MH.canHold(st) && MH.orderable(st).length > 0));
+  if (!n && !taba) return '';
+  return `<div class="hr-dacts hr-yakustrip"><b>役目</b>${n ? `<button class="hr-btn sm" data-h="yaku-open">役目の一覧（${n}）</button>` : ''}${taba ? '<button class="hr-btn sm" data-h="taba-open"><i class="hr-mk sashi">指図</i>割り振る</button>' : ''}</div>`;
+}
+const spot = (h: string, id: string, b: string, sp: string, why: string | null = null, main = false) => `<button class="hr-spot${main ? ' main' : ''}" data-h="${h}"${id ? ` data-id="${id}"` : ''} ${why ? `disabled title="${esc(why)}"` : ''}><b>${b}</b><span>${sp}</span></button>`;
+// 段ごとの主な遊び（SPEC 12章）: 一覧の真ん中の札。段の遊びと、いまできる一番の行いへの入口
+const ASOBI: { name: string; sub: string; keys: string[]; cat?: Cat }[] = [
+  { name: '腕と名を売る', sub: '旅・道場破り・野盗退治・陣借りで名を上げ、仕える家を自分で選ぶ', keys: ['jingari', 'shikan', 'offers', 'dojoyaburi', 'nobushi', 'nozoku', 'yojinbo', 'pane:tabi'] },
+  { name: '槍働き', sub: '持ち場を守り、首級を挙げる。寄親の目と同輩との張り合い', keys: ['work', 'join', 'proxy'], cat: 'sen' },
+  { name: '小勢を率いる', sub: '組を動かし、配下を抱える。扶持の払いと推挙待ち', keys: ['work', 'join', 'kakae', 'fk-open'], cat: 'hito' },
+  { name: '合戦で一手を率いる', sub: '主君に直に仕え、寄子を率いる。評定での立場', keys: ['gungi-open', 'jin-open', 'lead', 'negai-open', 'join', 'work'], cat: 'sen' },
+  { name: '自分の城と評定', sub: '役目を振る側に回る。守りと内政の釣り合い', keys: ['ryo-open', 'pane:shiro', 'taba-open'], cat: 'sei' },
+  { name: '国を固め、評定で物を言う', sub: '国衆の仕置きと献策。宿老の席次', keys: ['ryo-open', 'ken-open', 'taba-open'], cat: 'sei' },
+  { name: '任された戦線を戦う', sub: '預かり物で戦い、取次で降らせる。与力が動かない悩み', keys: ['pane:homen', 'jin-open', 'lead', 'ryo-open'], cat: 'sen' },
+  { name: '家中を動かす', sub: '評定を仕切り、人事に口を出し、跡目に立ち会う', keys: ['kachu-open', 'taba-open', 'ryo-open'], cat: 'hito' },
+];
+function asobiHtml(st: GameState) {
+  if (st.hero!.over || !CR.freeHero(st)) return ''; // 利家の物語では手ほどきの欄が真ん中
+  const tier = RP.isRonin(st) || !H.heroOf(st)!.clan ? 0 : Math.min(7, LD.tierOf(st)), A = ASOBI[tier];
+  const ps = pieces(st), hit = A.keys.map((k) => ps.find((x) => EN.keyOf(x) === k && !/\sdisabled\b/.test(x))).find((x) => x);
+  const go = hit ? hit.replace(/class="hr-spot[^"]*"/, 'class="hr-spot main"') : A.cat ? `<button class="hr-spot" data-h="cat" data-id="${A.cat}"><b>${CAT_NAME[A.cat]}の札を開く</b><span>${CAT_SUB[A.cat]}</span></button>` : '';
+  return `<div class="hr-asobi"><h4>${esc(LD.TIER_NAME[tier])}の主な遊び ― ${A.name}</h4><p>${A.sub}</p>${go}</div>`;
+}
+// 札の窓（政・戦・人・暮らし）
 function catWin(st: GameState, k: Cat) {
+  const me = H.heroOf(st)!, Hh = st.hero!, ronin = RP.isRonin(st) || !me.clan, ps = pieces(st);
   let body = '';
-  if (k === 'gunji') {
-    const xs = EN.ofCat(pieces(st), 'gunji');
-    const hf = CR.homenOf(st);
-    body = (hf ? `<button class="hr-spot main" data-h="pane" data-id="homen"><b>方面と主家との縁</b><span>方面の目標・謀反・出奔</span></button>` : '') + (xs.join('') || '<p class="hr-none">いま軍勢についてできることはない。攻略の主命を受けると、軍勢を率いて出陣できる。</p>');
-  } else {
+  if (k === 'sei') {
+    const xs = EN.ofCat(ps, 'sei').filter((x) => EN.keyOf(x) !== 'taba-open');
+    body = yakuStrip(st) + EN.markUp(spot('ryo-open', '', '領の窓', '城ごとの指図（開発・商業・見回り）。方面軍団長は方面の城すべて', RYK.domainCastles(st).length ? null : '城を預かると使える。', true)) + EN.markUp(xs.join(''));
+  } else if (k === 'sen') {
+    const xs = EN.ofCat(ps, 'sen');
+    body = (CR.homenOf(st) ? spot('pane', 'homen', '方面', '方面の目標・陣立て・与力', null, true) : '') + (xs.join('') || '<p class="hr-none">いま軍勢についてできることはない。攻略の主命を受けると、軍勢を率いて出陣できる。</p>') + spot('pane', 'tabi', '地図', '日本地図で軍勢と城を見る。旅の行き先もここで選ぶ');
+  } else if (k === 'hito') {
     const rows = KC.kachuOf(st), fk = FKS.fkOn(st) ? FKS.fukushinOf(st).filter((g) => !rows.some((r) => r.g.id === g.id)) : [];
     const nK = rows.filter((r) => r.origin === 'kakae').length, nT = rows.length - nK;
     const fkW = st.hero!.field || H.inArmy(st) ? '陣中・旅の間は人を召し抱えられない' : null;
     const fkB = `<button class="hr-spot main" data-h="fk-open" ${fkW ? `disabled title="${esc(fkW)}"` : ''}><b>人材</b><span>${esc(fkW ?? '召し抱え・登用・引き抜き・推挙を一つの窓で。一人に札一つ')}</span></button>`;
-    const more = EN.ofCat(pieces(st), 'jinji').filter((x) => EN.keyOf(x) !== 'fk-open');
+    const more = EN.ofCat(ps, 'hito').filter((x) => EN.keyOf(x) !== 'fk-open');
     const person = (g: General, sub: string) => `<button class="hr-person hr-meet" data-h="meet" data-id="${g.id}">${face(g.id, 44) || `<span class="hr-noface sm">${esc(g.name.slice(0, 1))}</span>`}<div class="hr-pi"><b>${esc(g.name)}</b><span>${sub}</span></div></button>`;
     const nt = (g: General) => { const x = KC.netamiName(g); return x ? `・${x}` : ''; };
     const meibo = rows.length || fk.length ? `<h4 class="hr-sub">家中の名簿 ― 抱えた${nK}人（家臣の枠${KS.capOf(st)}）・付けられた${nT}人</h4><p class="hr-dsub">抱えた者は自分が扶持を出し、親しさだけで動く。付けられた者（寄子・与力・国衆）は主家が扶持を出し、心服（親しさと主家への恩。国衆は国の治め方）で動く。心服が低いと小役を渋る。城や恩賞を一人に与えると、同じ由来の者が妬む（茶会で戻る）。親しさが友（${KC.KACHU.FRIEND}）からは腹心。</p>` + rows.map((r) => person(r.g, `${r.yobi}（${KC.ORIGIN_NAME[r.origin]}）・${esc(r.tachiba)}・${r.origin === 'tsuke' ? `心服${r.shin}・` : ''}親しさ${r.rel}${r.fukushin ? '・腹心' : ''}${nt(r.g)}・武${r.g.bra} 知${r.g.int} 統${r.g.lea} 魅${r.g.cha}`)).join('') + fk.map((g) => person(g, `腹心（主家の直参）・${esc(KC.tachibaOf(st, g))}・親しさ${st.hero!.rel[g.id] ?? 0}・恩${Math.round(g.on ?? 50)}`)).join('') : '';
-    body = fkB + more.join('') + meibo;
+    const chorW = ronin ? '浪人には主家がない。' : !CR.freeHero(st) ? '物語の中では使えない。' : me.rank > 2 ? '足軽大将になると使える（主家との縁・謀反の支度）。' : null;
+    const chor = EN.ofCat(ps, 'hito').filter((x) => ['secret', 'rihan-open', 'pane:homen'].includes(EN.keyOf(x) ?? ''));
+    const homenB = chor.some((x) => EN.keyOf(x) === 'pane:homen') ? '' : spot('pane', 'homen', '主家との縁', '方面の目標・謀反の備え・出奔', chorW);
+    const chorH = `<h4 class="hr-sub">調略の窓 ― 離反工作・取次・謀反の備え・密告</h4>${chor.join('')}${homenB}`;
+    body = fkB + more.filter((x) => !chor.includes(x)).join('') + chorH + meibo;
+  } else {
+    const trW = Hh.field || H.inArmy(st) ? '旅や陣中では商えない。' : T.canTrade(st, st.castles[Hh.town]) ? null : 'この町では商えない（商いのできる町で）。';
+    const xs = EN.ofCat(ps, 'kurashi').filter((x) => EN.keyOf(x) !== 'pane:akinai');
+    body = spot('pane', 'akinai', '商い', '特産を仕入れ、荷を売る。儲けは家の蔵に', trW, !trW) + spot('me', '', '技能と身の上', '技能・体力・気質・生き方の名を見る') + spot('pane', 'yashiki', '家族と人', '妻子・跡継ぎ・知り人に会う', Hh.field || H.inArmy(st) ? '旅や陣中では会えない。' : null) + EN.markUp(xs.join('')) + spot('pane', 'diary', '記録', 'これまでの日記');
   }
-  return `<div class="hr-dlg hr-bldwin"><div class="hr-bldart" style="background-image:url(${ART(k === 'gunji' ? 'jinmaku' : 'zashiki_day') ?? ''})"><h4>${CAT_NAME[k]}<small>${esc(H.heroOf(st)!.name)}</small></h4></div><div class="hr-bldbody">${body}</div><div class="hr-bldfoot"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
+  return `<div class="hr-dlg hr-bldwin"><div class="hr-bldart" style="background-image:url(${ART(k === 'sen' ? 'jinmaku' : k === 'kurashi' ? 'ichi' : 'zashiki_day') ?? ''})"><h4>${CAT_NAME[k]}<small>${CAT_SUB[k]}</small></h4></div><div class="hr-bldbody">${EN.markUp(body)}</div><div class="hr-bldfoot"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
 }
 // ───────── 手ほどき（前田利家の物語の中だけ） ─────────
 const TEH_KEY = 'sengoku-teh';
@@ -438,7 +469,9 @@ function jinOpts(st: GameState): { key: 'lead' | 'negai' | 'join'; label: string
   const join = st.hero!.field ? '城下にいる時だけ' : H.armiesHere(st).length ? null : 'この城下に味方の軍勢がいない';
   return [{ key: 'lead', label: '率いる', why: lead }, { key: 'negai', label: '願い出る', why: negai }, { key: 'join', label: '陣に加わる', why: join }];
 }
-function spotsHtml(st: GameState) {
+// 一覧のかけら（印と理由は markUp で足す）
+const spotsHtml = (st: GameState) => EN.markUp(spotsRaw(st));
+function spotsRaw(st: GameState) {
   if (st.hero!.over) return `<p class="hr-note">${esc(st.hero!.over)}</p><button class="hr-spot main" data-h="quit"><b>タイトルへ</b><span>この遊びは終わった</span></button>`;
   const rn = roninSpots(st); if (rn !== null) return rn;
   const ld = HA.leading(st);
@@ -568,6 +601,7 @@ function dlgHtml0(st: GameState) {
   const d = dlg!;
   if (d.kind === 'bld') return bldWin(st, d.id);
   if (d.kind === 'cat') return catWin(st, d.id);
+  if (d.kind === 'wagami') return `<div class="hr-dlg">${meInfo(st)}<div class="hr-dacts"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`; // 暮らしの札の「技能と身の上」
   if (d.kind === 'gungi') { // 攻略の軍議: 家臣・寄子の進言を聞き、攻め方を決める
     const c = GG.targetCastle(st), why = GG.gungiBlock(st);
     const adv = GG.advisers(st).map((a) => `<div class="hr-who">${face(a.g.id, 48) || ''}<div><b>${esc(a.g.name)}</b>（${GG.SAKU_NAME[a.saku]}）<p class="hr-dsub">「${esc(a.line)}」</p></div></div>`).join('') || '<p class="hr-dsub">進言する家臣・寄子がいない。</p>';
@@ -694,7 +728,7 @@ function dlgHtml0(st: GameState) {
     const mv = azu ? `<button class="hr-btn sm" data-h="azu-add" ${RYK.ieKura(st) < AZ.AZU.ADD ? 'disabled title="家の蔵に足りない"' : ''}>家の蔵から方面へ${AZ.AZU.ADD}貫</button><span class="hr-note">方面の蔵は主家からの預かり（月々の送り${AZ.okuriOf(st).toLocaleString('ja-JP')}貫）。私には取れず、使いぶりを正月の評で見られる</span>`
       : '';
     const all = only !== undefined && RYK.domainCastles(st).length > 1 ? `<button class="hr-btn sm" data-h="ryo-open" data-id="">領の城すべて</button>` : '';
-    return `<div class="hr-dlg"><h4 class="hr-sub">${only !== undefined && cs[0] ? `城の政 ― ${esc(cs[0].name)}` : '領の窓'} ― ${purse}</h4><p class="hr-dsub">どこにいても指図できる（旬は使わない）。${RYK.teFree(st) ? '方面軍団長は手数の縛りがない（見回り・締める・火元を探るは城ごとに月一度）。費えは方面の蔵（主家からの預かり）から。' : `城ごとに月の手数があり、自分が城主の城は${RYK.TE.OWN}・与力が城主の城は${RYK.TE.YORIKI}・ほかは${RYK.TE.NONE}、自分の奉行がいればどの城も+${RYK.TE.BUGYO}。費えは家の蔵から（俸禄・知行・商いの儲けもみな家の蔵に入る${kura ? '。城主の知行は多めに入る' : ''}）。`}召し抱え・施しは家を立ててから。</p>${ryoMsg ? `<p class="hr-bldres">${esc(ryoMsg)}</p>` : ''}${tiles}${rows}${only === undefined ? kuniHtml(st) : ''}<div class="hr-dacts">${all}${mv}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
+    return `<div class="hr-dlg"><h4 class="hr-sub">${only !== undefined && cs[0] ? `城の政 ― ${esc(cs[0].name)}` : '領の窓'} ― ${purse}</h4>${only === undefined ? yakuStrip(st) : ''}<p class="hr-dsub">どこにいても指図できる（旬は使わない）。${RYK.teFree(st) ? '方面軍団長は手数の縛りがない（見回り・締める・火元を探るは城ごとに月一度）。費えは方面の蔵（主家からの預かり）から。' : `城ごとに月の手数があり、自分が城主の城は${RYK.TE.OWN}・与力が城主の城は${RYK.TE.YORIKI}・ほかは${RYK.TE.NONE}、自分の奉行がいればどの城も+${RYK.TE.BUGYO}。費えは家の蔵から（俸禄・知行・商いの儲けもみな家の蔵に入る${kura ? '。城主の知行は多めに入る' : ''}）。`}召し抱え・施しは家を立ててから。</p>${ryoMsg ? `<p class="hr-bldres">${esc(ryoMsg)}</p>` : ''}${tiles}${rows}${only === undefined ? kuniHtml(st) : ''}<div class="hr-dacts">${all}${mv}<button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'taba') { // 割り振り（小役・城主と奉行・自領の役目）: 小役ごとに、寄子・家臣か自分を選ぶ（志願に★）
     const T = TB.tabaOf(st), me = st.hero!.id, crew = TB.crewOf(st), yk = YO.yorikoOf(st);
@@ -1213,6 +1247,7 @@ function onClick(e: Event) {
   if (h === 'dlg-close') { if (dlg?.kind === 'bld' && !say?.hold) say = null; dlg = null; render(); return; } // 建物の窓で見た結果は、閉じたら町に残さない
   if (h === 'bld') { dlg = { kind: 'bld', id: id as MC.Bld }; say = null; render(); showDlg(); return; } // 町の建物: その建物でできることの窓
   if (h === 'cat') { onCat(s, id as Cat); return; } // 画面上部の札
+  if (h === 'me') { dlg = { kind: 'wagami' }; say = null; render(); showDlg(); return; }
   if (h === 'machi') { MC.machiSet(id === 'machi'); dlg = null; render(); return; }
   if (h === 'ban-keiko') { const bn = BP.keikoBan(s); void openBan(bn, `${s.castles[s.hero!.town].name}の道場 ― 盤の稽古`, banColors(s)).then((r) => { dlg = null; say = { text: `盤の稽古を終えた（${{ win: '勝ち', lose: '負け', retreat: '退いた', time: '時切れ' }[r.over ?? 'time']}・討ち取り${r.kills}）。` }; render(); }); return; }
   if (h === 'train') { void act(() => H.train(s!, id as 'dojo' | 'tera'), id); return; }
@@ -1472,6 +1507,10 @@ export const CSS = `
 .hr-spot{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:#1a1816;border:1px solid rgba(207,169,94,.22);padding:9px 12px;margin-bottom:6px;border-radius:3px}
 .hr-spot:hover{border-color:#cfa95e}.hr-spot b{font-size:15px}.hr-spot span{font-size:12px;color:#b8ab92;font-family:var(--font-ui,sans-serif)}
 .hr-spot.main{background:#3a1f16;border-color:#dc5a3e}.hr-spot.dim{opacity:.75}
+.hr-mk{display:inline-block;font-style:normal;font-size:10px;line-height:1;padding:2px 4px;margin-right:6px;border-radius:2px;vertical-align:2px;font-family:var(--font-ui,sans-serif);font-weight:normal}.hr-mk.jun{background:#5a3a1a;color:#f0d6a0;border:1px solid #a87a3a}.hr-mk.sashi{background:#1f3540;color:#bfe0ee;border:1px solid #4f8aa3}
+.hr-spot .hr-why{font-style:normal;font-size:11.5px;color:#d9927f;font-family:var(--font-ui,sans-serif);margin-top:2px}.hr-spot:disabled{opacity:.8;cursor:default}
+.hr-asobi{border:1px solid #cfa95e;background:linear-gradient(#2a2218,#1a1714);padding:8px 10px 10px;margin:0 0 10px}.hr-asobi h4{margin:0 0 2px;font-size:14px;color:#f0d6a0}.hr-asobi p{margin:0 0 8px;font-size:12px;color:#b8ab92;font-family:var(--font-ui,sans-serif)}.hr-asobi .hr-spot{margin:0}
+.hr-yakustrip{align-items:center;gap:6px;margin:0 0 8px}.hr-yakustrip>b{font-size:13px;color:#cfa95e}
 .hr-note{font-size:12px;color:#b8ab92;margin:0 0 8px;line-height:1.6;font-family:var(--font-ui,sans-serif)}
 .hr-none{color:#b8ab92}
 .hr-person{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(207,169,94,.12)}

@@ -132,7 +132,7 @@ function winHtml(s: S.StoryState, k: MC.Bld) {
   return `<div class="hr-dlg hr-bldwin"><div class="hr-bldart" style="${art ? `background-image:url(${art})` : ''}"><h4>${esc(B.label)}<small>${esc(B.sub)}</small></h4></div><div class="hr-bldbody">${acts || `<p class="hr-none">${esc(B.sub)}。</p>`}</div><div class="hr-bldfoot"><button class="hr-btn hr-dclose" data-s="dlg-close">町へ戻る</button></div></div>`;
 }
 // 画面上部（武将で遊ぶ・大名プレイと同じ作り）。浪人の身なので、記録のほかの札は使えない
-const CAT1: [string, string, string][] = [['naisei', '内政', '城を預かると使える。'], ['gunji', '軍事', '浪人には率いる軍勢がない。'], ['jinji', '人事', '家臣ができると使える。'], ['gaiko', '外交', '浪人には主家がない。'], ['akinai', '商い', '商いの荷を扱う身ではない。'], ['kiroku', '記録', '']];
+const CAT1: [string, string, string][] = [['sei', '政', '浪人には役目がない。'], ['sen', '戦', '浪人には率いる軍勢がない。'], ['hito', '人', '家臣ができると使える。'], ['kurashi', '暮らし', '']]; // 武将の画面と同じ四つの札（暮らしは記録＝日記）
 function headHtml(s: S.StoryState, pro: boolean, locked: boolean) {
   const stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   return `<header class="bar"><div class="brand"><button type="button" class="seal" data-s="quit" title="保存してタイトルへ">陣</button><div class="brand-text hr-id"><div class="title"><b>前田利家</b><span>${s.done ? '帰参' : '浪人（前田家の四男）'}</span></div><div class="date hr-date">${pro ? '序幕' : S.JUN[s.jun]}<small>${pro ? '犬千代の若き日' : `${s.year}年${s.month}月`}</small></div></div></div>
@@ -292,7 +292,7 @@ function onClick(e: Event) {
   if (a === 'quit') { save(); close(); return; }
   if (a === 'bld') { win = id as MC.Bld; catNote = ''; render(); return; }
   if (a === 'dlg-close') { win = null; render(); return; }
-  if (a === 'cat') { const c = CAT1.find((x) => x[0] === id); if (id === 'kiroku') { pane = 'diary'; catNote = ''; } else catNote = `${c?.[1]}: ${c?.[2]}`; render(); return; }
+  if (a === 'cat') { const c = CAT1.find((x) => x[0] === id); if (id === 'kurashi') { pane = 'diary'; catNote = ''; } else catNote = `${c?.[1]}: ${c?.[2]}`; render(); return; }
   if (a === 'teh-off' || a === 'teh-on') { try { localStorage.setItem('sengoku-teh', a === 'teh-on' ? 'on' : 'off'); } catch { /* 続ける */ } render(); return; }
   if (a === 'machi') { MC.machiSet(id === 'machi'); render(); return; }
   if ((a === 'wact' || a === 'rest1') && st && !queue.length && !pending && !st.battle) { const [pl, ac] = a === 'rest1' ? [st.place, 'rest'] : id.split(':'); st.place = pl as S.Place; win = null; catNote = ''; teh1New = ''; tehDo1(st, ac as S.ActId); show(S.act(st, ac as S.ActId)); return; }

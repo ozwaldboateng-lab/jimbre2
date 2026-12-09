@@ -40,7 +40,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   if (now !== setup.y2) errors.push(vp.tag + ' 城主が与力に替わらない');
   await p.screenshot({ path: `${out}/jogov-${vp.tag}.png`, fullPage: vp.tag === 'sp' });
   // 領の窓の手数
-  const naisei = async () => { await p.evaluate(() => document.querySelector('#hero [data-h="dlg-close"]')?.click()); await p.waitForTimeout(150); await p.evaluate(() => document.querySelector('#hero [data-h="cat"][data-id="naisei"]')?.click()); await p.waitForTimeout(250); };
+  const naisei = async () => { await p.evaluate(() => document.querySelector('#hero [data-h="dlg-close"]')?.click()); await p.waitForTimeout(150); await p.evaluate(() => document.querySelector('#hero [data-h="cat"][data-id="sei"]')?.click()); await p.waitForTimeout(250); };
   await naisei();
   const te = () => p.$$eval('#hero .hr-dlg .hr-sho', (es) => es.map((e) => e.querySelector('b').textContent.replace(/（.*/, '') + ' ' + (e.querySelector('span').textContent.match(/城主 [^・]*・手数 \d／\d/)?.[0] ?? '')));
   const t1 = await te(); console.log(vp.tag, '手数:', t1.join(' ／ '));
