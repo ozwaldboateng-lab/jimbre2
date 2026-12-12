@@ -319,7 +319,7 @@ function catWhy(st: GameState, k: Cat): string | null {
   return null; // 人（家中・人材・調略）と暮らしはいつでも開ける
 }
 // 大名の画面（領・方面）へ戻れるか: 城下の「領へ戻る」と、上部の帯の札で同じ条件
-const ryoBackOk = (st: GameState) => !RY.homenOnHero(st) && !!(SY.opens(st, 'ryoshu') && (SY.inStory(st) || CR.hasStep(st, 'shiro')) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan && !st.hero!.over);
+const ryoBackOk = (st: GameState) => !!(SY.opens(st, 'ryoshu') && (SY.inStory(st) || CR.hasStep(st, 'shiro')) && toRyoshuUI && !H.inArmy(st) && !HA.leading(st) && H.heroOf(st)!.clan && !st.hero!.over);
 function headHtml(st: GameState) {
   const Hh = st.hero!, me = H.heroOf(st)!;
   const stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
@@ -1117,7 +1117,7 @@ let toRyoshuUI: ((st: GameState) => void) | null = null;
 let pendRyo = false; // 城を預かったばかり（場面・報告を閉じたら領主の画面へ）
 export function setRyoshu(f: (st: GameState) => void) { toRyoshuUI = f; }
 function maybeRyoshu(st: GameState, force = false): boolean {
-  if (RY.homenOnHero(st)) { RY.leaveForHomen(st); return false; } // 方面軍団長は武将の画面のまま（PLAN_v3 2-5）
+  if (RY.homenOnHero(st) && !force) return false; // 方面軍団長は武将の画面から始め、「方面を治める」を押せば大名の画面へ（第12段）
   if (!toRyoshuUI || !(SY.opens(st, 'ryoshu') && (SY.inStory(st) ? force : CR.hasStep(st, 'shiro'))) || st.hero!.over || !H.heroOf(st)!.clan) return false; // 利家の物語は第四部で、自分で押した時だけ
   if (st.hero!.out && !force) return false; // 城下に出ている間は、自分で「領へ戻る」まで
   if (H.inArmy(st) || HA.leading(st)) return false;

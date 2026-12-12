@@ -1,5 +1,5 @@
-// 方面軍団長は武将の画面のまま（PLAN_v3 2-5・相談1）: 大名の画面で方面軍団長になると、月の終わりに城下へ戻る。
-// 「方面を治める」の札は出ない。方面の欄で方針・攻略目標・部隊への下知、人の札で与力に恩賞・城主に据える。月を送っても武将の画面のまま
+// 方面軍団長（PLAN_v3 2-5・第12段）: 大名の画面で方面軍団長になっても、月の終わりに大名の画面のまま（宿老の時の指図が続く）。
+// 「城下へ出る」で武将の画面へ移れば、方面の欄で方針・攻略目標・部隊への下知、人の札で与力に恩賞・城主に据える。月を送っても武将の画面のまま。「方面を治める」で大名の画面へ戻る
 // 使い方: node tools/e2e_homen4.mjs <画像の出力先>
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -25,14 +25,19 @@ const hm = await p.evaluate(() => {
   return { cs, mode: H.mode };
 });
 console.log('方面', JSON.stringify(hm));
-// 大名の画面にいれば、月の終わりに城下へ戻る
+// 大名の画面にいれば、月の終わりも大名の画面のまま（商いの札が出る）。そのあと城下へ出る
 if (!(await heroOn())) {
   await p.click('#btn-end'); await p.waitForTimeout(500);
-  for (let k = 0; k < 240 && !(await heroOn()); k++) { await skip(); await p.waitForTimeout(500); }
+  for (let k = 0; k < 240; k++) { await skip(); await p.waitForTimeout(500); if (await heroOn()) break; if (await p.evaluate(() => { const b = document.getElementById('btn-end'); return !!b && !b.disabled && !document.querySelector('#story:not([hidden])') && window.__sengoku?.state?.month !== undefined; }) && k > 4) break; }
+  const st0 = await p.evaluate(() => ({ hero: !document.getElementById('hero')?.hidden, mode: window.__sengoku?.state?.hero?.mode ?? null, akinai: !document.getElementById('btn-akinai')?.hidden }));
+  console.log('月の終わり', JSON.stringify(st0));
+  if (st0.hero || st0.mode !== 'ryoshu') errors.push('方面軍団長になると大名の画面から追い出される');
+  if (!st0.akinai) errors.push('方面軍団長の商いの札がない');
+  await p.click('#btn-jokaku'); await p.waitForTimeout(600);
 }
 const md = await p.evaluate(() => ({ hero: !document.getElementById('hero')?.hidden, mode: window.__sengoku?.state?.hero?.mode ?? null }));
-console.log('月の終わり', JSON.stringify(md));
-if (!md.hero) errors.push('武将の画面に戻らない');
+console.log('城下へ出た', JSON.stringify(md));
+if (!md.hero) errors.push('武将の画面に移らない');
 const hs = () => p.evaluate(() => JSON.parse(localStorage.getItem('sengoku-hero-auto') || 'null'));
 const say = () => p.$eval('#hero .hr-text', (e) => e.textContent).catch(() => '');
 const idle = () => p.waitForFunction(() => !document.querySelector('#hero .hr-busy'), null, { timeout: 120000 }).catch(() => {});
@@ -41,7 +46,7 @@ await idle(); await ok();
 let st = await hs(); console.log('保存の画面', st?.hero?.mode ?? '武将');
 if (st?.hero?.mode === 'ryoshu') errors.push('方面軍団長が大名の画面の印のまま');
 const spots = await p.$$eval('#hero [data-h="ryo-back"]', (xs) => xs.map((x) => x.textContent)); console.log('大名の画面への札', spots.join(' / ') || 'なし');
-if (spots.length) errors.push('「方面を治める」の札が残っている');
+if (!spots.some((x) => x.includes('方面を治める'))) errors.push('「方面を治める」の札がない');
 // 方面の欄
 const hb = await p.$('#hero [data-h="pane"][data-id="homen"]'); if (!hb) errors.push('方面の欄の札がない');
 else {
@@ -76,4 +81,9 @@ else {
   const gv = await p.$('#hero .hr-dlg [data-h="hj-gov"]:not([disabled])'); if (gv) { await gv.click(); await p.waitForTimeout(200); console.log('城主', (await p.$eval('#hero .hr-dlg .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 70)); }
   await p.screenshot({ path: `${out}/hm4-person.png` });
 }
+// 「方面を治める」で大名の画面へ
+await p.click('#hero .hr-dclose').catch(() => {}); await p.click('#hero [data-h="pane"][data-id="spots"]').catch(() => {}); await p.waitForTimeout(200);
+const rb = await p.$('#hero [data-h="ryo-back"]'); if (rb) { await rb.click(); await p.waitForTimeout(800); }
+const back = await p.evaluate(() => ({ hero: !document.getElementById('hero')?.hidden, mode: window.__sengoku?.state?.hero?.mode ?? null })); console.log('方面を治める', JSON.stringify(back));
+if (back.hero || back.mode !== 'ryoshu') errors.push('「方面を治める」で大名の画面へ移らない');
 console.log('errors', errors); await b.close(); process.exit(errors.length ? 1 : 0);

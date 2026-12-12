@@ -61,7 +61,7 @@ export function toRyoshu(s: GameState): Front | null {
   addLog(s, `${me.name}が${f.castles.map((i) => s.castles[i].name).join('・')}の領主となった。`, 'info', true);
   return f;
 }
-// 方面軍団長（段6・7）は大名の画面へ移らず、武将の画面で方面を差配する（PLAN_v3 2-5・相談1）。大名の画面にいれば城下へ戻す
+// 方面軍団長（段6・7）は武将の画面で方面を差配するのが基本（PLAN_v3 2-5）。自分で「方面を治める」を押せば大名の画面でも差配できる（第12段）
 // 領（方面）・与力・方面の蔵はそのまま。方面の軍勢は方針と下知に従って大名のAIが動かす（homenjin.ts）
 export const homenOnHero = (s: GameState) => !!s.hero && (s.hero.career?.steps ?? []).includes('homen') && tierOf(s) >= 6 && tierOf(s) < 8;
 export function leaveForHomen(s: GameState): boolean {
@@ -123,7 +123,6 @@ export function ryoshuAfter(s: GameState): { lines: string[]; back: boolean; bea
   out.push(...fukushinMonth(s)); // 腹心の出世が返る・要職の多さで疑い
   const cev = careerMonth(s);
   if (cev) out.push(...cev.lines);
-  if (homenOnHero(s) && leaveForHomen(s)) return { lines: [...out, '方面軍団長として、方面の差配は城下（武将の画面）から行う。'], back: true, beats: cev?.beats ?? [] };
   const f = ryoshuOf(s);
   if (f) for (const i of domainOf(s)) if (s.castles[i].owner === me.clan && !f.castles.includes(i)) { for (const o of frontsOf(s)) if (o !== f) o.castles = o.castles.filter((x) => x !== i); f.castles.push(i); } // 国持ちで預かった城を領に
   if (!ryoshuOf(s) || !domainOf(s).some((i) => s.castles[i].owner === me.clan)) { toHero(s); return { lines: [...out, '治める城をすべて失い、城下を歩く身に戻った。'], back: true, beats: cev?.beats ?? [] }; }

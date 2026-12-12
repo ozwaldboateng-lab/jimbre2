@@ -25,11 +25,8 @@ const hm = await p.evaluate(() => {
   return { cs, mode: H.mode };
 });
 console.log('方面', JSON.stringify(hm));
-// 大名の画面にいれば、月の終わりに城下へ戻る
-if (!(await heroOn())) {
-  await p.click('#btn-end'); await p.waitForTimeout(500);
-  for (let k = 0; k < 240 && !(await heroOn()); k++) { await skip(); await p.waitForTimeout(500); }
-}
+// 大名の画面にいれば、城下へ出る（方面は武将の画面の差配に戻る）
+if (!(await heroOn())) { await p.click('#btn-jokaku'); await p.waitForTimeout(600); }
 const md = await p.evaluate(() => ({ hero: !document.getElementById('hero')?.hidden, mode: window.__sengoku?.state?.hero?.mode ?? null }));
 console.log('月の終わり', JSON.stringify(md));
 if (!md.hero) errors.push('武将の画面に戻らない');
