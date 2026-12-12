@@ -27,6 +27,7 @@ import { fillGovernors } from './joshu';
 import { checkVictory } from './ops';
 import { roninSpawnMonth } from './hitode';
 import { addLog, clanName, rand } from './state';
+import { dyakuMonth } from './daiyaku';
 import type { GameState } from './types';
 
 export async function endTurn(s: GameState) {
@@ -48,6 +49,7 @@ export async function endTurn(s: GameState) {
   checkVictory(s);
   if (s.over) return;
   runDelegation(s); // 委任した内政
+  dyakuMonth(s); // 大名の評定で家臣に申し付けた役目（第12段）
   const order = Object.keys(s.clans).filter((c) => c !== s.player && s.clans[c].alive);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand(s) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   for (const c of order) { if (s.over) break; await aiDiplomacy(s, c); }

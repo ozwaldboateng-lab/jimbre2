@@ -28,5 +28,6 @@ if [ $G = daimyo ] || [ $G = all ]; then
   run teh tools/e2e_teh.mjs $S/save1569.json $O
   run ban3 tools/e2e_ban3.mjs $O
   run okuru tools/e2e_okuru.mjs $O
+  run daiyaku tools/e2e_daiyaku.mjs $O
 fi
 echo "pass $pass fail $fail:$failed"

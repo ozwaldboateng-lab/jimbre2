@@ -114,6 +114,8 @@ import * as RYZ from '../engine/ryo';
 import * as TB from '../engine/taba';
 import * as YOR from '../engine/yorioya';
 import * as FKS from '../engine/fukushin';
+import * as DY from '../engine/daiyaku';
+import * as MYH from '../engine/myhyojo';
 import * as RHN from '../engine/rihan';
 
 const SAVE_KEY = 'jinbure2:save'; // 保存先1（以前からの保存先）
@@ -1513,7 +1515,7 @@ type MenuKey = 'naisei' | 'gunji' | 'jinji' | 'gaiko' | 'akinai' | 'kiroku';
 const MENUS: { key: MenuKey; name: string; tabs: [string, string][] }[] = [
   { key: 'naisei', name: '内政', tabs: [['shiro', '領内'], ['yosan', '予算と動員'], ['deleg', '委任']] },
   { key: 'gunji', name: '軍事', tabs: [['jindate', '陣立て'], ['butai', '部隊'], ['rihan', '調略']] },
-  { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役'], ['fukushin', '腹心']] },
+  { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役'], ['fukushin', '腹心'], ['yakume', '役目']] },
   { key: 'gaiko', name: '外交', tabs: [['gaike', '諸大名'], ['rengo', '連合'], ['shinobi', '忍び'], ['bakufu', '幕府'], ['court', '朝廷'], ['mission', '布教']] },
   { key: 'akinai', name: '商い', tabs: [['ichiba', '市場']] },
   { key: 'kiroku', name: '記録', tabs: [['log', '全記録'], ['save', '保存と設定'], ['help', '遊び方']] },
@@ -1543,10 +1545,10 @@ let yorikiFor: number | null = null; // 知行: 与力を選ぶ一覧を開い�
 let castFilter = 'all', armyFilter = 'all'; const regOpen = new Map<string, boolean>(); // 城・部隊の一覧: 絞り込みと、地方ごとの開閉 // 軍団: 空きのない隊も出すか／開いている隊
 const lastTab = Object.fromEntries(MENUS.map((m) => [m.key, m.tabs[0][0]])) as Record<MenuKey, string>;
 
-const RYO_TABS = new Set(['ichiba', 'deleg', 'shiro', 'jindate', 'butai', 'rihan', 'vassals', 'rewards', 'governors', 'yaku', 'jinzai', 'shoyaku', 'fukushin', 'log', 'save', 'help']);
+const RYO_TABS = new Set(['ichiba', 'deleg', 'shiro', 'jindate', 'butai', 'rihan', 'vassals', 'rewards', 'governors', 'yaku', 'jinzai', 'shoyaku', 'fukushin', 'yakume', 'log', 'save', 'help']);
 const fkTab = (st: GameState) => RY.isRyoshu(st) && FKS.fkOn(st); // 人事の「腹心」: 宿老の領主が登用・直参に推す・城主に推す（engine/fukushin.ts）
 const shoOn = (st: GameState) => RY.isRyoshu(st) && TB.tabaOn(st); // 人事の「小役」: 領主（大名の画面）が主君から受けた小役を寄子・家臣に割り当てる
-let shoDraft: Record<number, string> | null = null, shoMsg = '';
+let shoDraft: Record<number, string> | null = null, shoMsg = '', dyMsg = '';
 function openMenu(m: MenuKey = curMenu, tab: string = lastTab[m]) {
   if (!s) return;
   const st = s, me = st.clans[st.player];
@@ -1925,6 +1927,25 @@ const TABS: Record<string, (st: GameState) => string> = {
       ${shoMsg ? `<p class="hint"><b>${esc(shoMsg)}</b></p>` : ''}
       <div class="tbl-wrap"><table><thead><tr><th>命</th><th>種類と期日</th><th>志願</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="actions"><button class="act primary" data-act="sho-fix" ${dup.size ? 'disabled' : ''}>決定</button><button class="act" data-act="sho-vol">志願のとおりに埋める</button></div>`;
+  },
+  yakume: (st) => { // 大名の評定の役目（第12段・SPEC_v3 6.4）: 城に控えている家臣に、月ごとの役目を申し付ける。決まりは武将の画面の自領の役目と同じ
+    const gs = DY.dyakuable(st), cur = DY.dyakuOf(st), last = DY.dyakuLast(st), log = DY.dyakuLog(st), F = DY.fromOf(st);
+    const roles = MYH.YAKU;
+    const rows = gs.map((g) => {
+      const o = cur[g.id];
+      const bs = [`<button class="mini${!o ? ' on' : ''}" data-act="dy-set" data-id="${g.id}:">なし</button>`, ...roles.map((r) => `<button class="mini${o?.role === r ? ' on' : ''}" data-act="dy-set" data-id="${g.id}:${r}" title="${esc(MYH.YAKU_DESC[r])}">${MYH.YAKU_NAME[r]} ${r === 'fushin' || r === 'chohei' ? `${DY.costOf(r)}貫` : `${Math.round(DY.odds(st, g, r) * 100)}%`}</button>`)].join('');
+      return `<tr><td>${nameLink(g)}<br><small>${esc(st.castles[g.loc].name)}</small></td><td class="n">${g.bra}</td><td class="n">${g.int}</td><td class="n">${g.lea}</td><td class="n">${g.cha}</td><td class="dy-roles">${bs}</td></tr>`;
+    }).join('');
+    const n = Object.keys(cur).length, ln = Object.keys(last).length;
+    const fixed = Object.values(st.generals).filter((g) => g.clan === st.player && RY.canUse(st, g) && (isBugyo(g) || g.status === 'tsukai')).length;
+    const govs = clanCastles(st, st.player).filter((c) => c.governor && RY.canRule(st, c)).length;
+    return `<p class="lede">命じる者 ${esc(F ? st.generals[F]?.name ?? '' : '')}・申し付けた役目 ${n}つ（${esc(RY.isRyoshu(st) ? '費えは領の蔵から' : '費えは家の金から')}）</p>
+      ${dyMsg ? `<p class="hint"><b>${esc(dyMsg)}</b></p>` : ''}
+      <div class="actions"><button class="act" data-act="dy-repeat" ${ln ? '' : 'disabled'}>前の月と同じ（${ln}つ）</button><button class="act" data-act="dy-clear" ${n ? '' : 'disabled'}>すべて解く</button></div>
+      ${rows ? `<div class="tbl-wrap"><table><thead><tr><th>家臣</th><th class="n">武</th><th class="n">知</th><th class="n">統</th><th class="n">魅</th><th>役目（見込み）</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="lede">いま役目を申し付けられる家臣がいない（城に控えている者だけ。部隊・陣中・遣わし・病の者は除く）。</p>'}
+      <h3>先月の首尾</h3>${log && log.lines.length ? log.lines.map((x) => `<p class="hint" style="margin:2px 0">${esc(x)}</p>`).join('') : '<p class="hint">まだない。</p>'}
+      <h3>常の役目</h3><p class="hint">奉行・${esc(RY.isRyoshu(st) ? '使番' : tsukaiLabel(st.player))} ${fixed}人・城主 ${govs}人。<button class="mini" data-act="open-tab" data-id="jinji:yaku">奉行</button> <button class="mini" data-act="open-tab" data-id="jinji:governors">城主</button></p>
+      ${hints(['見込み（開発・商業・調略の成否、鍛錬で能力が伸びる見込み）＝種類の基本＋向いた能力÷250＋命じた者との親しさ÷500（5%〜95%）。武将の画面の役目と同じ式。普請・徴兵は必ず果たし、効き目が能力で変わる。', '開発・商業は城の内政と同じ費えと手数を使い、しくじると半分が無駄になる。普請100貫・徴兵150貫・調略200貫。鍛錬は費えなし。', `果たした者に功績+${MYH.YK_MERIT}（鍛錬は+5）。役目は月ごとに解ける。`])}`;
   },
   rengo: (st) => rengoTab(st),
   // ── 内政 ──
@@ -3376,6 +3397,9 @@ function onModalClick(e: Event) {
   if (act === 'rh-set' && s) { const [tid, how] = id.split(':'); const st = s, clan = st.player; const t = st.generals[tid]; const w = Object.values(st.generals).filter((g) => g.clan === clan && (!RY.isRyoshu(st) || RY.canUse(st, g)) && !['dead', 'captive', 'young', 'ronin'].includes(g.status) && !g.sick && !RHN.workOf(g) && g.id !== st.clans[clan].leader && g.id !== st.hero?.id).sort((a, b) => b.int - a.int)[0]; if (t && w) { RHN.assignRihan(st, w, t, how as RHN.RihanHow, clan); toast(`${w.name}に、${t.name}への${RHN.RIHAN_NAME[how as RHN.RihanHow]}を命じた（来月から月に一度進む）`); } openMenu(); return; }
   if (act === 'rh-stop' && s) { const g = s.generals[id]; if (g) RHN.assignRihan(s, g, null, 'ryugen', s.player); openMenu(); return; }
   if (act === 'rh-tempt' && s) { const t = s.generals[id]; if (t) { const r = RHN.tempt(s, t, s.player); toast(r.text); refresh(); } openMenu(); return; }
+  if (act === 'dy-set' && s) { const [gid, r] = id.split(':'); dyMsg = DY.set(s, gid, (r || null) as MYH.Yaku | null); refresh(); openMenu(); return; }
+  if (act === 'dy-repeat' && s) { dyMsg = `前の月と同じ役目を${DY.repeat(s)}つ申し付けた。`; refresh(); openMenu(); return; }
+  if (act === 'dy-clear' && s) { for (const gid of Object.keys(DY.dyakuOf(s))) DY.set(s, gid, null); dyMsg = '役目をすべて解いた。'; refresh(); openMenu(); return; }
   if (act === 'sho-vol') { shoDraft = TB.volDraft(s!); shoMsg = '志願のとおりに埋めた（まだ決めていない。「決定」で決まる）。'; openMenu(); return; }
   if (act === 'sho-fix') { const r = TB.decideTaba(s!, shoDraft ?? {}); shoMsg = r.text; if (r.ok) shoDraft = null; refresh(); openMenu(); return; }
 

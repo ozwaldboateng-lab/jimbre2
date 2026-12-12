@@ -173,6 +173,8 @@ td.n, th.n { text-align: right; font-family: var(--font-ui); font-variant-numeri
 tr.me td { background: rgba(207, 169, 94, 0.08); }
 .mini { background: var(--lacquer-3); border: 1px solid var(--hair); border-radius: 3px; padding: 3px 8px; font-size: 12px; }
 .mini:hover:not(:disabled) { border-color: var(--gold); }
+.mini.on { border-color: var(--gold); color: var(--gold); font-weight: 600; }
+.dy-roles .mini { margin: 1px 3px 1px 0; }
 
 /* 開始画面 */
 .opening { display: grid; gap: 16px; }
