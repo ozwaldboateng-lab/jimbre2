@@ -19,6 +19,7 @@ if [ $G = shiro ] || [ $G = all ]; then
   run homen3 tools/e2e_homen3.mjs $O
   run homen4 tools/e2e_homen4.mjs $O
   run fukushin tools/e2e_fukushin.mjs $O
+  run gekoku tools/e2e_gekoku.mjs $O
   run rihan_hero tools/e2e_rihan_hero.mjs $S/savemy.json $O
   run ladder_setup tools/e2e_ladder_setup.mjs $S/e2e
 fi

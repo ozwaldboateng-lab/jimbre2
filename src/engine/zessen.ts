@@ -17,8 +17,8 @@ export const TE_NAME: Record<Te, string> = { shucho: '主張', chohatsu: '挑発
 export const BEATS: Record<Te, Te> = { shucho: 'chohatsu', chohatsu: 'hanron', hanron: 'shucho' }; // 左は右に勝つ
 export const TE_NOTE: Record<Te, string> = { shucho: '理で押す（挑発に勝ち、反論に負ける）', chohatsu: '揺さぶる（反論に勝ち、主張に負ける）', hanron: '綻びを突く（主張に勝ち、挑発に負ける）' };
 export const ZS = { START: 60, SPREAD: 60, ROUNDS: 4, DMG: 20, DMG_LO: 8, DMG_HI: 36, STAT_DIV: 5, BEN: 2, TIE: 6, ALLY: 18, ALLY_MAX: 3, LEAN: 0.6 };
-export type ZKind = 'shikan' | 'kitsu' | 'ken' | 'tori' | 'atome';
-export const ZKIND_NAME: Record<ZKind, string> = { shikan: '目通り', kitsu: '詰問の申し開き', ken: '評定の献策', tori: '取次', atome: '跡目の評定' };
+export type ZKind = 'shikan' | 'kitsu' | 'ken' | 'tori' | 'atome' | 'gekoku';
+export const ZKIND_NAME: Record<ZKind, string> = { shikan: '目通り', kitsu: '詰問の申し開き', ken: '評定の献策', tori: '取次', atome: '跡目の評定', gekoku: '押込（下剋上）' };
 export interface Zessen { kind: ZKind; p: number; foe: string; me: number; fo: number; round: number; max: number; allies: string[]; used: string[]; lean: Te; arg?: string; head: string; log: string[] }
 
 type ZX = { id: string; zs?: Zessen | null; zForce?: boolean; zLast?: { kind: ZKind; win: boolean; arg?: string; turn: number } };

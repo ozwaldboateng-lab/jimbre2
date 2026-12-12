@@ -58,7 +58,7 @@ export function goalText(s: GameState): string {
   if (!hasStep(s, 'kuni')) { const c = domain(s)[0], held = H.career!.since !== undefined ? s.turn - H.career!.since : 0; return `宿老に取り立てられ、一国を任される（功績${Math.round(me.merit)}／${R.MERIT_AT[0]}・${c ? `${c.name}を${Math.min(held, CAREER.KUNI_MONTHS)}／${CAREER.KUNI_MONTHS}か月持ち、治安${Math.round(c.chian)}／${CAREER.KUNI_CHIAN}` : '城を取り戻す'}・主君との親しさ${H.favor}／${CAREER.KUNI_FAVOR}）。治安は領の窓（上の「内政」）の指図の見回り・締める、城主の魅力で上がる`; }
   if (!hasStep(s, 'homen') && !hasStep(s, 'hitto')) { const k = sekiOf(s); return `方面軍団長に任じられる（主君との親しさ${H.favor}／${CAREER.HOMEN_FAVOR}・家臣${(H.retainers ?? []).length}／${CAREER.HOMEN_KASHIN}人・評定の席次${k.seki}／${k.of}人のうち上の半分）`; }
   if (!hasStep(s, 'hitto')) return `家中第一の臣となる（国持ちになって${Math.min(CAREER.HITTO_MONTHS, s.turn - (H.career!.kuniAt ?? s.turn))}／${CAREER.HITTO_MONTHS}か月・主君との親しさ${H.favor}／${CAREER.HITTO_FAVOR}・功績${Math.round(me.merit)}／${CAREER.HITTO_MERIT}）`;
-  return '登り詰めた。家と国を持たせ、いずれ隠居して家を譲る';
+  return '登り詰めた。家と国を持たせ、いずれ隠居して家を譲る（重臣の支持を集めれば、下剋上で当主の座も）';
 }
 
 // 城を選ぶ: 主君の本城でない自家の城で、近いものから（国持ちでは一つ目の城の近く）

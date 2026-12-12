@@ -11,6 +11,7 @@ export type Shikumi =
   | 'lifesum' // 一生の締め
   | 'retire' // 隠居
   | 'seki' // 席次・家中第一の臣・跡目の評定
+  | 'gekoku' // 下剋上（宿老の訴えで当主に隠居を迫る）
   | 'family' // 妻・子・跡継ぎ
   | 'plot' // 謀反の備え・密約・内々の誘い・主家との縁（出奔）
   | 'rihan' // 離反工作
@@ -36,7 +37,7 @@ export type Shikumi =
   | 'kuniView'; // 城下の欄に国の城を並べる（国持ちと同じ見え方）
 
 // 物語の外: いつでも開いている（段や身分の条件は、それぞれの仕組みが見る）
-const FREE = new Set<Shikumi>(['ladder', 'ronin', 'lifesum', 'retire', 'seki', 'family', 'plot', 'rihan', 'tobatsu', 'fukushin', 'yorioya', 'yoriko', 'taba', 'kura', 'raikyaku', 'ikikata', 'shunin', 'negai', 'kensaku', 'honjin', 'keiko', 'master', 'ryoshu', 'ryoshuStay', 'advice', 'shuFuchi']);
+const FREE = new Set<Shikumi>(['ladder', 'ronin', 'lifesum', 'retire', 'seki', 'gekoku', 'family', 'plot', 'rihan', 'tobatsu', 'fukushin', 'yorioya', 'yoriko', 'taba', 'kura', 'raikyaku', 'ikikata', 'shunin', 'negai', 'kensaku', 'honjin', 'keiko', 'master', 'ryoshu', 'ryoshuStay', 'advice', 'shuFuchi']);
 
 // 物語の章ごと: true は章の間ずっと、文字は「その場面を過ぎてから」（storyDone の id）
 type Open = Partial<Record<Shikumi, true | string>>;

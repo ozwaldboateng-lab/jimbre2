@@ -2,7 +2,7 @@
 // その領だけを遊び手が大名の画面で動かす（月刻み）。主家のほかの部分（直轄・ほかの領・外交）は大名（AI）が動かす。
 // 年貢・商いの8割は領の蔵へ、2割は主家へ（本体の領の仕組みのまま）。内政の費えは領の蔵から。城をすべて失えば、また城下を歩く武将に戻る
 import { frontsOf } from './fronts';
-import { azuFront, kuraFromFront, kuraToFront } from './ryo';
+import { azuFront, kuraFromFront, kuraToFront, unbindAll } from './ryo';
 import { tierOf } from './ladder';
 import { HERO, heroEnd } from './hero';
 import { careerMonth, syncGovernor } from './career';
@@ -12,6 +12,7 @@ import { orderMonth } from './ryohyojo';
 import { defectOfferMonth } from './ryoplot';
 import { ryoshinMonth } from './ryoshin';
 import { hittoMonth } from './hitto';
+import { gekokuMonth } from './gekoku';
 import { homenMonth } from './homenshin';
 import { shuninMonth } from './shunin';
 import { fukushinMonth } from './fukushin';
@@ -68,6 +69,7 @@ export function leaveForHomen(s: GameState): boolean {
   const H = X(s); if (!H || H.mode !== 'ryoshu') return false;
   const me = s.generals[H.id];
   for (const f of frontsOf(s)) if (f.leader === H.id) { if (f.manual && !azuFront(s)) kuraFromFront(s, f); f.manual = false; f.auto = undefined; }
+  unbindAll(s); // 方面になる前に結んだ蔵が残っていれば解く
   for (const id of H.retainers ?? []) { const g = s.generals[id]; if (g && g.status === 'free' && g.clan === me.clan) { g.status = 'kashin'; g.liege = me.id; } }
   H.mode = undefined;
   return true;
@@ -118,6 +120,7 @@ export function ryoshuAfter(s: GameState): { lines: string[]; back: boolean; bea
   out.push(...defectOfferMonth(s));
   out.push(...ryoshinMonth(s)); // 主君の疑い・加増と国替え・席次と讒言
   out.push(...hittoMonth(s)); // 家中第一の臣: 密告される・評定を仕切る年
+  out.push(...gekokuMonth(s)); // 下剋上: 重臣たちの訴え（第13段。応えるのは城下で）
   out.push(...homenMonth(s)); // 方面の目標・与力の親しさ・兵の取り合い
   out.push(...shuninMonth(s)); // 城を持って始めた時の一年の目当て
   out.push(...fukushinMonth(s)); // 腹心の出世が返る・要職の多さで疑い

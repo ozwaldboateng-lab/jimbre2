@@ -27,6 +27,7 @@ import { familyYear } from './family';
 import { myHyojoMonth } from './myhyojo';
 import { sekiMonth } from './ryoshin';
 import { hittoMonth } from './hitto';
+import { gekokuMonth } from './gekoku';
 import { needsYori, suisenBlock, yoriAway, yoriMonth, yorikoMonth, yoriOf } from './yorioya';
 import { meiseiMonth } from './meisei';
 import { sasoiMonth } from './sasoi';
@@ -691,6 +692,7 @@ export function heroMonth(s: GameState): string[] {
   if (opens(s, 'ladder')) syncGovernor(s);
   out.push(...myHyojoMonth(s)); // 自領の役目の首尾
   if (opens(s, 'seki') && (s.hero as { mode?: string }).mode !== 'ryoshu') { out.push(...sekiMonth(s, false)); out.push(...hittoMonth(s)); } // 席次は正月に改まる（大名の画面では ryoshinMonth で）
+  if ((s.hero as { mode?: string }).mode !== 'ryoshu') out.push(...gekokuMonth(s)); // 下剋上: 重臣たちの訴え（第13段）
   if (opens(s, 'family') && s.month === 1) out.push(...familyYear(s));
   out.push(...hpMonth(s, () => rand(s))); // 体力が戻る・尽きかけていれば病に
   if (heroOf(s)?.clan) out.push(...fameVisitMonth(s, capOf(s), retainersOf(s).length)); // 名声を聞いて浪人が訪ねてくる（仕えている時）

@@ -4,6 +4,7 @@
 import type { Beat } from '../data/story_toshiie';
 import { atomeOf, atomeSupport, atomeWays, decideAtome, rivalOf, ATOME_NAME, type AtomeWay } from './atome';
 import { fukushinOf } from './fukushin';
+import { gekokuOf, gekokuState, oshikome, oshikomeP } from './gekoku';
 import { note } from './hero';
 import { haOf, isHitto, jushinOf, shikiru } from './hitto';
 import { heroKensaku, heroKensakuChance, kenWhat } from './ryohyojo';
@@ -15,6 +16,8 @@ let last: string | null = null;
 let lordText: string | null = null; // 跡目の評定で家督を継いだ（画面は inherit へ）
 export const takeLast = () => { const t = last; last = null; return t; };
 export const takeLord = () => { const t = lordText; lordText = null; return t; };
+let gekoText: string | null = null; // 下剋上で当主になった（画面は gekokuInherit へ）
+export const takeGeko = () => { const t = gekoText; gekoText = null; return t; };
 const alive = (g: General | undefined): g is General => !!g && !['dead', 'captive', 'young', 'ronin'].includes(g.status);
 // 味方の助け手: 第一の臣なら派閥の味方の重臣、ほかは腹心
 function alliesOf(s: GameState, foe: string): string[] {
@@ -75,5 +78,22 @@ export function atomeBeats(s: GameState, way: AtomeWay): Beat[] | null {
 ZS.onResolve('atome', (s, _win, z) => {
   const r = decideAtome(s, z.arg as AtomeWay);
   if (r.lord) { note(s, r.text); lordText = r.text; } else last = r.text;
+  return [{ head: z.head, text: r.text }];
+});
+
+// ───────── 下剋上（押込: 当主に隠居を迫る。第13段）─────────
+export function gekokuBeats(s: GameState): Beat[] | null {
+  const st = gekokuState(s); if (!st || !gekokuOf(s)) return null;
+  const L = st.lord;
+  const z = ZS.begin(s, { kind: 'gekoku', p: oshikomeP(s), foe: L.id, allies: st.mikata.filter(alive).map((g) => g.id), head: '押込' }); if (!z) return null;
+  return [
+    { head: '押込', bg: 'zashiki_night', text: `夜更けの広間に、${st.mikata.map((g) => g.name).slice(0, 4).join('・')}ら重臣が居並ぶ。上座の${L.name}の顔がこわばった。` },
+    { who: L.id, bg: 'zashiki_night', text: 'これは何の真似じゃ' },
+    ...ZS.roundBeats(s, z),
+  ];
+}
+ZS.onResolve('gekoku', (s, _win, z) => {
+  const r = oshikome(s);
+  if (r.lord) { note(s, r.text); gekoText = r.text; } else { note(s, r.text); last = r.text; }
   return [{ head: z.head, text: r.text }];
 });

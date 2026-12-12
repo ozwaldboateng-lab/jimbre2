@@ -31,8 +31,10 @@ export function bindPurse(s: GameState, to?: Front) {
   const H = X(s), f = to ?? (H ? manualFront(s) : undefined);
   if (!f || purseBound(f) || azuFront(s) === f) return;
   delete (f as { gold?: number }).gold; // 保存から読んだ値は家の蔵と同じ（結ぶ前に足すのは kuraToFront だけ）
-  Object.defineProperty(f, 'gold', { get: () => X(s).gold, set: (v: number) => { X(s).gold = v; }, enumerable: true, configurable: true });
+  Object.defineProperty(f, 'gold', { get: () => X(s)?.gold ?? 0, set: (v: number) => { const H = X(s); if (H) H.gold = v; }, enumerable: true, configurable: true }); // 主人公がいなくなっても（大名になった時など）読めるように
 }
+// 結んだ領の蔵をすべて解く（方面になって預かり金に替わった・当主になった時。金は家の蔵に残る）
+export function unbindAll(s: GameState) { for (const f of s.fronts ?? []) if (purseBound(f)) unbindPurse(f); }
 function unbindPurse(f: Front) { if (purseBound(f)) { delete (f as { gold?: number }).gold; f.gold = 0; } }
 // 画面を移る時: 武将→領主（領の蔵にあった金を家の蔵に足して結ぶ）・領主→武将（結びを解く）
 export function kuraToFront(s: GameState, f: Front) { const H = X(s); if (!H || azuFront(s) === f) return; if (!purseBound(f)) { H.gold += Math.max(0, f.gold ?? 0); f.gold = 0; } (s as GameState & { purseMerged?: boolean }).purseMerged = true; bindPurse(s, f); }
