@@ -20,12 +20,14 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   let shot = 0;
   const snap = async (n) => { if (shot < 36 && (vp.tag === 'pc' || shot < 14)) { shot++; await p.screenshot({ path: `${out}/s2-${vp.tag}-${String(shot).padStart(2, '0')}-${n}.png` }); } };
   const seen = new Set();
-  let advice = 0, gov = 0, asks = 0, months = 0;
+  let advice = 0, gov = 0, asks = 0, months = 0, bans = 0;
   const stage = [];
   for (let it = 0; it < 3000; it++) {
     const th = await p.$('#story:not([hidden]) .st-scene');
     if (th) {
       const nt = await p.$eval('#story .st-narr', (e) => e.textContent).catch(() => ''); if (nt.trim().startsWith('（') && !stage.includes(nt.slice(0, 30))) stage.push(nt.slice(0, 30)); // ト書き（括弧の案内文）が物語の画面に出ていないか
+      if (await p.$('#ban:not([hidden])')) { await snap('ban'); await p.click('#ban [data-b="auto"]'); await p.waitForTimeout(300); await p.click('#ban [data-b="close"]'); await p.waitForTimeout(300); continue; } // 第15段: 姉川の槍働きの盤
+      const bn = await p.$('#story [data-s="ban"]'); if (bn) { bans++; await snap('banscene'); await bn.click(); await p.waitForTimeout(400); continue; }
       const ask = await p.$$('#story [data-s="ask"]');
       if (ask.length) { asks++; const head = await p.$eval('#story .hr-say', (e) => e.textContent.slice(0, 20)); if (!seen.has('ask' + head)) { seen.add('ask' + head); await snap('ask'); } await ask[Math.min(PICK, ask.length - 1)].click(); await p.waitForTimeout(40); continue; }
       const fx = await p.$('#story .st-fx');
@@ -50,7 +52,8 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
     console.log(vp.tag, 'stuck', text.slice(0, 200)); await snap('stuck'); break;
   }
   console.log(vp.tag, 'stage-directions', stage.length, stage.join(' / '));
-  console.log(vp.tag, 'asks', asks, 'advice', advice, 'gov', gov, 'months', months, '|', await p.evaluate(() => (document.querySelector('#hero .hr-id')?.textContent ?? '') + ' ' + (document.querySelector('#hero .hr-date')?.textContent ?? '') + ' | ' + (document.querySelector('#hero .hr-text')?.textContent ?? '')));
+  if (!bans) errors.push(vp.tag + ' 姉川の盤の場面が出ない');
+  console.log(vp.tag, 'bans', bans, 'asks', asks, 'advice', advice, 'gov', gov, 'months', months, '|', await p.evaluate(() => (document.querySelector('#hero .hr-id')?.textContent ?? '') + ' ' + (document.querySelector('#hero .hr-date')?.textContent ?? '') + ' | ' + (document.querySelector('#hero .hr-text')?.textContent ?? '')));
   await p.close();
 }
 console.log('errors', errors);

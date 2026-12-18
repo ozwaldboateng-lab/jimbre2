@@ -2,7 +2,7 @@
 // 大名たちの GameState とは別の軽い状態で動かし、帰参したら1560年の世界（武将で遊ぶ）に切り替える
 import * as D from '../data/story_toshiie';
 import type { Beat, Choice } from '../data/story_toshiie';
-import { newBan, type Ban, type BKind } from './ban';
+import { autoAll, newBan, type Ban, type BKind } from './ban';
 
 export type Place = 'arako' | 'kiyosu' | 'atsuta' | 'fukushima';
 export const PLACE_NAME: Record<Place, string> = { arako: '荒子', kiyosu: '清洲の城下', atsuta: '熱田', fukushima: '福島の屋敷' };
@@ -215,4 +215,38 @@ export function battleFinish(s: StoryState, ban: Ban | null): Show {
 export function startMoribe(s: StoryState): Show {
   s.battle = { kind: 'moribe', step: 0, score: 0 };
   return { beats: [{ kind: 'door', head: '森部', text: '森部', sub: '永禄四年 五月' }, { head: '森部', bg: 'sakaya', text: '永禄四年五月。「美濃の斎藤義龍が死んだ。清洲が美濃へ出るらしい」。今度は迷わなかった。' }, ...D.EV_SHUTTATSU((s.rel.matsu ?? 0) >= 50).slice(0, 3)] };
+}
+
+// ───────── 序幕の盤（第15段）: 萱津（初陣）と稲生（矢を受けたまま）。思い出なので筋は変えず、働きで武勇・信長の覚え・日記が少し変わる ─────────
+export type ProBan = 'kayazu' | 'ino';
+export const PRO_BAN_TITLE: Record<ProBan, string> = { kayazu: '萱津 ― 初陣', ino: '稲生 ― 矢を受けて' };
+export const PRO_BAN = { KAYAZU_BRA: 1, INO_FAVOR: 5, INO_HP: 0.65, FAME: 3 };
+const isHead = (b: Ban, name: string) => b.log.some((x) => x.includes('討ち取') && x.includes(name)) || (b.duelWon ?? []).includes(name);
+export function prologueBan(s: StoryState, k: ProBan): Ban {
+  const mob = (kind: BKind) => ({ kind, who: null });
+  const seed = Math.floor(rnd(s) * 1e9);
+  if (k === 'kayazu') // 十四の犬千代: まだ腕は細い。相手は清洲方の足軽と、坂井の組の侍
+    return newBan({ me: [{ kind: 'kiba', who: { name: '犬千代', bra: Math.max(60, s.bra - 12), int: 50, lea: 45, hero: true, yari: 1 } }, mob('ashi'), mob('ashi')],
+      foe: [mob('ashi'), mob('ashi'), { kind: 'ashi', who: { name: '清洲方の侍', bra: 76, int: 50, lea: 62, sho: true } }], mid: [mob('ashi')], late: [mob('ashi')], end: 'oiuchi', seed, maxTurn: 6 });
+  // 稲生: 右の目の下に矢。弓の宮井勘兵衛が後ろにいる。千七百の厚み
+  return newBan({ me: [{ kind: 'kiba', who: { name: '犬千代', bra: Math.max(64, s.bra - 8), int: 50, lea: 50, hero: true, yari: 1, hpRate: PRO_BAN.INO_HP } }, { kind: 'ashi', who: { name: '池田恒興', bra: 66, int: 55, lea: 60, npc: true } }, mob('ashi')],
+    foe: [mob('ashi'), mob('ashi'), mob('ashi'), { kind: 'yumi', who: { name: '宮井勘兵衛', bra: 60, int: 66, lea: 50, sho: true } }], mid: [mob('ashi'), mob('ashi')], late: [mob('ashi')], end: 'oiuchi', seed, maxTurn: 7 });
+}
+// 盤のあと: 場面の言葉（数値は出さない）と、日記・能力への効き目
+export function prologueBanEnd(s: StoryState, k: ProBan, b: Ban | null): Beat[] {
+  if (b && !b.over) autoAll(b);
+  const won = !!b && b.over === 'win', head = !!b && isHead(b, k === 'kayazu' ? '清洲方の侍' : '宮井勘兵衛'); // 名のある敵を討てば首
+  if (k === 'kayazu') {
+    if (head) { s.bra = Math.min(90, s.bra + PRO_BAN.KAYAZU_BRA); s.fame = clamp(s.fame + PRO_BAN.FAME); note(s, '（天文二十一年）萱津が初陣。首を一つ取った。'); }
+    else note(s, '（天文二十一年）萱津が初陣。首は取れなかった。');
+    return head
+      ? [{ bg: 'kayazu', text: '気がつくと、首が一つ、足もとにあった。手が震えていたのは、怖かったからではない。' }, { who: 'nobunaga_young', bg: 'kayazu', text: '犬、取ったか' }, { who: 'inuchiyo', bg: 'kayazu', text: '取った' }]
+      : [{ bg: 'kayazu', text: 'その日、首は取れなかった。それでも槍は、思ったより先へ届いた。' }];
+  }
+  if (head) { s.rel.oda_nobunaga = (s.rel.oda_nobunaga ?? 40) + PRO_BAN.INO_FAVOR; s.fame = clamp(s.fame + PRO_BAN.FAME); note(s, '（弘治二年）稲生。矢を受けたまま、射た宮井勘兵衛を討った。'); }
+  else note(s, won ? '（弘治二年）稲生。矢を受けたまま槍を振るった。' : '（弘治二年）稲生。矢を受けて、一度は運ばれた。');
+  return head
+    ? [{ bg: 'ino', text: '矢を射た男が、田の畦に倒れていた。宮井勘兵衛という名は、あとで聞いた。' }]
+    : won ? [{ bg: 'ino', text: '射た者の顔は、ついに見えなかった。目の下の矢だけが、まだ熱い。' }]
+      : [{ bg: 'ino', text: '一度は膝をついた。恒興に襟をつかまれ、後ろへ引きずられた。それでも、また前へ出た。' }];
 }

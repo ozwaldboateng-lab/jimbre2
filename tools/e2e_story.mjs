@@ -47,6 +47,7 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
     if (theater) {
       const head = await p.$eval('#story .st-scene', (e) => e.textContent).catch(() => '');
       const mm = head.match(/^\s*(戻った庭|母衣|成政の推し|兄の座|三人の前田|家督|第一部　了|家を取る)/); if (mm && !seen.includes(mm[1])) { seen.push(mm[1]); await p.waitForTimeout(1300); await p.screenshot({ path: `${out}/st-${vp.tag}-act2-${seen.length}.png` }); }
+      const ba = await p.$('#story [data-s="ban-auto"]'); if (ba) { await ba.click(); await p.waitForTimeout(60); continue; } // 第15段: 場面の中の盤は任せて進む
       const ask = await p.$('#story [data-s="ask"]'); if (ask) { await ask.click(); await p.waitForTimeout(40); continue; }
       const nx = await p.$('#story .st-fx') ?? await p.$('#story .hr-say button[data-s="next"]');
       if (nx) { await nx.click(); await p.waitForTimeout(50); continue; }

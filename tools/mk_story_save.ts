@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { newGame } from '../src/engine/setup';
 import * as H from '../src/engine/hero';
 import * as M from '../src/engine/maeda';
+import * as SB from '../src/engine/storyBan';
 import { NODES } from '../src/data/story_toshiie2';
 import type { Beat } from '../src/data/story_toshiie';
 import { carryHero, nextStory, storyDue, storyJump } from '../src/engine/story2';
@@ -25,7 +26,7 @@ storyKit(g);
 const ym = () => g.year * 12 + g.month;
 // 場面の問いに答える（続く問いも）。賤ヶ岳は本筋（陣を退く）
 function walk(beats: Beat[], depth = 0) {
-  for (const b of beats) if (b.ask && depth < 12) {
+  for (const b of beats) if (b.ban) SB.storyBanEnd(g, b.ban, SB.storyBan(g, b.ban)); /* 第15段: 盤は任せて進む */ else if (b.ask && depth < 12) {
     const n = NODES[b.ask]; if (!n) continue;
     const ch = n.choices.find((c) => c.next === '@shizu_hiku') ?? n.choices[Math.min(PICK, n.choices.length - 1)];
     const r = M.storyChoose(g, b.ask, ch.id); walk(r.beats, depth + 1);

@@ -52,6 +52,7 @@ import * as MS from '../engine/meisei';
 import * as SA from '../engine/sasoi';
 import * as GG from '../engine/gungi';
 import { openBan } from './ban';
+import * as SB from '../engine/storyBan';
 import { attackTargets, reachable } from '../engine/move';
 import type { Beat } from '../data/story_toshiie';
 import * as NQ from './notice';
@@ -1097,7 +1098,8 @@ type Theater = (beats: Beat[], done: () => void, choose?: (key: string, id: stri
 let theater: Theater | null = null;
 export function setTheater(f: Theater) { theater = f; }
 const chooser = (st: GameState) => (key: string, id: string) => (key.startsWith('z_') ? ZSN.choose(st, key, id) : key.startsWith('r_') ? RK.choose(st, key, id) : key.startsWith('k_') ? KK.choose(st, key, id) : M.storyChoose(st, key, id).beats); // k_: 足軽大将の場面（持ち場・与吉） // r_: 浪人の場面（誘い・目通り・連歌会） // 結果の数値は物語の画面に出さず、場面のあとで城下に
-const opt0 = (st: GameState) => { const d = st.hero!.storyDone ?? []; return { part2: d.includes('katoku'), label: d.includes('ryo4') ? '残り火　第五部' : d.includes('ryo3') ? '残り火　第四部' : d.includes('ryo') ? '残り火　第三部' : d.includes('katoku') ? '残り火　第二部' : '残り火　第二幕' }; };
+const storyBanOf = (st: GameState) => (k: string) => { const bn = SB.storyBan(st, k); return bn ? { ban: bn, title: SB.STORY_BAN_TITLE[k] ?? '槍働き', colors: banColors(st), end: (b: import('../engine/ban').Ban | null) => SB.storyBanEnd(st, k, b) } : null; }; // 第15段: 場面の中の槍働きの盤（姉川）
+const opt0 = (st: GameState) => { const d = st.hero!.storyDone ?? []; return { ban: storyBanOf(st), part2: d.includes('katoku'), label: d.includes('ryo4') ? '残り火　第五部' : d.includes('ryo3') ? '残り火　第四部' : d.includes('ryo') ? '残り火　第三部' : d.includes('katoku') ? '残り火　第二部' : '残り火　第二幕' }; };
 const opt = (st: GameState) => !SY.inStory(st) ? { part2: false, label: CR.houseName(st), cast: { ...RK.CAST, ...Object.fromEntries(Object.values(st.generals).map((g) => [g.id, g.name])) }, tx: (x: string) => M.genText(x, st) } : opt0(st);
 function runStory() {
   if (!s || !theater || busy) return;

@@ -16,6 +16,7 @@ import type { GameState } from '../engine/types';
 import { CSS, openHeroWith, setTheater } from './hero';
 import * as MC from './machi';
 import { openBan } from './ban';
+import type { Ban } from '../engine/ban';
 
 const KEY = 'sengoku-story-toshiie';
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -209,6 +210,8 @@ function goalText(s: S.StoryState) {
 function beatHtml(b: Beat) {
   const who = b.who;
   const thought = b.text.startsWith('（'); // 心の声・人物の描き添えは括弧のまま
+  if (b.ban) return `<div class="hr-say">${who ? `<div class="hr-who">${faceOf(who, 128)}<div><b>${esc(b.name ?? nameOf(who))}</b><p class="st-line">「${esc(b.text)}」</p></div></div>` : `<p class="st-narr">${narr(b.text)}</p>`}
+    <div style="text-align:right;margin-top:10px"><button class="hr-btn" data-s="ban" data-id="${b.ban}">槍を取る（盤で戦う）</button> <button class="hr-btn ghost sm" data-s="ban-auto" data-id="${b.ban}">任せて進む</button></div></div>`; // 第15段: 槍働きの盤
   return `<div class="hr-say" data-s="next" style="cursor:pointer">${who ? `<div class="hr-who">${faceOf(who, 128)}<div><b>${esc(b.name ?? nameOf(who))}</b><p class="st-line">${thought ? esc(b.text) : `「${esc(b.text)}」`}</p></div></div>` : `<p class="st-narr">${narr(b.text)}</p>`}
     <div style="text-align:right;margin-top:8px"><button class="hr-btn" data-s="next">次へ ▸</button> <button class="hr-btn ghost sm" data-s="skip">場面をとばす</button></div></div>`;
 }
@@ -246,14 +249,17 @@ function sideHtml(s: S.StoryState) {
 // ───────── 第二幕の場面（武将で遊ぶの上に、物語の場面だけを画面いっぱいに見せる） ─────────
 let theaterDone: (() => void) | null = null;
 let theaterChoose: ((key: string, id: string) => Beat[]) | null = null;
+export type TheaterBan = (key: string) => { ban: Ban; title: string; colors?: { me?: string; foe?: string }; end: (b: Ban | null) => Beat[] } | null;
+let theaterBan: TheaterBan | null = null; // 第15段: 場面の中の槍働きの盤（武将で遊ぶの側が組み立て、首尾の場面を返す）
 let part2 = false; // 家督のあとの利家（壮年の顔）
 let castNames: Record<string, string> = {}; // 物語の外の主人公・主君などの名
 let tx: (x: string) => string = (x) => x; // 物語の外では前田家の名を置き換える
 let label = '残り火　第二幕';
-export function playTheater(beats: Beat[], done: () => void, choose?: (key: string, id: string) => Beat[], opt?: { part2?: boolean; label?: string; cast?: Record<string, string>; tx?: (x: string) => string }) {
+export function playTheater(beats: Beat[], done: () => void, choose?: (key: string, id: string) => Beat[], opt?: { part2?: boolean; label?: string; cast?: Record<string, string>; tx?: (x: string) => string; ban?: TheaterBan }) {
   ensureRoot();
   root!.style.zIndex = '70';
   queue = [...beats]; pending = null; theaterDone = done; theaterChoose = choose ?? null; lastArt = undefined;
+  theaterBan = opt?.ban ?? null;
   part2 = !!opt?.part2; label = opt?.label ?? '残り火　第二幕'; castNames = opt?.cast ?? {}; tx = opt?.tx ?? ((x) => x);
   renderTheater();
 }
@@ -299,14 +305,15 @@ function onClick(e: Event) {
   if (a === 'new') { begin(false); return; }
   if (a === 'new-skip') { begin(true); return; }
   if (a === 'continue') { contStory(); return; }
+  if ((a === 'ban' || a === 'ban-auto') && queue[0]?.ban) { runBan(id, a === 'ban'); return; }
   if (a === 'ask' && theaterDone) { const b = queue.shift(); const more = theaterChoose?.(t.dataset.k ?? b?.ask ?? '', id) ?? []; queue.unshift(...more); renderTheater(); return; }
   if (theaterDone && (a === 'next' || a === 'skip')) { // 問いのある場面は飛ばさない
-    if (a === 'next') { e.stopPropagation(); if (!queue[0]?.ask) queue.shift(); }
-    else { const i = queue.findIndex((x) => x.ask); queue = i >= 0 ? queue.slice(i) : []; }
+    if (a === 'next') { e.stopPropagation(); if (!queue[0]?.ask && !queue[0]?.ban) queue.shift(); }
+    else { const i = queue.findIndex((x) => x.ask || x.ban); queue = i >= 0 ? queue.slice(i) : []; } // 盤の場面も飛ばさない
     renderTheater(); return;
   }
   if (!st) return;
-  if (a === 'next') { e.stopPropagation(); queue.shift(); render(); return; }
+  if (a === 'next') { e.stopPropagation(); if (!queue[0]?.ban) queue.shift(); render(); return; }
   if (a === 'skip') { queue = []; render(); return; }
   if (a === 'pane') { pane = id as typeof pane; render(); return; }
   if (a === 'go') { st.place = id as S.Place; pane = 'acts'; bg = S.PLACE_BG[st.place]; render(); return; }
@@ -316,6 +323,22 @@ function onClick(e: Event) {
   if (a === 'tohero') { void toHero(); return; }
 }
 
+// 場面の中の槍働きの盤（第15段）: 序幕（萱津・稲生）は物語の状態で、第二部（姉川）は武将で遊ぶの側の口で。任せれば盤を自動で決める
+let banBusy = false;
+function runBan(k: string, play: boolean) {
+  if (banBusy) return;
+  const fin = (beats: Beat[]) => { banBusy = false; queue.shift(); queue.unshift(...beats); if (theaterDone) renderTheater(); else { save(); render(); } };
+  if (theaterDone) {
+    const r = theaterBan?.(k); if (!r) { fin([]); return; }
+    if (!play) { fin(r.end(r.ban)); return; }
+    banBusy = true; void openBan(r.ban, r.title, r.colors ?? { me: '#c0483b', foe: '#3f6aa8' }).then((b) => fin(r.end(b)));
+    return;
+  }
+  if (!st) return;
+  const pk = k as S.ProBan, bn = S.prologueBan(st, pk);
+  if (!play) { fin(S.prologueBanEnd(st, pk, bn)); return; }
+  banBusy = true; void openBan(bn, S.PRO_BAN_TITLE[pk], { me: '#c0483b', foe: '#3f6aa8' }).then((b) => fin(S.prologueBanEnd(st!, pk, b)));
+}
 // 帰参のあと: 1560年の世界へ。森部で許されたときは一年ぶん世の中を進めておく
 async function toHero() {
   const s = st!;

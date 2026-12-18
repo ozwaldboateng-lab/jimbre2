@@ -80,6 +80,7 @@ export function storyChoose(s: GameState, key: string, id: string): { beats: Bea
   const lines = applyEff(s, ch.eff, tag);
   storyNotes.push(...lines);
   const beats = [...ch.res];
+  if (n.ban) beats.push({ bg: ch.res[ch.res.length - 1]?.bg, ban: n.ban, text: n.banText ?? '槍を取った。' }); // 第15段: 次の問いの前に槍働きの盤
   if (ch.next?.startsWith('@')) { const k = ch.next.slice(1); beats.push(...(STORY_ENDS[k] ? STORY_ENDS[k](s) : battleEnd(s, k))); }
   else if (ch.next) beats.push({ text: NODES[ch.next].text, ask: ch.next, bg: ch.res[ch.res.length - 1]?.bg });
   return { beats: localize(s, beats), lines };
@@ -148,3 +149,4 @@ export const canGovern = (s: GameState) => !!govCastle(s);
 export const FUCHU_OK = { CHIAN: 50, EMBER: 30 };
 export const fuchuHeld = (s: GameState) => { const c = fuchuOf(s); return !!c && c.owner === s.generals[s.hero!.id].clan && c.chian >= FUCHU_OK.CHIAN && (c.ember ?? 0) <= FUCHU_OK.EMBER; };
 export const fuchuText = (s: GameState) => { const c = govCastle(s) ?? fuchuOf(s); if (!c) return ''; const goal = inStory(s) && !(s.hero!.storyDone ?? []).includes('ryo'); return `${c.name}: 治安${Math.round(c.chian)}${goal ? `／${FUCHU_OK.CHIAN}以上` : ''}・残り火${Math.round(c.ember ?? 0)}${goal ? `／${FUCHU_OK.EMBER}以下` : ''}・城兵${c.garrison}・${Math.round(castleKoku(c))}万石`; };
+

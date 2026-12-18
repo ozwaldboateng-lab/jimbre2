@@ -11,7 +11,7 @@ export interface Eff {
   pt?: number; road?: 'hard' | 'son' | 'mochi'; kaze?: number; // kaze: 家に残した「風」（利益・若い頃の火）
 }
 export interface NChoice extends Choice { res: Beat[]; eff?: Eff; next?: string }
-export interface Node { text: string; choices: NChoice[]; tag?: string } // tag: 戦の点を貯める名（金ヶ崎・姉川・手取川）
+export interface Node { text: string; choices: NChoice[]; tag?: string; ban?: string; banText?: string } // ban: 答えのあと、次の問いの前に槍働きの盤を開く（第15段） // tag: 戦の点を貯める名（金ヶ崎・姉川・手取川）
 
 const T = 'maeda_toshiie', OK = 'okumura', MU = 'murai', NA = 'sassa_narimasa', FU = 'fuwa_mitsuharu', KA = 'shibata_katsuie', HI = 'kinoshita_tokichiro';
 
@@ -323,7 +323,7 @@ export const NODES: Record<string, Node> = {
       res: [{ who: OK, bg: 'zashiki_arako', text: '倉が、ほとんど空になります' }, { who: T, bg: 'zashiki_arako', text: '村が空になるよりいい' }, { who: OK, bg: 'zashiki_arako', text: '……左様にございます' }] },
   ] },
   // 姉川（二つの選択の点）
-  ag1: { text: 'ぶつかり合いの最初の波で、前田の列が揺れた', choices: [
+  ag1: { text: 'ぶつかり合いの最初の波で、前田の列が揺れた', ban: 'anegawa', banText: '浅井の侍の一団が、前田の列の脇へ回り込んできた。奥村と村井が、利家の左右についた。', choices: [
     { id: 'mejirushi', label: '崩れそうなところへ、自分が目印になって入る', note: '深追いしない。崩れそうな箇所へだけ立つ', eff: { pt: 2 }, next: 'ag2',
       res: [{ who: T, bg: 'anegawa', text: '持て！' }, { bg: 'anegawa', text: '赤母衣が戦の中で立つ。あれは飾りではない。ここに利家がいると見えること自体が、いまは力になる。深追いしない。崩れそうな箇所へだけ立つ。押し返す。声を通す。' }] },
     { id: 'tsukkomu', label: '槍を振るって敵の中へ斬り込む', note: '槍の又左。名は上がる', eff: { pt: 1, merit: 10 }, next: 'ag2',

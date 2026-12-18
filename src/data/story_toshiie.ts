@@ -1,6 +1,6 @@
 // 武将で遊ぶ「前田利家 ― 残り火」第一部の筋書き。場面の語り・セリフは小説『残り火』（第一章〜第三章）から縮めて使う
 // who は話し手（武将の id か、この物語だけの人物 STORY_CAST の id）。bg は場面の絵（SCENE_ART の名か、届いた物語の絵）
-export interface Beat { who?: string; name?: string; choices?: Choice[]; text: string; bg?: string; head?: string; kind?: 'door' | 'time' | 'chapter'; sub?: string; ask?: string } // kind: 節の扉（墨）・月日の流れ（白）・章の扉。ask: この場面で選ばせる（story_toshiie2.ts の NODES の鍵）
+export interface Beat { who?: string; name?: string; choices?: Choice[]; text: string; bg?: string; head?: string; kind?: 'door' | 'time' | 'chapter'; sub?: string; ask?: string; ban?: string } // ban: この場面で槍働きの盤を開く（序幕の萱津・稲生、第二部の姉川。第15段）。kind: 節の扉（墨）・月日の流れ（白）・章の扉。ask: この場面で選ばせる（story_toshiie2.ts の NODES の鍵）
 export interface Choice { id: string; label: string; note?: string }
 
 // この物語だけの人物（顔の絵が届いたら PORTRAITS に同じ id で入れる）
@@ -94,6 +94,7 @@ export const PROLOGUE: Beat[] = [
   { who: 'nobunaga_young', bg: 'kayazu', text: '行くぞ' },
   { bg: 'kayazu', text: 'それだけである。誰も、なぜ戦うのかとは聞かない。理屈ではない。自分が先に行く、という決め方だけがある。戦場が近づくと、先頭の兵が一瞬ためらった。その時、信長は馬を進めたのではない。歩いたのである。兵の前へ、庭を横切るように。' },
   { bg: 'kayazu', text: 'この男は、後ろで大声を出して人を動かすのではない。先に行く。怖い方へ、自分の足で行く。兵がついて行くのは命令だからではない。あの背中を見失いたくないからだ、と犬千代は思った。' },
+  { bg: 'kayazu', ban: 'kayazu', text: '十四の犬千代は、長い槍を握り直した。初陣である。三郎の背中が、もう前にある。' },
   { bg: 'kayazu', text: '長い槍は、思ったよりも役に立った。相手より先に届く。それだけで相手の顔色が変わる。突いた時、人は妙に軽くなる。そこが、いちばん不気味だった。頬にかかった血を、犬千代はぬぐわなかった。' },
   { who: 'ikeda_tsuneoki', bg: 'kiyosu_niwa', text: 'どうだ、戦は' },
   { who: 'inuchiyo', bg: 'kiyosu_niwa', text: '喧嘩より派手だ' },
@@ -137,6 +138,7 @@ export const PROLOGUE: Beat[] = [
   { who: 'sassa_narimasa', bg: 'ino', text: '引け！' },
   { who: 'inuchiyo', bg: 'ino', text: 'まだ首を取ってねえ' },
   { bg: 'ino', text: 'ここで下がるのは格好が悪いと思った。信長が徒歩で前へ出ているのに、自分だけ矢一本で引くのは腹が立つ。怖いかどうかではない。少し前で、信長が笑っているのが見えた。犬千代はまた前へ出た。' },
+  { bg: 'ino', ban: 'ino', text: '右の目の下に矢を立てたまま、犬千代は槍を構えた。矢を射た者が、まだ向こうにいる。' },
   { bg: 'ino', text: 'やがて千七百の厚みが崩れた。崩れると、急に薄く見える。犬千代はようやく膝をついた。矢はまだ刺さっている。' },
   { who: 'ikeda_tsuneoki', bg: 'ino', text: '馬鹿かお前は' },
   { who: 'inuchiyo', bg: 'ino', text: '知ってる' },
