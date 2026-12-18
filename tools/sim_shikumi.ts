@@ -30,8 +30,10 @@ for (const [done, chap] of steps) {
   if (TH.chapOf(s) !== c) errs.push('手ほどきの章と表の章が違う');
   // 仕組みの側の答えが表と合う
   if (CR.freeHero(s) || SY.opens(s, 'ladder')) errs.push(`${c}: 出世の階段が開いている`);
-  if (YO.needsYori(s) || YO.needsYoriko(s)) errs.push(`${c}: 寄親・寄子が付く`);
-  if (TB.tabaOn(s)) errs.push(`${c}: 命の束が開いている`);
+  if (YO.needsYori(s)) errs.push(`${c}: 寄親が付く`);
+  // 第14段: 寄子・命の束は侍大将の章（第二部〜第四部）で開く（段は場面が決めるので、ここでは表だけ見る）
+  const world = ['bu2', 'bu3', 'bu4'].includes(c!);
+  if (SY.opens(s, 'taba') !== world || SY.opens(s, 'yoriko') !== world) errs.push(`${c}: 命の束・寄子の表が違う`);
   if (RP.isRonin(s)) errs.push(`${c}: 浪人と見る`);
   if (TH.storyRyoOk(s) !== (c === 'bu4')) errs.push(`${c}: 領主の画面の可否が違う`);
   if (SY.opens(s, 'advice') !== (done.includes('kaze'))) errs.push(`${c}: 家中の進言の可否が違う`);

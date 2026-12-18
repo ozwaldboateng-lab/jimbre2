@@ -21,6 +21,7 @@ export const TEH: Record<Chap, Goal[]> = {
     { id: 'dojo', label: '道場で稽古する', hint: '道場の窓から「稽古する」。武勇・統率が上がることがある', bld: 'dojo', keys: ['train:dojo', 'spot:dojo', 'study'], gold: 20 },
     { id: 'chaya', label: '茶屋で旅人の話を聞く', hint: '茶屋の窓から。噂で他国の様子や名人の居所が分かる', bld: 'chaya', keys: ['spot:chaya'], gold: 20 },
     { id: 'buke', label: '武家屋敷で人を訪ねる', hint: '武家屋敷の窓から人を選び「訪ねる」か「進物を贈る」。親しさが上がる（進物は市で買う）', bld: 'buke', keys: ['visit', 'gift'], gold: 20 },
+    { id: 'negai', label: '出陣を願い出る', hint: '城の窓から「出陣を願い出る」。主家の軍勢が出る月に、陣に加えてもらう（槍働きで功を立てる近道）', bld: 'shiro', keys: ['negai', 'negai-open'] },
     { id: 'rest', label: '休んで旬を送る', hint: '上の「休む」。三旬で一か月が過ぎ、俸禄と世の中の動きの報告が来る', keys: ['rest'] },
   ],
   bu2: [
@@ -28,6 +29,8 @@ export const TEH: Record<Chap, Goal[]> = {
     { id: 'jinji', label: '家臣と会う', hint: '上の「人」の札から家臣を選ぶ。遣わす・鍛えるなど', cat: 'hito', keys: ['meet'] },
     { id: 'gov', label: '城の政を行う', hint: '上の「政」の札から。開発・商業に投じ、見回りで治安を上げる。府中の治安と残り火が物語を左右する', cat: 'sei', keys: ['gov', 'cact', 'sashi'], gold: 50 },
     { id: 'myhyo', label: '家臣に役目を申し付ける', hint: '「小役」の欄の「割り振る」から。自領の役目の段で、家臣に開発・普請・調略などの役目を申し付ける', keys: ['myhyo', 'yaku'], gold: 50 },
+    { id: 'taba', label: '小役を寄子・家臣に振る', hint: '登城して評定に出ると、主命（大役）と一緒に小役をまとめて受ける。「命の束」の窓で、寄子と家臣に振り分ける', bld: 'shiro', keys: ['taba-open', 'sho-sel'] },
+    { id: 'raikyaku', label: '来客に答える', hint: '月の終わりに城下にいると、寄子・家臣・同輩が訪ねてくる。願いを聞くか断るかで、親しさが動く', keys: ['visit-ans'] },
     { id: 'kaku', label: '屋敷を普請する', hint: '自分の屋敷の窓から。家の格が上がり、養える手勢が増える', bld: 'ie', keys: ['kaku'] },
     { id: 'gungi', label: '軍議を開く', hint: '攻略の主命を受けたら、上の「戦」の札から。家臣の進言を聞いて攻め方を決める', cat: 'sen', keys: ['gungi-open'], favor: 3 },
   ],
@@ -35,6 +38,8 @@ export const TEH: Record<Chap, Goal[]> = {
     { id: 'favor', label: '主君との親しさを60より上に保つ', hint: '主命を果たし、登城して報告する。名物の献上でも上がる。覚えが低いと疑われ、詰問される', test: (s) => (s.hero!.favor ?? 0) >= 60, gold: 100 },
     { id: 'mei', label: '名物を求める', hint: '名物が売りに出ている町の市で。茶会に使え、主君への献上は覚えを上げる', bld: 'ichi', keys: ['buymei'] },
     { id: 'chakai', label: '茶会を開く', hint: '名物を持っていれば、城の窓から。城下の武将みなと親しくなり、名声が上がる', bld: 'shiro', keys: ['chakai'] },
+    { id: 'kensaku', label: '評定で献策する', hint: '能登の国主（宿老）になってから。登城して「評定で献策する」。通れば主家の方針が動き、覚えが上がる', bld: 'shiro', keys: ['ken-open'] },
+    { id: 'kuni', label: '国衆を仕置きする', hint: '能登を継いでから。城下の「国」の欄で、検地・本領安堵・人質・茶会。国衆の心服が低いと、残り火が積もる', keys: ['kuni'] },
     { id: 'skill', label: '名人に師事する', hint: '茶屋の噂で名人の居所を聞き、その城下の武家屋敷で「師事を願う」。独学の先の段へ', bld: 'buke', keys: ['mstudy'] },
   ],
   bu4: [

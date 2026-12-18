@@ -431,7 +431,7 @@ function catWin(st: GameState, k: Cat) {
 const TEH_KEY = 'sengoku-teh';
 const tehOn = () => { try { return localStorage.getItem(TEH_KEY) !== 'off'; } catch { return true; } };
 function tehSet(on: boolean) { try { localStorage.setItem(TEH_KEY, on ? 'on' : 'off'); } catch { /* 続ける */ } }
-const TEH_NOW = new Set(['q-pick', 'q-accept', 'gungi-open', 'ryo-back', 'myhyo', 'meet']); // 窓を開くだけの行い（act を通らない）は押した時に記録
+const TEH_NOW = new Set(['q-pick', 'q-accept', 'gungi-open', 'ryo-back', 'myhyo', 'meet', 'taba-open', 'sho-sel', 'ken-open', 'negai-open', 'visit-ans']); // 窓を開くだけの行い（act を通らない）は押した時に記録
 function tehRecord(st: GameState) { if (!tehKey) return; TH.did(st, tehKey); tehKey = null; const n = TH.sync(st); if (n.length) { tehNew = n; for (const x of n) H.note(st, x); } }
 function tehHtml(st: GameState) {
   const gs = TH.goalsOf(st); if (!gs) return '';
@@ -1401,7 +1401,7 @@ function onClick(e: Event) {
   if (h === 'ken-pass') { const H0 = s.hero as unknown as { kenTopic?: { turn: number; k: unknown } }; H0.kenTopic = { turn: s.turn, k: null }; dlg = null; save(); render(); return; }
   if (h === 'rihan-open') { dlg = { kind: 'rihan' }; say = null; render(); showDlg(); return; }
   if (h === 'rh-do') { const [tid, how] = id.split(':'); const st = s, t = st.generals[tid]; if (!t) return; void act(() => { const w = rihanWorker(st), r = RHN.doRihan(st, w, t, how as RHN.RihanHow, H.heroOf(st)!.clan!, (g) => { if (st.hero!.gold < g) return false; st.hero!.gold -= g; return true; }); if (r.ok) st.hero!.jun++; return { ok: r.ok, text: r.text }; }, 'town'); return; }
-  if (h === 'kuni') { const [k, gid] = id.split(':'); const r = KN.doKuni(s, k as KN.KuniAct, gid ? s.generals[gid] : null); if (r.ok && k === 'cha') s.hero!.jun++; ryoMsg = r.text; save(); render(); return; }
+  if (h === 'kuni') { const [k, gid] = id.split(':'); const r = KN.doKuni(s, k as KN.KuniAct, gid ? s.generals[gid] : null); if (r.ok && k === 'cha') s.hero!.jun++; ryoMsg = r.text; if (r.ok) tehRecord(s); else tehKey = null; save(); render(); return; }
   if (h === 'tr-do') { const [cl, k] = id.split(':'); { const zb = ZU.toriBeats(s, cl, k as TRI.ToriKind); if (zb) { ronScene(zb, 'tojo'); return; } } const st = s; void act(() => { const r = TRI.doTori(st, cl, k as TRI.ToriKind); if (r.tried || r.ok) { st.hero!.jun++; H.note(st, r.text); } return { ok: r.ok || !!r.tried, text: r.text }; }, 'town'); return; }
   if (h === 'rh-tempt') { const st = s, t = st.generals[id]; if (!t) return; void act(() => { const me = H.heroOf(st)!, own = t.clan, r = RHN.tempt(st, t, me.clan!); st.hero!.jun++; if (r.ok && t.clan !== own) { me.merit += 20; st.hero!.favor = Math.min(100, st.hero!.favor + 3); return { ok: true, text: `${r.text}主家への大きな働きとなった（功績+20・主君との親しさ+3）。` }; } return { ok: r.ok, text: r.text }; }, 'town'); return; }
   if (h === 'ongaeshi') { const [gid, k] = id.split(':'); const r = ONK.tanomu(s, gid, k as ONK.Tanomi); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; } // 恩を返させる頼みは一度だけ

@@ -37,7 +37,7 @@ const lordOf = (s: GameState) => { const me = meOf(s); const id = me.clan ? s.cl
 
 // 宿老から（物語の外・主家に仕える）
 export function fkBlock(s: GameState): string | null {
-  if (!s.hero || !opens(s, 'fukushin') || X(s).story) return '物語の外の主人公だけ';
+  if (!s.hero || !opens(s, 'fukushin')) return '物語の中のこの章では使えない';
   const me = meOf(s);
   if (!me.clan) return '主家に仕えてから';
   if (me.rank > 0) return '宿老から';
@@ -145,7 +145,7 @@ export function joSuikyo(s: GameState, gid: string, ci: number): Act {
 const isPost = (s: GameState, g: General) => isGov(s, g) || isBugyo(g) || (g.status === 'army' && g.army !== null && s.armies[g.army]?.main === g.id);
 export const postsOf = (s: GameState) => fukushinOf(s).filter((g) => isPost(s, g));
 export function fukushinMonth(s: GameState): string[] {
-  if (!s.hero || !opens(s, 'fukushin') || X(s).story) return [];
+  if (!s.hero || !opens(s, 'fukushin')) return [];
   const H = X(s), me = meOf(s), out: string[] = [];
   if (!me.clan) return out;
   const rk = (H.fkRank ??= {}), gv = (H.fkGov ??= {});

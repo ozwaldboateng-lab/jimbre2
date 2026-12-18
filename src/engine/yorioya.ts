@@ -3,6 +3,7 @@
 //   寄親が出世すれば、功績が八割まで来ていれば一緒に引き上げられる。寄親が討たれる・家を離れると、新しい寄親が付く（親しさは初めから）。
 //   懇意（親しさ50）の侍大将以上には、屋敷で寄親の鞍替えを願い出られる（もとの寄親との親しさ−15）。寄親が同じ軍勢にいた合戦は、槍働きの功績が1.5倍（寄親が見ていた）。
 // 同輩: 同じ身分の家中の者を一人。槍働きの盤に味方の駒として出て（自分では動かせない）、首級・一番槍を奪い合う。勝ち負けで寄親の覚え（親しさ）が動く
+import { storyCast } from './story_guard';
 import { recordOn } from './ongaeshi';
 import { pushKumi } from './kumiev';
 import * as R from './rules';
@@ -133,7 +134,7 @@ export function yorikoMonth(s: GameState): string[] {
   for (const g of have) if (s.turn - ((KX.ykSince ??= {})[g.id] ?? s.turn) >= YORIKO.SOUR_AFTER && (H.rel[g.id] ?? 0) < YORIKO.SOUR_REL && !(KX.ykSour ??= []).includes(g.id) && rand(s) < YORIKO.SOUR_P) // 寄子になって半年たった者だけ { KX.ykSour.push(g.id); pushKumi(s, { k: 'yorikoSour', id: g.id }); }
   if (have.length >= 2 && rand(s) < YORIKO.QUARREL_P) pushKumi(s, { k: 'quarrel', a: have[0].id, b: have[1].id });
   if (have.length >= YORIKO.N) return out;
-  const cs = Object.values(s.generals).filter((g) => active(s, g, me.clan) && g.id !== L && g.id !== me.id && g.rank >= 2 && !g.kin && !g.liege && !g.yoriki && !(H.retainers ?? []).includes(g.id) && g.id !== H.yorioya && g.id !== H.rival && !H.yoriko!.includes(g.id) && surnameOf(g.name) !== surnameOf(me.name));
+  const cs = Object.values(s.generals).filter((g) => active(s, g, me.clan) && g.id !== L && g.id !== me.id && g.rank >= 2 && !g.kin && !g.liege && !g.yoriki && !(H.retainers ?? []).includes(g.id) && g.id !== H.yorioya && g.id !== H.rival && !storyCast(s, g.id) && !H.yoriko!.includes(g.id) && surnameOf(g.name) !== surnameOf(me.name));
   cs.sort((a, b) => (a.loc === me.loc ? 0 : 1) - (b.loc === me.loc ? 0 : 1) || a.rank - b.rank || (b.bra + b.lea) - (a.bra + a.lea));
   for (const g of cs.slice(0, YORIKO.N - have.length)) { H.yoriko.push(g.id); (KX.ykSince ??= {})[g.id] = s.turn; if (!(KX.ykGreeted ??= []).includes(g.id) && s.turn - (KX.ykGreetAt ?? -99) >= YORIKO.GREET_EVERY) { KX.ykGreeted.push(g.id); KX.ykGreetAt = s.turn; pushKumi(s, { k: 'yoriko', id: g.id }); } out.push(`${g.name}（${RANK_OF(g.rank)}）が寄子に付いた。手柄を見て推挙してやれば、恩を感じる。`); }
   return out;

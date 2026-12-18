@@ -12,7 +12,7 @@ import { addMerit } from './ranks';
 import * as R from './rules';
 import { clanCastles, garrisonMax } from './state';
 import type { GameState } from './types';
-import { inStory } from './shikumi';
+import { inStory, syncStorySteps } from './shikumi';
 
 export interface StoryEvent { id: string; beats: Beat[]; apply?: (s: GameState) => string[]; reset?: string }
 type Ev = { id: string; beats: Beat[] | ((s: GameState) => Beat[]); due: (s: GameState) => boolean; when: string; at?: (s: GameState) => number; apply?: (s: GameState) => string[]; reset?: string };
@@ -84,11 +84,12 @@ export function storyDue(s: GameState): StoryEvent | null {
   if (!H || !inStory(s) || H.over) return null;
   const done = (H.storyDone ??= []);
   if (done.includes('katoku')) H.ie ??= newIe(); // 家督のあとは前田家を持つ（前の版の保存にも）
+  syncStorySteps(s); // 前の版の保存にも段を付ける
   for (const e of ACT2) {
     if (done.includes(e.id)) continue;
     if (e.id === 'saimotase' && done.includes('ryo')) { done.push(e.id); continue; }
     if (!e.due(s)) return null; // 順番どおりに
-    done.push(e.id);
+    done.push(e.id); syncStorySteps(s);
     return { id: e.id, beats: typeof e.beats === 'function' ? e.beats(s) : e.beats, apply: e.apply, reset: e.reset };
   }
   return null;

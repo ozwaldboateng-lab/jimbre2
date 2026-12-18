@@ -28,6 +28,7 @@ if (rb) {
   console.log('大名の画面', inDaimyo, await p.$eval('#stats', (e) => e.textContent.replace(/\s+/g, ' ').slice(0, 100)).catch(() => ''));
   await p.screenshot({ path: `${S}/s4-ryo.png` });
   await p.evaluate(() => document.querySelector('#modal:not([hidden]) [data-act="close"]')?.click());
+  { const sc = await theater(); if (sc.length) console.log('大名の画面の場面', sc.slice(0, 2).join(' / ')); } /* 第14段: 命の束の首尾などの場面が重なることがある */
   await p.click('#btn-end').catch((e) => console.log('end', e.message.slice(0, 80)));
   for (let k = 0; k < 120; k++) { await p.waitForTimeout(300); if (!(await p.$eval('#battle', (e) => e.hidden).catch(() => true))) { await p.click('#bt-auto').catch(() => {}); await p.waitForTimeout(800); await p.click('[data-bact="leave"]').catch(() => {}); } if (await p.evaluate(() => !document.getElementById('hero')?.hidden)) break; if (await p.$('#story:not([hidden]) .st-scene')) await theater(); }
   console.log('戻った', await p.evaluate(() => !document.getElementById('hero')?.hidden), await p.$eval('#hero .hr-say', (e) => e.textContent.replace(/\s+/g, ' ').slice(0, 120)).catch(() => ''));

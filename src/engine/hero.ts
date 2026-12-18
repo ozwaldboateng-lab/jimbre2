@@ -45,7 +45,7 @@ import { captureCastle, nearestOwnCastle } from './ops';
 import { addLog, castleAt, castleKoku, clanCastles, clanName, garrisonMax, hostile, learnCastle, rand } from './state';
 import { setGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
-import { opens, inStory } from './shikumi';
+import { opens, inStory, syncStorySteps } from './shikumi';
 
 export type QuestKind = 'fushin' | 'teisatsu' | 'choryaku' | 'shutsujin' | 'kenkin' | 'kenjo' | 'tsukaiban' | 'monomi' | 'toyo' | 'kouryaku' | 'joban' | 'negaeri' | 'zeriai'; // kenkin 献金（金を納める）・kenjo 献上（進物を納める）
 export interface Quest { from?: string; sub?: 'scout' | 'youchi' | 'toride'; kind: QuestKind; castle: number; need: number; done: number; until: number; ok?: boolean; note?: string; army?: number; target?: string; joined?: boolean; proxy?: string; proxyAt?: number } // proxy: 遣わした家臣 // target: 登用する浪人。joined: 攻略の軍勢に加わったか
@@ -680,6 +680,7 @@ function chased(s: GameState, text: string): Act {
 // ───────── 月の終わり（3旬が過ぎたら、大名たちの1か月の前に） ─────────
 export function heroMonth(s: GameState): string[] {
   { const L = lordOf(s); if (L && L.clan && L.status !== 'captive' && s.castles[L.loc]?.owner !== L.clan) { const h = nearestOwnCastle(s, L.clan, s.castles[L.loc]?.hex ?? 0); if (h) L.loc = h.i; } } // 主君の居所が他家の城のままなら、自家の城へ（古い保存の直し）
+  syncStorySteps(s); /* 物語の段を場面に合わせる（第十四段） */
   const out: string[] = [...storyGuard(s)];
   const H = s.hero!, me = heroOf(s)!;
   if (!me || me.status === 'dead') return out;

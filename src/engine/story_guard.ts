@@ -4,3 +4,5 @@ export const STORY_PROTECT: Record<string, number> = { // id → 史実の没年
   maeda_toshiie: 1599, oda_nobunaga: 1582, shibata_katsuie: 1583, ikeda_tsuneoki: 1584, sassa_narimasa: 1588, kinoshita_tokichiro: 1598, maeda_toshimasu: 1612, fuwa_mitsuharu: 1580, tokugawa_ieyasu: 1616,
 };
 export const storyProtected = (s: GameState, id: string) => !!s.hero?.story && (STORY_PROTECT[id] ?? 0) > s.year;
+// 物語の筋で動く人物（寄子・与力の割り当てなどで主人公の下に付けない）。没年の守りと同じ顔ぶれに、前田の一門を足す
+export const storyCast = (s: GameState, id: string) => !!s.hero?.story && (id in STORY_PROTECT || id.startsWith('maeda_'));
