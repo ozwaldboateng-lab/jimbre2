@@ -22,6 +22,11 @@ const rest = async () => { const r = await p.$('#hero [data-h="rest"]'); if (!r)
 await clear();
 await p.click('#hero [data-h="jin-open"]').catch(() => {}); await p.waitForTimeout(150); await p.click('#hero [data-h="lead"]'); await p.waitForTimeout(150); { const dh = await p.$eval('#hero .hr-dlg', (e) => e.textContent.replace(/\s+/g, ' ').slice(0, 160)).catch(() => ''); console.log('出陣の窓', dh); if (!/主君の加勢|出払って/.test(dh)) errors.push('出陣の窓に主君の加勢の知らせがない'); } await p.click('#hero [data-h="lead-go"]').catch(() => {}); /* 出陣の窓 */ await p.waitForTimeout(300); await clear();
 console.log('出陣', JSON.stringify(await st()));
+// 率いる軍勢で足軽を雇う（第17段の続き）
+{ await clear(); const ab = await p.$('#hero [data-h="lead-ashi"]'); const at = ab ? await ab.evaluate((e) => ({ dis: e.disabled, t: e.textContent })) : null; console.log('足軽の札', JSON.stringify(at));
+  if (!ab) errors.push('率いる軍勢に「足軽を雇う」がない');
+  else if (!at.dis) { const t0 = await p.evaluate(() => window.__hero.armies[window.__hero.hero.leads]?.troops); await ab.click(); await p.waitForTimeout(300); const t1 = await p.evaluate(() => window.__hero.armies[window.__hero.hero.leads]?.troops); console.log('足軽を雇った', t0, '→', t1, (await say()).slice(0, 60)); if (!(t1 > t0)) errors.push('足軽を雇っても兵が増えない'); await clear(); }
+  if (!(await p.$('#hero [data-h="lead-wari"]'))) errors.push('率いる軍勢に「城兵を割いて加える」がない'); }
 let done = false, battles = 0;
 for (let i = 0; i < 40 && !done; i++) {
   await clear(); if (await battle()) { battles++; await clear(); }

@@ -72,21 +72,21 @@ function soudoinMonth(s: GameState) {
 
 // ───────── 城兵を割く ─────────
 export const homeOf = (s: GameState, a: Army): Castle | null => { const c = castleAt(s, a.hex); if (c && c.owner === a.clan) return c; for (const j of NEIGHBORS[a.hex]) { const x = castleAt(s, j); if (x && x.owner === a.clan) return x; } return null; };
-export function wariRoom(s: GameState, a: Army): number {
-  const c = homeOf(s, a); if (!c || a.ikki || A(a).yohei) return 0;
+export function wariRoom(s: GameState, a: Army, at?: Castle): number {
+  const c = at ?? homeOf(s, a); if (!c || a.ikki || A(a).yohei) return 0;
   return Math.max(0, Math.min(Math.round(c.garrison - garrisonMax(c) * DOIN.WARI_KEEP), maxTroops(s, a) - a.troops));
 }
-export function wariBlock(s: GameState, a: Army): string | null {
-  const c = homeOf(s, a); if (!c) return '自分の城か、その隣にいるときだけ';
+export function wariBlock(s: GameState, a: Army, at?: Castle): string | null {
+  const c = at ?? homeOf(s, a); if (!c) return '自分の城か、その隣にいるときだけ';
   if (a.ikki || A(a).yohei) return 'この隊には加えられない';
   if (besieged(s, c)) return `${c.name}は囲まれている`;
   const w = (c as KX).wariAt; if (w !== undefined && s.turn - w < DOIN.WARI_REST) return `${c.name}の城兵はもう割いた（${DOIN.WARI_REST - (s.turn - w)}か月後にまた）`;
-  if (wariRoom(s, a) < DOIN.WARI_MIN) return maxTroops(s, a) - a.troops < DOIN.WARI_MIN ? '隊の兵はもう上限に近い' : `${c.name}の城兵に余りがない（半分は残す）`;
+  if (wariRoom(s, a, c) < DOIN.WARI_MIN) return maxTroops(s, a) - a.troops < DOIN.WARI_MIN ? '隊の兵はもう上限に近い' : `${c.name}の城兵に余りがない（半分は残す）`;
   return null;
 }
-export function wari(s: GameState, a: Army): number {
-  if (wariBlock(s, a)) return 0;
-  const c = homeOf(s, a)! as KX, n = wariRoom(s, a);
+export function wari(s: GameState, a: Army, at?: Castle): number {
+  if (wariBlock(s, a, at)) return 0;
+  const c = (at ?? homeOf(s, a))! as KX, n = wariRoom(s, a, c);
   c.garrison -= n; a.troops += n; c.wariAt = s.turn; c.chian = Math.max(0, c.chian - DOIN.WARI_CHIAN);
   return n;
 }

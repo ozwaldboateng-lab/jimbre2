@@ -10,6 +10,8 @@ import * as R from './rules';
 import { castleAt, garrisonMax, hexOwner, hostile, occupancy, rand } from './state';
 import { tierOf } from './ladder';
 import { kaseiOf, kouryakuUntil } from './kouryaku';
+import { ashiRoom, hireAshi } from './money';
+import { homeOf, wari, wariBlock, wariRoom } from './doin';
 import { addKura, azuFront, hasKura, kuraGold } from './ryo';
 import type { Army, Castle, GameState } from './types';
 
@@ -257,3 +259,43 @@ export function negai(s: GameState, ci: number): Act {
   }
   return { ok: true, who: L.id, line: `${c.name}は、まだ時期ではない。……待て。`, text: `出陣の願いは退けられた（見込み${Math.round(p * 100)}%）。来月また願い出られる。` };
 }
+
+// ───────── 率いる軍勢の兵を増やす（第17段の続き）: 足軽を雇う・自分の城の城兵を割く ─────────
+// 足軽: 自家の城か隣にいる時、一度に500人まで。雇い代（1人3貫）は自分の金から（方面軍団長は方面の蔵から先に）。給金は主家の扶持（家の蔵）から
+const purse = (s: GameState) => s.hero!.gold + (azuFront(s) ? kuraGold(s) : 0);
+function withPurse<T>(s: GameState, a: Army, f: () => T): { r: T; spent: number } {
+  const C = s.clans[a.clan], g0 = C.gold, p0 = purse(s); C.gold = p0;
+  try { const r = f(); return { r, spent: p0 - C.gold }; } finally { C.gold = g0; }
+}
+export function heroAshiRoom(s: GameState): number { const a = leading(s); return a ? withPurse(s, a, () => ashiRoom(s, a)).r : 0; }
+export function heroAshiBlock(s: GameState): string | null {
+  const a = leading(s); if (!a) return '軍勢を率いている時だけ';
+  if (!(castleAt(s, a.hex)?.owner === a.clan || NEIGHBORS[a.hex].some((j) => castleAt(s, j)?.owner === a.clan))) return '自家の城か、その隣にいる時だけ';
+  if (purse(s) < R.ASHI_HIRE * 100) return `金が足りない（百人で${R.ASHI_HIRE * 100}貫）`;
+  if (heroAshiRoom(s) <= 0) return '兵はもう上限まで足軽にした';
+  return null;
+}
+export function heroHireAshi(s: GameState): Act {
+  const why = heroAshiBlock(s); if (why) return { ok: false, text: why };
+  const a = leading(s)!, H = s.hero!;
+  const { r: n, spent } = withPurse(s, a, () => hireAshi(s, a, R.ASHI_STEP));
+  if (!n) return { ok: false, text: '足軽を雇えなかった' };
+  const fromKura = azuFront(s) ? Math.min(spent, kuraGold(s)) : 0;
+  if (fromKura) addKura(s, -fromKura); H.gold -= spent - fromKura; H.jun++;
+  return { ok: true, text: `足軽${n}人を雇い入れた（${spent}貫${fromKura ? `・方面の蔵から${fromKura}貫` : ''}）。軍勢は兵${a.troops.toLocaleString('ja-JP')}、うち足軽${Math.round(a.troops * (a.ashi ?? 0)).toLocaleString('ja-JP')}。給金は主家の扶持から出る。` };
+}
+// 城兵を割く: 自分の城（城下の城・自分の領の城）に限る。主家の城の城兵は割けない
+// 軍勢のいるマスか隣の、自分の城（城下の城・自分の領の城）
+const myHome = (s: GameState, a: Army) => { const ids = new Set(leadFrom(s).map((x) => x.i)); return [a.hex, ...NEIGHBORS[a.hex]].map((h) => castleAt(s, h)).find((c) => c && ids.has(c.i)) ?? null; };
+export function heroWariBlock(s: GameState): string | null {
+  const a = leading(s); if (!a) return '軍勢を率いている時だけ';
+  const c = myHome(s, a); if (!c) { const h = homeOf(s, a); return h ? `${h.name}は自分の城ではない（城兵を割けるのは自分の城だけ）` : '自分の城か、その隣にいる時だけ'; }
+  return wariBlock(s, a, c);
+}
+export const heroWariRoom = (s: GameState) => { const a = leading(s), c = a ? myHome(s, a) : null; return a && c ? wariRoom(s, a, c) : 0; };
+export function heroWari(s: GameState): Act {
+  const why = heroWariBlock(s); if (why) return { ok: false, text: why };
+  const a = leading(s)!, c = myHome(s, a)!, n = wari(s, a, c); s.hero!.jun++;
+  return { ok: true, text: `${c.name}の城兵${n}人を軍勢に加えた（城兵は半分を残す・${c.name}の治安が少し下がった）。軍勢は兵${a.troops.toLocaleString('ja-JP')}。` };
+}
+

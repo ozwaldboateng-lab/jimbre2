@@ -487,6 +487,8 @@ function spotsRaw(st: GameState) {
     ${st.hero!.order !== undefined ? `<p class="hr-note"><b>出陣を命じてある</b>（${esc(castleAt(st, st.hero!.order)?.name ?? '敵の軍勢')}）。陣中で過ごせば、月の終わりに合戦となる。</p>` : st.hero!.quest?.kind === 'kouryaku' && st.hero!.quest.done >= st.hero!.quest.need ? `<p class="hr-note"><b>主命を果たした</b>（${esc(st.castles[st.hero!.quest.castle].name)}は落ちた）。軍勢を解き、主君の城へ登城して報告すれば褒美が出る。</p><button class="hr-spot main" data-h="disband"><b>軍勢を解いて報告へ</b><span>兵は近くの城へ、手勢は家へ戻す（1旬）。そのあと主君の城へ</span></button>` : ld.routed ? (() => { const hc = HA.homeCastle(st); return `<p class="hr-note"><b>軍勢が崩れている</b>（士気${ld.morale.toFixed(2)}）。合戦に敗れ、士気が0.5に戻るまで攻めかかれない。自家の城では月に0.15ずつ戻るが、敵地では下がる。</p>${hc && hc.hex !== ld.hex ? `<button class="hr-spot main" data-h="retreat"><b>${esc(hc.name)}へ引き上げる</b><span>いちばん近い自家の城へ退いて立て直す（1旬）</span></button>` : ''}`; })() : st.hero!.quest?.kind === 'kouryaku' ? (() => { const qc = st.castles[st.hero!.quest!.castle], adj = attackTargets(st, ld).some((x) => x.hex === qc.hex); return `<button class="hr-spot main" data-h="advance" data-id="${qc.i}"><b>${adj ? `${esc(qc.name)}を攻める` : `${esc(qc.name)}へ進む`}</b><span>${adj ? '隣まで来た。出陣を命じる（月の終わりに合戦）' : '攻略の城へ、今月の足の分だけ近づく'}</span></button>`; })() : ''}
     ${GG.targetCastle(st) ? (() => { const w = GG.gungiBlock(st); return `<button class="hr-spot main" data-h="gungi-open" ${w ? 'disabled' : ''}><b>軍議を開く</b><span>${w ? esc(w) : `${esc(GG.targetCastle(st)!.name)}の攻め方を決める（力攻め・兵糧攻め・調略・夜討ち。1旬・月に一度）${st.hero!.hyoro ? '。いま兵糧攻めで囲んでいる' : ''}`}</span></button>`; })() : ''}
     <button class="hr-spot" data-h="pane" data-id="tabi"><b>地図で軍勢を動かす</b><span>行き先・出陣先を選ぶ</span></button>${cmdBtn}
+    ${(() => { const w = HA.heroAshiBlock(st); return `<button class="hr-spot" data-h="lead-ashi" ${w ? 'disabled' : ''}><b>足軽を雇う</b><span>${w ? esc(w) : `${HA.heroAshiRoom(st).toLocaleString('ja-JP')}人・${(HA.heroAshiRoom(st) * R.ASHI_HIRE).toLocaleString('ja-JP')}貫（自分の金から。1旬）`}</span></button>`; })()}
+    ${(() => { const w = HA.heroWariBlock(st); return `<button class="hr-spot" data-h="lead-wari" ${w ? 'disabled' : ''}><b>城兵を割いて加える</b><span>${w ? esc(w) : `${HA.heroWariRoom(st).toLocaleString('ja-JP')}人（自分の城の城兵。半分は残す。1旬）`}</span></button>`; })()}
     <button class="hr-spot" data-h="rest"><b>陣中で過ごす</b><span>1旬。月の終わりに軍勢が動き、合戦が起きる</span></button>
     <button class="hr-spot dim" data-h="disband"><b>軍勢を解く</b><span>兵は近くの城へ、手勢は家へ戻す</span></button>`;
   const a = H.inArmy(st);
@@ -1310,6 +1312,8 @@ function onClick(e: Event) {
   if (h === 'lead-go') { recenter = true; const st = s; void act(() => HA.lead(st, leadOpt), 'town').then(() => { const bs = kakeOn() && theater && HA.leading(st) ? KK.shutsujinBeats(st) : []; if (bs.length) theater!(bs, () => { save(); if (!ronAfter(st)) render(); }, chooser(st), opt(st)); }); return; } // 出陣: 総大将として号令を選ぶ
   if (h === 'retreat') { recenter = true; void act(() => HA.retreat(s!), 'town'); return; }
   if (h === 'advance') { recenter = true; void act(() => HA.advance(s!, +id), 'town'); return; }
+  if (h === 'lead-ashi') { void act(() => HA.heroHireAshi(s!), 'jinmaku'); return; }
+  if (h === 'lead-wari') { void act(() => HA.heroWari(s!), 'jinmaku'); return; }
   if (h === 'disband') { void act(() => HA.disband(s!), 'town', true); return; }
   if (h === 'selfcmd') { s.hero!.selfCommand = !s.hero!.selfCommand; save(); render(); return; }
   if (h === 'ryo-open') { dlg = id === '' ? { kind: 'ryo' } : { kind: 'ryo', id: +id }; ryoMsg = ''; say = null; render(); showDlg(); return; }
