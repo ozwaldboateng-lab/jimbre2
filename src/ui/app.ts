@@ -33,6 +33,7 @@ import { canPlot, capital, checkVictory, doPlot, naioActive, plotChance, disband
 import * as R from '../engine/rules';
 import { migrateMap, newGame } from '../engine/setup';
 import { dismiss, dismissBlock, fillArmy, fillBlock, replaceBlock, replaceMain, reshuffleAt } from '../engine/reorg';
+import * as DO from '../engine/doin';
 import { afterCampEdit, armyOrCamp, campBlock, campsAt, campsOf, dismissFromCamp, dissolveCamp, formCamp, JB, muster, musterBlock, toCamp } from '../engine/jinbure';
 import { FUSHIN_COST, fushin, fushinBlock, genHex, govTrait, NINJA_COST, NINJA_NAME, NINJA_RANGE, ninjaBlock, ninjaChance, ninjaDo, ninjaHead, ninjaReach, setNinjaHead, TEA_COST, TEA_GUESTS, TEA_ON, teaBlock, teaCeremony, teaGrade, traitName, traitOf, type NinjaAct } from '../engine/traits';
 import { TRAIT_NOTE } from '../data/traits';
@@ -774,6 +775,7 @@ function armyPanel(a: Army | undefined) {
     : '');
   if (!show) parts.push('<p class="hint">未交戦の武将は能力が分からない。一度戦えば判明する。</p>');
   parts.push(troopMeter(mine ? a.troops : Math.round(a.troops / 100) * 100, maxTroops(st, a)));
+  if (mine && (DO.teoiOf(a) || DO.yoheiOf(a))) parts.push(`<dl class="kv">${DO.teoiOf(a) ? `<dt>手負い</dt><dd>${fmt(DO.teoiOf(a))}人<span class="hint" style="margin:0">（傷が癒えれば隊に戻る）</span></dd>` : ''}${DO.yoheiOf(a) ? `<dt>傭兵</dt><dd>${DO.BAND[DO.yoheiOf(a)!.band].name}　約束はあと${Math.max(0, DO.yoheiOf(a)!.until - st.turn)}か月</dd>` : ''}</dl>`);
   parts.push(`<dl class="kv"><dt>練度</dt><dd>${show || mine ? `${Math.round(drillOf(a))}<span class="hint" style="margin:0">（上限${Math.round(R.drillCap(a.ashi ?? 0))}・攻防×${R.drillMult(drillOf(a)).toFixed(2)}）</span>` : '？'}</dd>${mine ? `<dt>足軽</dt><dd>${fmt(ashiOf(a))}人<span class="hint" style="margin:0">（残りは農兵）</span></dd>` : ''}</dl>`);
   if (a.cannon) parts.push(`<dl class="kv"><dt>大筒</dt><dd>${a.cannon}門（攻城で城門を撃つ）</dd></dl>`);
   if (a.guns || mine) parts.push(`<dl class="kv"><dt>鉄砲</dt><dd>${mine ? `${fmt(a.guns ?? 0)} / ${fmt(gunCap(a))}丁` : (a.guns ?? 0) >= R.GUN_MIN_UNIT ? 'あり' : 'なし'}${(a.guns ?? 0) >= R.GUN_MIN_UNIT ? '（合戦で鉄砲隊になる）' : ''}</dd></dl>`);
@@ -818,6 +820,7 @@ function armyPanel(a: Army | undefined) {
     if (nearOwn && (a.guns ?? 0) > 0) acts.push(`<button class="act" data-act="unarm-guns">鉄砲を蔵へ戻す</button>`);
     if (nearOwn && (st.clans[st.player].cannon ?? 0) > 0 && (a.cannon ?? 0) < R.CANNON_MAX) acts.push(`<button class="act" data-act="arm-cannon">大筒を持たせる（蔵${st.clans[st.player].cannon}門）</button>`);
     if (nearOwn && (a.cannon ?? 0) > 0) acts.push(`<button class="act" data-act="unarm-cannon">大筒を蔵へ戻す</button>`);
+    if (nearOwn && !DO.yoheiOf(a)) { const why = DO.wariBlock(st, a); acts.push(`<button class="act" data-act="wari" ${why ? `disabled title="${esc(why)}"` : ''}>城兵を割いて加える${why ? '' : `（${fmt(DO.wariRoom(st, a))}人）`}</button>`); }
     const room = ashiRoom(st, a);
     if (room > 0) acts.push(`<button class="act" data-act="hire-ashi">足軽を雇う（${fmt(room)}人・${fmt(room * R.ASHI_HIRE)}貫）</button>`);
     if (inOwn) acts.push(`<button class="act" data-act="disband">解散</button>`);
@@ -895,9 +898,15 @@ function castleCard(c: Castle) {
     ${tiles}${pills.length ? `<div class="cpills">${pills.join('')}</div>` : ''}${outlook}${shioki}${links}`;
 }
 
+// 傭兵（第17段・doin.ts）: 自分の城で雇う
+function yoheiHtml(c: Castle) {
+  const st = s!; if (st.over || RY.isRyoshu(st)) return '';
+  const bs = (['saika', 'ronin'] as DO.Band[]).map((b) => { const B = DO.BAND[b], why = DO.yoheiBlock(st, st.player, c, b); return `<button class="act" data-act="yohei" data-id="${b}" ${why ? `disabled title="${esc(why)}"` : ''}>${B.name}を雇う（${fmt(B.troops)}人${B.guns ? `・鉄砲${fmt(B.guns)}` : ''}・${fmt(DO.yoheiCost(b))}貫）</button>`; }).join('');
+  return `<div class="est" style="margin-top:6px">傭兵</div><div class="actions">${bs}</div><p class="hint">${DO.DOIN.YOHEI_MONTHS}か月の約束で雇う（${DO.DOIN.YOHEI_MAX}組まで）。動員上限は使わない。給金は毎月 雑賀衆1人${DO.BAND.saika.wage}貫・牢人衆${DO.BAND.ronin.wage}貫。払えなければ去る。いま${DO.yoheiArmies(st, st.player).length}組。</p>`;
+}
 function castlePanel(c: Castle) {
   const st = s!;
-  if (c.owner === st.player) return castleCard(c);
+  if (c.owner === st.player) return castleCard(c) + yoheiHtml(c);
   const parts = [castleCard(c)];
     if (c.owner && treatyOf(st, st.player, c.owner)) parts.push(`<div><span class="pill good">${treatyOf(st, st.player, c.owner)!.kind === 'marriage' ? '婚姻' : '同盟'}を結んだ家の城</span></div>`);
     if (naioActive(st, c, st.player)) parts.push(`<div><span class="pill good">内応あり（${turnLabel(c.naio!)}まで）</span></div><p class="hint">攻城戦では外門が一つ開き、城兵の士気が${R.NAIO_MORALE}下がった状態で始まる。</p>`);
@@ -1049,6 +1058,7 @@ function onPanelClick(e: Event) {
     if (act === 'to-camp') { if (toCamp(st, a)) { toast(`${st.generals[a.main].name}隊が陣払いした`); select({ kind: 'none' }); refresh(); } return; }
     if (act === 'open-fronts') { if (frontOfArmy(st, a)) openMenu('jinji', 'fronts'); else openMenu('naisei', 'deleg'); return; }
     if (act === 'disband') { disband(st, a); select({ kind: 'none' }); return; }
+    if (act === 'wari') { const c0 = DO.homeOf(st, a), n = DO.wari(st, a); if (n) toast(`${c0?.name ?? '城'}の城兵${fmt(n)}人を${st.generals[a.main].name}隊に加えた（${c0?.name ?? ''}の治安−${DO.DOIN.WARI_CHIAN}）`); select({ kind: 'army', id: a.id }); return; }
     if (act === 'hire-ashi') { const n = hireAshi(st, a, R.ASHI_STEP); if (n) toast(`${st.generals[a.main].name}隊に足軽${fmt(n)}人を雇った`); select({ kind: 'army', id: a.id }); return; }
     if (act === 'arm-guns') { armGuns(st, a, gunCap(a)); toast(`${st.generals[a.main].name}隊に鉄砲${fmt(a.guns ?? 0)}丁を持たせた`); select({ kind: 'army', id: a.id }); return; }
     if (act === 'unarm-guns') { armGuns(st, a, -(a.guns ?? 0)); select({ kind: 'army', id: a.id }); return; }
@@ -1060,6 +1070,7 @@ function onPanelClick(e: Event) {
     if (act === 'focus-castle') { const me = st.clans[st.player]; me.focus = me.focus === c.i ? null : c.i; toast(me.focus === c.i ? `${c.name}を予算の重点にした（治水・施しの半分を先に回す）` : '重点の城を解いた'); select({ kind: 'castle', i: c.i }); return; }
     if (act === 'pick-governor') { picker = 'governor'; renderPanel(); return; }
     if (act === 'pick-plot') { picker = 'plot'; renderPanel(); return; }
+    if (act === 'yohei') { const b = (btn.dataset.id ?? 'ronin') as DO.Band, a = DO.hireYohei(st, st.player, c, b); if (a) { toast(`${DO.BAND[b].name}${fmt(a.troops)}人を雇い入れた（来月から動ける）`); view.flashHex(a.hex); } refresh(); renderPanel(); return; }
     if (act === 'ikki') { const a = raiseIkki(st, st.player, c); if (a) { toast(`${c.name}で一揆が起きた（評定終了で攻めかかる）`); view.flashHex(a.hex); } refresh(); select({ kind: 'castle', i: c.i }); return; }
     if (act === 'plot') {
       const g = st.generals[($('sel-plot') as HTMLSelectElement).value];
@@ -1982,7 +1993,8 @@ const TABS: Record<string, (st: GameState) => string> = {
     const toHarvest = (R.HARVEST_MONTH - st.month + 12) % 12 || 12;
     const lasts = upkeep > 0 ? Math.floor(me.food / upkeep) : Infinity;
     const troops = `<dl class="kv"><dt>兵</dt><dd>${fmt(field + camp)}人（出陣 ${fmt(field)}・名簿 ${fmt(camp)}${ashi ? `・うち足軽 ${fmt(ashi)}` : ''}）</dd>
-      <dt>動員上限</dt><dd>${fmt(cap)}人　補充はこの${me.mobilize ?? R.MOBILIZE_DEFAULT}%＝${fmt(mcap)}人まで</dd>
+      <dt>動員上限</dt><dd>${fmt(cap)}人　補充は${DO.soudoinOn(st, st.player) ? `<b>総動員で${Math.round(R.SOU_CAP * 100)}%</b>` : `この${me.mobilize ?? R.MOBILIZE_DEFAULT}%`}＝${fmt(mcap)}人まで</dd>
+      <dt>総動員</dt><dd>${(() => { const why = DO.soudoinBlock(st, st.player); return `<button class="mini" data-act="soudoin" ${why || RY.isRyoshu(st) ? `disabled title="${esc(why ?? '主家が決める')}"` : ''}>総動員を触れる</button><span class="hint" style="margin:0">　${why ? esc(why) : `${DO.DOIN.SOU_MONTHS}か月、補充の上限を動員上限の${Math.round(R.SOU_CAP * 100)}%に・補充1.5倍。出陣の農兵が増えるほど治安と収穫が減る。明けて${DO.DOIN.SOU_REST}か月は出せない`}</span>`; })()}</dd>
       <dt>動員率</dt><dd>${Math.round(rate * 100)}%（出陣中の農兵）${drop ? `<span class="warn">　治安 毎月−${drop.toFixed(1)}</span>` : '<span class="hint" style="margin:0">　治安は下がらない</span>'}</dd>
       <dt>兵糧</dt><dd>${fmt(me.food)}石　月−${fmt(upkeep)}石${upkeep ? `（${lasts === Infinity ? '' : lasts >= toHarvest ? `収穫まで${toHarvest}か月もつ` : `<span class="warn">${lasts}か月で尽きる（収穫まで${toHarvest}か月）</span>`}）` : ''}</dd>
       <dt>十月の収穫</dt><dd>見込 ${fmt(harvest)}石${loss >= 0.01 ? `<span class="warn">（農繁期の出陣で−${Math.round(loss * 100)}%）</span>` : ''}</dd></dl>`;
@@ -2845,6 +2857,7 @@ const TABS: Record<string, (st: GameState) => string> = {
     `金（貫）は城の商業値から毎月入る。商業値＝石高×${R.COM_PER_KOKU}＋要所の上乗せ（堺・京・博多・津島など）、商業の開発度は商業担当の奉行が上げる。調略・外交・在野の登用は金で払う。「商い」で兵糧の売買・鉄砲・名物を扱う。`,
   ]) + `<h3 class="sect-h" id="help-g2">軍事</h3>` + helpList([
     `練度と足軽: 部隊には練度があり、自城の近くで過ごすと上がり、農兵を補充すると下がる。足軽（常備兵）は金で雇い（1人${R.ASHI_HIRE}貫、給金 月${R.ASHI_WAGE}貫）、練度を100まで上げられ、季節を問わない。農繁期（田植え・刈り入れ）に農兵を領外へ出すと秋の収穫が減る。詳しくは「軍事」の部隊。`,
+    `兵を増やす手立て: 手負い（合戦で減った兵の一部は手負いになり、${DO.DOIN.TEOI_MONTHS}か月で隊に戻る。勝てば${Math.round(DO.DOIN.TEOI_WIN * 100)}%・負ければ${Math.round(DO.DOIN.TEOI_LOSE * 100)}%。壊乱・四散の分は戻らない）。総動員（「内政」の兵と兵糧から。${DO.DOIN.SOU_MONTHS}か月、補充の上限を動員上限の${Math.round(R.SOU_CAP * 100)}%に・補充1.5倍。出陣の農兵が多いほど治安と収穫が減り、明けて${DO.DOIN.SOU_REST}か月は出せない）。城兵を割く（自城か隣の部隊に、城兵の半分を残して残りを加える。城ごとに${DO.DOIN.WARI_REST}か月に一度・治安−${DO.DOIN.WARI_CHIAN}）。傭兵（自分の城の画面から。雑賀衆は鉄砲撃ち・牢人衆は数。${DO.DOIN.YOHEI_MONTHS}か月の約束で動員上限を使わない）。`,
     `軍団の編成（「軍事」の陣立て）: 当主・宿老の下に侍大将、その下に足軽大将、その下に足軽組頭を、それぞれ${R.CORPS_CHILDREN}人まで置ける。兵数の上限＝主将の上限×${R.CORPS_MAIN_TROOP}＋傘下の武将それぞれの上限×${R.CORPS_SUB_TROOP}。合戦では主将と主将のすぐ下の武将が隊を率いる。軍団が戦えば傘下の全員に功績が入る。`,
   ]) + `<h3 class="sect-h" id="help-g3">人事</h3>` + helpList([
     '年齢と病: 武将は年を取る。25歳までは毎年伸び、56歳から武勇、60歳から統率、68歳から知略が毎年下がる。寿命はなく、病にかかったときだけ死ぬ。病は年を取るほどかかりやすく、重くなる（1〜5か月続き、その間は毎月亡くなるおそれがある）。',
@@ -3446,6 +3459,7 @@ function onModalClick(e: Event) {
   if (act === 'vmore') { vasFilter.page++; reopen(); return; }
   if (act === 'cast-filter') { castFilter = id; reopen(); return; }
   if (act === 'army-filter') { armyFilter = id; reopen(); return; }
+  if (act === 'soudoin') { const why = DO.soudoin(st, st.player); toast(why ?? `総動員を触れた（${DO.DOIN.SOU_MONTHS}か月）`); refresh(); reopen(); return; }
   if (act === 'tax') { setTax(st, st.player, id as Tax); toast(`年貢の率を${TAX[id as Tax].name}にした`); refresh(); reopen(); return; }
   if (act === 'inv-bulk') {
     const role = id as InvestRole;

@@ -12,6 +12,7 @@ import { initOn } from './on';
 import { TRAITS } from '../data/traits';
 import { castleDef, addLog, chron, pstats, learnCastle, allied, armyCombat, armyStats, castleAt, clanName, gen, hexOwner, hostile, noteClash, occupancy, rand } from './state';
 import { keeperOf } from './joshu';
+import { wound } from './doin';
 import type { Army, BattleReport, Castle, GameState } from './types';
 import type { Target } from './move';
 import type { Tactical } from './tactical';
@@ -201,6 +202,7 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
   s.clans[a.clan].lastWar = s.turn;
   attackers.forEach((x, k) => {
     x.troops = Math.round((A.troops * startTroops[k]) / totalT);
+    wound(s, x, startTroops[k] - x.troops, attackerWon ? true : defenderWon ? false : null); // 手負い（doin.ts）
     loseGuns(x, startTroops[k]);
     ikkiCasualty(s, x, startTroops[k] - x.troops);
     x.morale = A.morale; x.acted = true; x.mp = 0;
@@ -249,6 +251,7 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
     const d = t.army;
     const dBefore = d.troops;
     d.troops = D.troops; d.morale = D.morale;
+    wound(s, d, dBefore - d.troops, defenderWon ? true : attackerWon ? false : null);
     loseGuns(d, dBefore);
     ikkiCasualty(s, d, dBefore - d.troops);
     deathCheck(a, true);
@@ -374,6 +377,7 @@ export function applyTactical(s: GameState, t: Tactical): BattleReport {
     addLog(s, `${g.name}が合戦の最中に寝返り、${clanName(s, to)}家に仕えた。`, 'battle', from === s.player || to === s.player);
   }
   // 軍団の兵・士気・指揮官
+  const tloss: [Army, number, boolean][] = []; // 手負いの元（軍団・減った兵・攻め手か）
   for (const id of [...t.armiesA, ...t.armiesD]) {
     const army = s.armies[id];
     if (!army) continue;
@@ -382,6 +386,7 @@ export function applyTactical(s: GameState, t: Tactical): BattleReport {
     const troops = units.reduce((x, u) => x + u.troops, 0);
     ikkiCasualty(s, army, units.reduce((x, u) => x + (t.start[u.id] ?? 0), 0) - troops);
     const alive = units.filter((u) => u.troops > 0);
+    tloss.push([army, army.troops - Math.round(troops), t.armiesA.includes(id)]);
     army.troops = Math.round(troops);
     army.guns = units.filter((u) => u.role === 'gun').reduce((x, u) => x + Math.round(u.troops), 0);
     army.morale = alive.length ? Math.max(0.1, alive.reduce((x, u) => x + u.morale * u.troops, 0) / Math.max(1, troops)) : 0.1;
@@ -393,6 +398,7 @@ export function applyTactical(s: GameState, t: Tactical): BattleReport {
   }
 
   const attackerWon = t.over === 'A', defenderWon = t.over === 'D';
+  for (const [army, lost, isA] of tloss) if (s.armies[army.id]) wound(s, army, lost, (isA ? attackerWon : defenderWon) ? true : (isA ? defenderWon : attackerWon) ? false : null); // 手負い（doin.ts）
   const atkClan = t.attackerClan, defClan = t.defenderClan;
   const fallBack = (army: Army, enemy: string | null, from: number) => {
     const to = retreatHex(s, army, from);

@@ -53,7 +53,7 @@ export function unsetGov(s: GameState, c: Castle) {
 
 // 城主として任じてよい者（陪臣・主人公・一揆の頭・城番は外す）
 const CAN = ['free', 'governor', 'army', 'camp', 'bugyo', 'tsukai'];
-const eligible = (s: GameState, g: General, clan: string) => g.clan === clan && CAN.includes(g.status) && !g.liege && !g.ikki && s.hero?.id !== g.id && !isBanshu(g);
+const eligible = (s: GameState, g: General, clan: string) => g.clan === clan && CAN.includes(g.status) && !g.liege && !g.ikki && s.hero?.id !== g.id && !isBanshu(g) && !(g as General & { yohei?: string }).yohei; // 傭兵の頭は城主にしない（doin.ts）
 const posHex = (s: GameState, g: General) => (g.status === 'army' && g.army !== null && s.armies[g.army] ? s.armies[g.army].hex : s.castles[g.loc]?.hex);
 
 // 空いた城の城主の当て: 城にいる者（魅力の高い者から）→ 家中で一番近い者（部隊の大将でもよい）

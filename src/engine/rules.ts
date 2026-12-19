@@ -258,6 +258,7 @@ export const chianGov = (cha: number) => (cha - 40) / 20; // 城主の魅力: 80
 export const BUDGET_STEPS = [0, 5, 10, 20, 30, 50];
 export const MOBILIZE_STEPS = [50, 60, 70, 80, 90, 100];
 export const MOBILIZE_DEFAULT = 70;
+export const SOU_CAP = 1.2; // 総動員の間の補充の上限（動員上限の120%。doin.ts）
 export const CHISUI_COST = 30; // 治水1を上げる費用 = 基本石高×30貫
 export const HODO_COST = 10; // 施しで治安1を上げる費用 = 基本石高×10貫
 export const FOCUS_SHARE = 0.5; // 重点の城に先に回す割合

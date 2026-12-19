@@ -53,7 +53,7 @@ export function removeArmy(s: GameState, a: Army) {
 export function succession(s: GameState, clanId: string) {
   const clan = s.clans[clanId];
   const prev = clan.leader ? s.generals[clan.leader] : null;
-  const all = Object.values(s.generals).filter((g) => g.clan === clanId && !g.ikki && g.status !== 'dead' && g.status !== 'captive' && g.status !== 'ronin');
+  const all = Object.values(s.generals).filter((g) => g.clan === clanId && !g.ikki && !(g as { yohei?: string }).yohei && g.status !== 'dead' && g.status !== 'captive' && g.status !== 'ronin');
   if (!all.length) { eliminateClan(s, clanId, null); return; }
   // 跡継ぎ: 一門の子の世代（15歳以上年下）の年長者 → 一門 → 元服前の一門の子（幼君） → 家臣の中で人望のある者
   const child = (g: General) => !!g.kin && prev?.born !== undefined && g.born !== undefined && g.born - prev.born >= 15;

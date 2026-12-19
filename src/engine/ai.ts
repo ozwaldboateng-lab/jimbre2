@@ -23,6 +23,7 @@ import { afterCampEdit, AUTO, autoJinbure, campsAt, campsOf, formCamp } from './
 import { aiBudget } from './policy';
 import { isBanshu, isGov, setGov } from './joshu';
 import { aidCastle, KOURYAKU } from './kouryaku';
+import { aiDoin } from './doin';
 
 export function enemyNear(s: GameState, clan: string, hex: number, radius: number): number {
   let t = 0;
@@ -301,6 +302,7 @@ export async function runClanAI(s: GameState, clan: string) {
   if (!s.clans[clan].alive) return;
   organize(s, clan);
   decideStance(s, clan);
+  aiDoin(s, clan); // 総動員・傭兵・城兵を割く（第17段）
   const stance = s.clans[clan].stance;
   // 攻勢のときは、士気の落ちた部隊を陣払いせず酒宴で立て直す（平時は陣払いで家に帰す）
   if (stance === '攻勢') for (const a of clanArmies(s, clan)) if (!a.ikki && a.front === undefined) aiFeast(s, a);

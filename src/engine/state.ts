@@ -59,7 +59,7 @@ export const clanAshi = (s: GameState, clan: string) => clanArmies(s, clan).redu
 // 動員上限を使うのは農兵だけ（足軽は金で雇う）
 export const farmTroops = (s: GameState, clan: string) => clanTroops(s, clan) - clanAshi(s, clan);
 // 補充・AIの編成はこの人数まで（動員上限 × 動員目標）
-export const mobilizeCap = (s: GameState, clan: string) => Math.round((clanCapacity(s, clan) * (s.clans[clan].mobilize ?? R.MOBILIZE_DEFAULT)) / 100);
+export const mobilizeCap = (s: GameState, clan: string) => { const sou = (s.clans[clan] as { soudoin?: { until: number } }).soudoin; return Math.round(clanCapacity(s, clan) * (sou && s.turn < sou.until ? R.SOU_CAP : (s.clans[clan].mobilize ?? R.MOBILIZE_DEFAULT) / 100)); }; // 総動員の間は動員上限の120%（doin.ts）
 // 動員上限: 城ごとに 石高 × 治安で決まる人数
 export const clanCapacity = (s: GameState, clan: string) => Math.round(clanCastles(s, clan).reduce((t, c) => t + castleKoku(c) * R.manpowerPer(c.chian ?? R.CHIAN_START), 0) * TAX_CAP[s.clans[clan]?.tax ?? 'mid']);
 const TAX_CAP = { low: 1.1, mid: 1, high: 0.95 } as const; // 年貢の率と動員上限（invest.ts の TAX と揃える）

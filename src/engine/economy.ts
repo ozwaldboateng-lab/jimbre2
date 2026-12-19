@@ -7,6 +7,7 @@ import { clanCannon } from './nanban';
 import { NEIGHBORS } from './map';
 import * as R from './rules';
 import { removeArmy } from './ops';
+import { doinMonth, refillMult, yoheiOf } from './doin';
 import { bugyoCoef, domainKey } from './ranks';
 import { clanGuns, clanIncome, hasProduct } from './money';
 import { taxDef } from './invest';
@@ -37,6 +38,7 @@ export function enactRakuichi(s: GameState, c: Castle): boolean { if (rakuichiBl
 
 export function monthEnd(s: GameState) {
   driftAmity(s);
+  doinMonth(s); // 手負いが戻る・総動員の明け・傭兵の給金と約束の切れ（doin.ts）
   { const P = pstats(s), n = clanTroops(s, s.player); if (n > P.peak) P.peak = n; } // 戦績: 最大の兵
   // 兵がほとんど残っていない軍団は解散（武将は帰還）
   for (const a of Object.values(s.armies)) if (!Number.isFinite(a.troops) || a.troops < R.MIN_ARMY) removeArmy(s, a);
@@ -77,8 +79,8 @@ export function monthEnd(s: GameState) {
       // 補充: 自城または自城に隣接し、補給下にある軍団
       const nearCastle = inOwnCastle || NEIGHBORS[a.hex].some((j) => { const cj = castleAt(s, j); return cj && cj.owner === clan.id; });
       const fl = mine && a.front !== undefined ? fiefLeft.get(a.front) : undefined;
-      if (nearCastle && supplied && (fl ?? capacityLeft) > 0) {
-        const want = Math.min(R.REINFORCE_BASE + s.generals[a.main].lea * 10 + frontReinforce(s, a), maxTroops(s, a) - a.troops, fl ?? capacityLeft, Math.floor(clan.food / R.RECRUIT_COST));
+      if (nearCastle && supplied && (fl ?? capacityLeft) > 0 && !yoheiOf(a)) { // 傭兵の隊は農兵で埋めない
+        const want = Math.min(Math.round((R.REINFORCE_BASE + s.generals[a.main].lea * 10 + frontReinforce(s, a)) * refillMult(s, clan.id)), maxTroops(s, a) - a.troops, fl ?? capacityLeft, Math.floor(clan.food / R.RECRUIT_COST));
         if (want > 0) {
           // 新しく集めた農兵の分だけ練度と足軽の割合が薄まる
           a.drill = (drillOf(a) * a.troops + R.DRILL_RECRUIT * want) / (a.troops + want);
