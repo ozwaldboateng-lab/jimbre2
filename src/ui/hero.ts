@@ -36,6 +36,7 @@ import { onLabel } from '../engine/on';
 import * as RP from '../engine/roninplay';
 import * as KS from '../engine/kashin';
 import * as HC from '../engine/heroCastle';
+import * as KOU from '../engine/kouryaku';
 import * as HA from '../engine/heroArmy';
 import * as FR from '../engine/fronts';
 import * as MB from '../engine/meibutsu';
@@ -618,12 +619,12 @@ function dlgHtml0(st: GameState) {
   }
   if (d.kind === 'shutsujin') { // 出陣の窓: 出す城・兵の割合・兵糧・副将・目当て・自動の進軍
     const o = leadOpt, fs = HA.leadFrom(st), tg = HA.leadTargets(st), cap = H.heiCap(st), shu = Math.min(st.hero!.ie?.shu ?? 0, cap);
-    const from = st.castles[o.from ?? fs[0]?.i ?? st.hero!.town], take = Math.min(Math.round(Math.min(from.garrison, garrisonMax(from)) * (o.share ?? 0.6)), cap - shu), tot = take + shu;
-    const food = RYK.hasKura(st) ? Math.round(tot * (o.food ?? 3) * HA.LEAD.FOOD_COST) : 0, why = HA.canLead(st, from.i, o.share);
+    const from = st.castles[o.from ?? fs[0]?.i ?? st.hero!.town], take = Math.min(Math.round(Math.min(from.garrison, garrisonMax(from)) * (o.share ?? 0.6)), cap - shu), tgo = tg.find((x) => x.hex === o.target) ?? tg[0], kasei = tgo?.why === 'mei' ? KOU.kaseiOf(st, st.generals[st.hero!.id].clan!, cap) : 0, tot = take + shu + kasei;
+    const food = RYK.hasKura(st) ? Math.round((take + shu) * (o.food ?? 3) * HA.LEAD.FOOD_COST) : 0, why = HA.canLead(st, from.i, o.share);
     const chip = (k: string, v: string | number, label: string, on: boolean, dis = '') => `<button class="hr-btn sm${on ? ' primary' : ''}" data-h="lo" data-id="${k}:${v}" ${dis ? `disabled title="${esc(dis)}"` : ''}>${esc(label)}</button>`;
     const deps = [...KS.retainersOf(st), ...YO.yorikoOf(st)].filter((g, i, a) => a.indexOf(g) === i && !['army', 'camp', 'dead', 'captive'].includes(g.status) && !(g.sick ?? 0));
     const row = (h: string, body: string) => `<div class="hr-sho"><b>${h}</b><div class="hr-dacts">${body}</div></div>`;
-    return `<div class="hr-dlg"><h4 class="hr-sub">出陣 ― ${tot.toLocaleString('ja-JP')}の軍勢（城兵${take}・手勢${shu}・上限${cap.toLocaleString('ja-JP')}）</h4>
+    return `<div class="hr-dlg"><h4 class="hr-sub">出陣 ― ${tot.toLocaleString('ja-JP')}の軍勢（城兵${take}・手勢${shu}${kasei ? `・主君の加勢${kasei}` : ''}・上限${cap.toLocaleString('ja-JP')}）</h4>${tgo?.why === 'mei' ? `<p class="hr-dsub">${kasei ? '攻略の命なので、主君が家の兵から加勢を付けてくれる（身分の兵の上限の6割まで、家の動員の余りから）。' : '家の兵はみな出払っていて、主君の加勢は付かない。'}</p>` : ''}
       ${row('目当て', tg.map((x) => chip('target', x.hex, x.label, o.target === x.hex)).join(''))}
       ${row('出す城', fs.map((c) => chip('from', c.i, `${c.name}（城兵${c.garrison}）${c.i === st.hero!.town ? '' : '・早馬'}`, from.i === c.i)).join(''))}
       ${row('兵の割合', HA.LEAD.SHARES.map((v) => chip('share', v, `${Math.round(v * 100)}%`, (o.share ?? 0.6) === v)).join(''))}
@@ -643,7 +644,7 @@ function dlgHtml0(st: GameState) {
   }
   if (d.kind === 'negai') { // 出陣を願い出る: 目当ての城と許しの見込み
     const cs = HA.negaiTargets(st), why = HA.negaiBlock(st);
-    return `<div class="hr-dlg"><h4 class="hr-sub">出陣を願い出る</h4><p class="hr-dsub">許されればその城の攻略が大役（${HA.NEGAI.MONTHS}か月）になり、そのまま率いて出られる。断られても失うものはない（月に一度・1旬）。見込みは主君との親しさ・家の狙い・家が攻勢か・出せる兵で決まる。</p>${why ? `<p class="hr-bldres">${esc(why)}</p>` : ''}${cs.map((c) => `<button class="hr-spot" data-h="negai" data-id="${c.i}" ${why ? 'disabled' : ''}><b>${esc(c.name)}（${esc(clanName(st, c.owner))}家・城兵${c.garrison}）</b><span>許しの見込み${Math.round(HA.negaiChance(st, c) * 100)}%</span></button>`).join('')}<div class="hr-dacts"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
+    return `<div class="hr-dlg"><h4 class="hr-sub">出陣を願い出る</h4><p class="hr-dsub">許されればその城の攻略が大役（${HA.NEGAI.MONTHS}か月＋道のり）になり、そのまま率いて出られる。断られても失うものはない（月に一度・1旬）。見込みは主君との親しさ・家の狙い・家が攻勢か・出せる兵で決まる。</p>${why ? `<p class="hr-bldres">${esc(why)}</p>` : ''}${cs.map((c) => `<button class="hr-spot" data-h="negai" data-id="${c.i}" ${why ? 'disabled' : ''}><b>${esc(c.name)}（${esc(clanName(st, c.owner))}家・城兵${c.garrison}）</b><span>許しの見込み${Math.round(HA.negaiChance(st, c) * 100)}%</span></button>`).join('')}<div class="hr-dacts"><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div></div>`;
   }
   if (d.kind === 'fk') { // 人材の窓（整理 3・4）: 人を召し抱える道（召し抱え・登用・引き抜き・誘う・牢人衆）と推挙（寄子・家臣・腹心）を一つに。一人に札一つ
     const Hh = st.hero!, me = H.heroOf(st)!, rel = (g: General) => Hh.rel[g.id] ?? 0, ronin = RP.isRonin(st) || !me.clan, fk = FKS.fkOn(st);

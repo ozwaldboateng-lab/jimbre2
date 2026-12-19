@@ -89,6 +89,7 @@ function makeBanshu(s: GameState, c: Castle): General {
 // 城番を退かせる（待機のままなら、名簿から消す）
 function retireBanshu(s: GameState, g: General) {
   if (isGov(s, g)) return;
+  if (Object.values(s.clans).some((x) => x.leader === g.id)) return; // 家を継いだ城番は消さない（名簿から消すと当主が空になる）
   if (g.status === 'free' || g.status === 'governor') delete s.generals[g.id];
 }
 

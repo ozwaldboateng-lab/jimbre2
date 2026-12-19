@@ -42,6 +42,7 @@ export function homeCastle(s: GameState, a: Army): Castle | null {
   return NEIGHBORS[a.hex].map((j) => castleAt(s, j)).find((c): c is Castle => !!c && c.owner === a.clan) ?? null;
 }
 export function campBlock(s: GameState, a: Army): string | null {
+  if (a.heroLed) return '主人公の率いる軍勢は、主人公が解く';
   if (a.ikki) return '一揆勢は陣払いできない';
   if (a.routed) return '潰走中は陣払いできない';
   if (a.acted) return 'この月はもう動いた';

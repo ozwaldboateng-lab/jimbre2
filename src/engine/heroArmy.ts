@@ -9,6 +9,7 @@ import { orderAttack } from './orders';
 import * as R from './rules';
 import { castleAt, garrisonMax, hexOwner, hostile, occupancy, rand } from './state';
 import { tierOf } from './ladder';
+import { kaseiOf, kouryakuUntil } from './kouryaku';
 import { addKura, azuFront, hasKura, kuraGold } from './ryo';
 import type { Army, Castle, GameState } from './types';
 
@@ -68,17 +69,20 @@ export function lead(s: GameState, opt: LeadOpt = {}): Act {
   const foodCost = hasKura(s) ? Math.round((take + shu) * months * LEAD.FOOD_COST) : 0;
   const azu = !!azuFront(s), fromKura = azu ? Math.min(foodCost, kuraGold(s)) : 0, fromHand = foodCost - fromKura; // 方面軍団長は方面の蔵から、足りない分と、ほかは家の蔵から
   if (fromHand > H.gold) return { ok: false, text: `兵糧${months}か月分に${foodCost}貫が要る（${azu ? `方面の蔵${kuraGold(s)}・` : ''}家の蔵${H.gold}）` };
+  // 第十六弾: 攻略の命（願い出も）で出るなら、主君の加勢（与力）が付く。家の動員の余りから（kouryaku.ts）
+  const tg0 = leadTargets(s).find((x) => x.hex === opt.target) ?? leadTargets(s)[0];
+  const kasei = tg0?.why === 'mei' ? kaseiOf(s, me.clan!, cap) : 0;
   const at = musterHex(s, c);
   if (at === null) return { ok: false, text: '城にも城の周りにも軍勢がひしめいていて、軍勢を出す場所がない' };
   me.status = 'free'; // 本体の軍勢の主将として立てる（立てたあと主人公に戻す）
-  const a = formArmy(s, me.clan!, c, me.id, take + shu, at);
+  const a = formArmy(s, me.clan!, c, me.id, take + shu + kasei, at);
   if (!a) { me.status = 'hero'; return { ok: false, text: '軍勢を出す場所がない' }; }
   if (fromKura) addKura(s, -fromKura); if (fromHand) H.gold -= fromHand;
   c.garrison -= take; if (H.ie) H.ie.shu = 0;
   a.heroLed = true; a.mp = R.MOVE_POINTS; a.acted = false; a.food = months;
   me.status = 'army'; me.army = a.id;
   if (ride) { H.town = c.i; H.hex = c.hex; me.loc = c.i; H.jun++; }
-  H.leads = a.id; H.army = a.id; H.joined = s.turn; H.leadShu = shu;
+  H.leads = a.id; H.army = a.id; H.joined = s.turn; H.leadShu = shu; (H as { leadKasei?: number }).leadKasei = kasei;
   if (a.hex !== c.hex) { H.hex = a.hex; H.field = true; }
   // 副将（家臣か寄子）: 軍勢の幕僚として隊を率いる
   const dep = opt.deputy ? s.generals[opt.deputy] : undefined;
@@ -88,7 +92,7 @@ export function lead(s: GameState, opt: LeadOpt = {}): Act {
   H.march = tg ? { why: tg.why, castle: tg.castle, army: tg.army, auto: opt.auto ?? true, stopOnArmy: opt.stopOnArmy } : undefined;
   if (H.quest && tg?.why === 'mei') H.quest.joined = true;
   H.jun++;
-  return { ok: true, text: `${ride ? `${c.name}へ早馬で駆けつけ、` : ''}${c.name}の城兵${take}・手勢${shu}、合わせて${take + shu}の軍勢を率いて出陣した（兵糧${months}か月${fromKura ? `・方面の蔵から${fromKura}貫` : ''}${fromHand ? `・家の蔵から${fromHand}貫` : ''}${dep ? `・副将${dep.name}` : ''}）。${tg ? `目当ては${tg.label}。${H.march?.auto ? '月の終わりごとに自動で進み、着けば攻めかかる。' : '地図で動かす。'}` : ''}` };
+  return { ok: true, text: `${ride ? `${c.name}へ早馬で駆けつけ、` : ''}${c.name}の城兵${take}・手勢${shu}、${kasei ? `主君の加勢${kasei}、` : ''}合わせて${take + shu + kasei}の軍勢を率いて出陣した（兵糧${months}か月${fromKura ? `・方面の蔵から${fromKura}貫` : ''}${fromHand ? `・家の蔵から${fromHand}貫` : ''}${dep ? `・副将${dep.name}` : ''}）。${tg ? `目当ては${tg.label}。${H.march?.auto ? '月の終わりごとに自動で進み、着けば攻めかかる。' : '地図で動かす。'}` : ''}` };
 }
 // 副将を軍勢から外す（軍勢を解く・散った時）
 function releaseDeputy(s: GameState) {
@@ -248,8 +252,8 @@ export function negai(s: GameState, ci: number): Act {
   if (!negaiTargets(s).includes(c)) return { ok: false, text: 'そこへの出陣は願い出られない' };
   const p = negaiChance(s, c); H.negaiAt = s.turn; H.jun++;
   if (rand(s) < p) {
-    H.quest = { kind: 'kouryaku', castle: c.i, need: 1, done: 0, until: s.turn + NEGAI.MONTHS }; H.lastQuest = c.i;
-    return { ok: true, who: L.id, line: `${c.name}か。……よかろう。そなたに任せる。${NEGAI.MONTHS}か月のうちに落としてみせよ。`, text: `出陣の願いが許された（見込み${Math.round(p * 100)}%）。${c.name}の攻略が大役になった。城下の「軍勢を率いて出陣」から出られる。` };
+    H.quest = { kind: 'kouryaku', castle: c.i, need: 1, done: 0, until: kouryakuUntil(s, c, leadFrom(s), NEGAI.MONTHS) }; H.lastQuest = c.i;
+    return { ok: true, who: L.id, line: `${c.name}か。……よかろう。そなたに任せる。${H.quest.until - s.turn}か月のうちに落としてみせよ。`, text: `出陣の願いが許された（見込み${Math.round(p * 100)}%）。${c.name}の攻略が大役になった。城下の「軍勢を率いて出陣」から出られる。` };
   }
   return { ok: true, who: L.id, line: `${c.name}は、まだ時期ではない。……待て。`, text: `出陣の願いは退けられた（見込み${Math.round(p * 100)}%）。来月また願い出られる。` };
 }

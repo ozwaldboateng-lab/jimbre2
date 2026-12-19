@@ -21,7 +21,8 @@ import { bandits, tradeMonth } from './trade';
 import { frozen } from './story5';
 import { addFame, roninMonth } from './roninplay';
 import { battleBoost, capOf, bugyoMonth, kashinMonth, retainersOf } from './kashin';
-import { leadMonth } from './heroArmy';
+import { leadFrom, leadMonth, LEAD } from './heroArmy';
+import { kaseiOf, kouryakuUntil, KOURYAKU, pickKouryaku } from './kouryaku';
 import { upkeepMonth } from './meibutsu';
 import { familyYear } from './family';
 import { myHyojoMonth } from './myhyojo';
@@ -484,11 +485,18 @@ export function questText(s: GameState, q: Quest) {
   if (q.kind === 'monomi') return `${c.name}へ出向き、近くの敵の様子を見てまいれ。`;
   if (q.kind === 'zeriai') { const foe = q.target ? `${clanName(s, q.target)}家の` : '敵の'; return q.sub === 'scout' ? `${c.name}から手勢を連れて出て、${foe}陣の奥まで物見をしてまいれ（盤で、敵の端まで行き着く）。` : q.sub === 'youchi' ? `${c.name}の近くの${foe}砦へ夜討ちをかけよ（盤で、砦の敵を討ち払う）。` : `${c.name}の出城に寄せる${foe}兵から、砦を守れ（盤で、持ちこたえる）。`; }
   if (q.kind === 'toyo') { const g = q.target ? s.generals[q.target] : null; return g ? `${c.name}の城下にいる浪人・${g.name}を口説き、召し抱えよ。` : '口説くはずの浪人は、もういない。'; }
-  if (q.kind === 'kouryaku') return `${own}${c.name}の攻略に加われ。軍勢に加わり、${monthsLeft(s, q)}か月のうちに城を落とせ。`;
+  if (q.kind === 'kouryaku') return `${own}${c.name}の攻略に加われ。軍勢に加わり、${monthsLeft(s, q)}か月のうちに城を落とせ。${heroOf(s)!.rank <= 1 ? '自ら軍勢を率いて出れば、主君の加勢が付く。' : ''}`;
   if (q.kind === 'joban') return `${c.name}の城番を務め、守りを固めよ（${q.need}旬）。`;
   if (q.kind === 'negaeri') { const g = c.governor ? s.generals[c.governor] : null; return `${own}${c.name}の${g ? `城主・${g.name}` : '城の者'}に内応を持ちかけよ。`; }
   if (q.kind === 'shutsujin') { const a = q.army !== undefined ? s.armies[q.army] : undefined; return a ? `${s.generals[a.main]?.name ?? ''}の軍勢（いま${placeOf(s, a.hex)}）に加わり、戦で手柄を立てよ。` : '加わるはずの軍勢はもう陣を払った。'; }
   return q.kind === 'fushin' ? `${c.name}へ出向き、普請を差配せよ（${q.need}旬）。` : q.kind === 'teisatsu' ? `${own}${c.name}の城下に入り、城の様子を探れ。` : !c.owner ? `国衆の${c.name}に入り込み、こちらへ寝返らせよ。` : `${own}${c.name}に入り込み、城兵を切り崩せ。`;
+}
+// 攻略の主命（第十六弾）: 率いられる兵（城兵の割り当て＋手勢＋主君の加勢）で届く城を選び、期日は道のりの分だけ延ばす
+export function kouryakuQuest(s: GameState, foes: Castle[], mine: Castle[]): Quest | null {
+  const clan = heroOf(s)!.clan!, from = leadFrom(s), cap = heiCap(s), shu = s.hero!.ie?.shu ?? 0, base = from.length ? from : mine;
+  const power = Math.max(0, ...from.map((x) => Math.min(cap, Math.round(Math.min(x.garrison, garrisonMax(x)) * LEAD.SHARE) + shu))) + kaseiOf(s, clan, cap);
+  const kt = pickKouryaku(s, clan, foes, power, base);
+  return kt ? { kind: 'kouryaku', castle: kt.i, need: 1, done: 0, until: kouryakuUntil(s, kt, base, HERO.KOURYAKU_MONTHS) } : null;
 }
 function questPool(s: GameState): Quest[] {
   const me = heroOf(s)!, clan = me.clan!, C = s.clans[clan];
@@ -526,8 +534,8 @@ function questPool(s: GameState): Quest[] {
   const kuni = s.castles.filter((c) => !c.owner && mine.some((m) => hexDist(m.hex, c.hex) <= R.hx(6)));
   if (kuni[0] && me.rank === 2) pool.push({ kind: 'choryaku', castle: kuni[0].i, need: 1, done: 0, until });
   // 攻略（侍大将から）: 家の狙う城を落とす軍勢に加わる
-  const kt = (tgt.length ? tgt : near)[0];
-  if (kt) pool.push({ kind: 'kouryaku', castle: kt.i, need: 1, done: 0, until: s.turn + HERO.KOURYAKU_MONTHS });
+  // 第十六弾: 率いられる兵（加勢込み）と近くの味方で届く城だけ。家の軍勢が迫る城・家の狙う家の城を先に（kouryaku.ts）
+  { const kq = me.rank <= 1 ? kouryakuQuest(s, foes, mine) : null; if (kq) pool.push(kq); }
   // 寝返り（宿老）: 敵の城主に内応を持ちかける
   const govd = near.filter((c) => c.governor);
   if (govd[0]) pool.push({ kind: 'negaeri', castle: govd[0].i, need: 1, done: 0, until });
@@ -709,6 +717,7 @@ export function heroMonth(s: GameState): string[] {
   checkQuestWorld(s);
   const q = H.quest;
   if (q && q.kind === 'shutsujin' && q.done < q.need && H.army !== q.army && q.army !== undefined && !s.armies[q.army]) { H.quest = null; out.push('加わるはずの軍勢が陣を払い、出陣の主命は取りやめになった。'); }
+  else if (q && q.kind === 'kouryaku' && q.done < q.need && s.turn >= q.until && KOURYAKU.EXT > 0 && !(q as Quest & { ext?: boolean }).ext && (H as unknown as { hyoro?: { castle: number } }).hyoro?.castle === q.castle && H.army !== null && H.army !== undefined) { (q as Quest & { ext?: boolean }).ext = true; q.until = s.turn + KOURYAKU.EXT; out.push(`${s.castles[q.castle].name}を囲んだまま期日が来た。主君は「囲みを解くな」と、${KOURYAKU.EXT}か月の猶予をくれた。`); note(s, `攻略の期日が${KOURYAKU.EXT}か月延びた（兵糧攻めの最中）。`); }
   else if (q && q.done < q.need && s.turn >= q.until) { H.favor = clamp(H.favor - HERO.FAVOR_NG); H.failed++; H.quest = null; out.push(`主命（${QUEST_NAME[q.kind]}）の期日が過ぎた。主君との親しさ−${HERO.FAVOR_NG}。`); note(s, `主命（${QUEST_NAME[q.kind]}）の期日を過ぎてしまった。`); }
   // 寄親と同輩（足軽組頭・足軽大将）。寄親の出世で引き上げられることもある
   out.push(...autoMarch(s)); // 自動の進軍（月の終わり、大名たちの月の処理の前）

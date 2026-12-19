@@ -22,6 +22,7 @@ import { aiIkki, ikkiOrders } from './ikki';
 import { afterCampEdit, AUTO, autoJinbure, campsAt, campsOf, formCamp } from './jinbure';
 import { aiBudget } from './policy';
 import { isBanshu, isGov, setGov } from './joshu';
+import { aidCastle, KOURYAKU } from './kouryaku';
 
 export function enemyNear(s: GameState, clan: string, hex: number, radius: number): number {
   let t = 0;
@@ -178,7 +179,7 @@ export async function tryAttack(s: GameState, a: Army, o: AttackOpts = {}): Prom
 export function groupAssault(s: GameState, clan: string, only?: Army[], o: AttackOpts = {}) {
   const d = R.DIFFICULTY[s.difficulty];
   const C = s.clans[clan];
-  const ready = (only ?? clanArmies(s, clan)).filter((a) => s.armies[a.id] && !a.acted && !a.routed && a.troops >= d.rotation * a.departTroops && a.morale >= 0.8);
+  const ready = (only ?? clanArmies(s, clan)).filter((a) => s.armies[a.id] && !a.heroLed && !a.acted && !a.routed && a.troops >= d.rotation * a.departTroops && a.morale >= 0.8);
   const byTarget = new Map<number, { t: Target; armies: Army[] }>();
   for (const a of ready) for (const t of attackTargets(s, a).filter((x) => !o.allow || o.allow(x))) {
     const e = byTarget.get(t.hex) ?? { t, armies: [] };
@@ -231,6 +232,9 @@ export function chooseGoal(s: GameState, a: Army, stance: string, net: SupplyNet
 
   // 攻略目標: 近くの敵城を価値/抵抗/距離で評価
   let best: number | null = null, bs = -Infinity;
+  // 第十六弾: 主人公が攻略の命で城に迫っていれば、近くの軍勢はその城を攻めの的にする（合同の攻め。kouryaku.ts）
+  const aid = stance !== '守勢' ? aidCastle(s, a.clan) : null;
+  if (aid && !a.heroLed && dist[aid.hex] <= KOURYAKU.AID_RANGE && (dist[aid.hex] <= 1 || net.cost.has(aid.hex) || NEIGHBORS[aid.hex].some((j) => net.cost.has(j)))) return aid.hex;
   for (const c of s.castles) {
     if (!hostile(s, a.clan, c.owner)) continue;
     const dd = dist[c.hex];
@@ -313,6 +317,7 @@ export async function runClanAI(s: GameState, clan: string) {
   const net = supplyNet(s, clan);
   for (const a of armies) {
     if (!s.armies[a.id] || s.over) continue;
+    if (a.heroLed) continue; // 主人公の率いる軍勢は大名のAIが動かさない・攻めさせない（第十六弾で直した: AIの合戦に使われて散っていた）
     if (a.geko !== undefined) continue; // 方面軍団長（主人公）の下知を受けた部隊は、方面の差配（fronts.ts）で動く
     if (aiFeast(s, a)) continue; // 士気の落ちた部隊は酒宴で立て直す
     if (!a.routed && a.troops >= d.rotation * a.departTroops && (await tryAttack(s, a))) continue;
