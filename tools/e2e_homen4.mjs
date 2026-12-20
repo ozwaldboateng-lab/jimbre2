@@ -52,14 +52,22 @@ const hb = await p.$('#hero [data-h="pane"][data-id="homen"]'); if (!hb) errors.
 else {
   await hb.click(); await p.waitForTimeout(200);
   const pane = await p.$eval('#hero .hr-pane', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''); console.log('欄', pane.slice(0, 160));
-  if (!pane.includes('陣立て')) errors.push('陣立ての段がない');
+  if (pane.includes('陣立て')) errors.push('陣立ての段が残っている（第26段で評定へ）');
+  const hyo = await p.$('#hero .hr-pane [data-h="hy-open"]'); if (!hyo) errors.push('方面の欄に評定の札がない');
+  if (hyo) await hyo.click(); await p.waitForTimeout(250); /* 第26段: 方面の評定 */
+  if (!(await p.$('#hero .hy-dlg'))) errors.push('評定の窓が開かない');
   await p.click('#hero [data-h="hj-pol"][data-id="attack"]'); await p.waitForTimeout(200);
   const pol = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('sengoku-hero-auto')); const f = s.fronts.find((x) => x.leader === s.hero.id && !x.vacant); return [f.policy, f.target]; }); console.log('方針', pol.join(' '));
   if (pol[0] !== 'attack' || !pol[1]) errors.push('方針・目標が決まらない');
   { const off = await p.$$('#hero [data-h="hj-tgt"][disabled]'), ask = await p.$$('#hero [data-h="hj-ask"]'); console.log('担当外の目標', off.length, '願い出の札', ask.length); if (off.length && !ask.length) errors.push('担当外があるのに願い出の札がない'); } /* 第18段 */
   { const ks = await p.$$eval('#hero [data-h="tr-do"]', (xs) => xs.map((x) => x.textContent + (x.disabled ? '×' : ''))); console.log('降伏を勧める', ks.join(' / ')); if (!ks.length) errors.push('方面の欄に降伏の勧めがない'); } /* 第19段 */
   const tg = await p.$$('#hero [data-h="hj-tgt"]:not([disabled])'); if (tg.length > 1) { await tg[1].click(); await p.waitForTimeout(150); console.log('目標を替える', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 60)); }
+  { const rows = await p.$$eval('#hero .hy-row', (xs) => xs.map((x) => x.textContent.replace(/\s+/g, ' ').slice(0, 90))); console.log('申し出', rows.join(' / ')); if (!rows.length) errors.push('評定に与力が並ばない'); }
+  { const okb = await p.$('#hero [data-h="hy-ok"]'); if (okb) { await okb.click(); await p.waitForTimeout(150); console.log('認める', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 80)); } }
+  { const cb = await p.$('#hero [data-h="hy-cmd"]'); if (cb) { await cb.click(); await p.waitForTimeout(150); const d = await p.$('#hero [data-h="hy-do"]:not([disabled])'); if (d) { await d.click(); await p.waitForTimeout(150); console.log('命じる', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 80)); } else errors.push('命じられる役目がない'); } }
+  { const n = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('sengoku-hero-auto')).hero.hOrders ?? {}).length); console.log('役目', n); if (!n) errors.push('評定で役目が決まらない'); }
   await p.screenshot({ path: `${out}/hm4-jindate.png`, fullPage: true });
+  await p.click('#hero [data-h="dlg-close"]').catch(() => {}); await p.waitForTimeout(150);
 }
 // 月を送る（武将の画面のまま。方面の軍勢が立つ）
 for (let m = 0; m < 2; m++) { const r = await p.$('#hero [data-h="rest"]'); if (!r) { await p.click('#hero [data-h="pane"][data-id="spots"]').catch(() => {}); await p.waitForTimeout(150); } for (let k = 0; k < 4; k++) { const x = await p.$('#hero [data-h="rest"]'); if (!x) break; await x.click().catch(() => {}); await p.waitForTimeout(250); await idle(); await ok(); } }
@@ -69,7 +77,11 @@ if (!(await heroOn())) errors.push('月を送ると大名の画面に移る');
 { const md = await p.evaluate(() => { const m = document.getElementById('modal'); return m && !m.hidden && getComputedStyle(m).display !== 'none' ? (m.textContent ?? '').slice(0, 160) : ''; }); if (md) { console.log('開いていた窓', md); await p.click('#modal [data-act="close"], #modal .close, #modal button:last-of-type').catch(() => {}); await p.waitForTimeout(200); } }
 // 下知
 await p.click('#hero [data-h="pane"][data-id="homen"]').catch(() => {}); await p.waitForTimeout(200);
-const sel = await p.$('#hero [data-h="hj-sel"]');
+await p.click('#hero [data-h="hy-open"]').catch(() => {}); await p.waitForTimeout(200); /* 第26段: 下知は評定の出陣で */
+const sel = null;
+{ const nC = (await p.$$('#hero [data-h="hy-cmd"]')).length; let done = ''; for (let i = 0; i < nC; i++) { const c = (await p.$$('#hero [data-h="hy-cmd"]'))[i]; if (!c) break; await c.click(); await p.waitForTimeout(120); const sh = await p.$('#hero [data-h="hy-do"][data-id$=":shutsujin"]:not([disabled])'); if (sh) { await sh.click(); await p.waitForTimeout(150); done = await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => ''); break; } } console.log('出陣を命じる', done.slice(0, 80) || '（命じられる軍勢がない）'); }
+await p.click('#hero [data-h="dlg-close"]').catch(() => {}); await p.waitForTimeout(150);
+await p.click('#hero [data-h="pane"][data-id="homen"]').catch(() => {}); await p.waitForTimeout(200);
 if (sel) { await sel.click(); await p.waitForTimeout(150); const g = await p.$('#hero [data-h="hj-geko"]:not([data-id="-1"]):not([disabled])'); if (g) { await g.click(); await p.waitForTimeout(150); const m = await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => ''); console.log('下知', m.slice(0, 80)); if (!m.includes('下知した')) errors.push('下知できない'); const gk = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('sengoku-hero-auto')).armies).some((a) => a.geko !== undefined)); if (!gk) errors.push('下知が保存に残らない'); } }
 else console.log('下知: 方面の軍勢がまだない');
 await p.screenshot({ path: `${out}/hm4-geko.png`, fullPage: true });

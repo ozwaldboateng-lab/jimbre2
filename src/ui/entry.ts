@@ -15,7 +15,7 @@ export const MARK: Record<string, Mark> = {
   work: 'jun', proxy: 'jun', rest: 'jun', campwait: 'jun', join: 'jun', scout: 'jun', rise: 'jun', nozoku: 'jun', nobushi: 'jun', fuuke: 'jun',
   dojoyaburi: 'jun', teach: 'jun', ryaku: 'jun', renga: 'jun', chakai: 'jun', shikan: 'jun', jingari: 'jun', yojinbo: 'jun', hire: 'jun', kakae: 'jun', kaku: 'jun',
   info: 'jun', kenmei: 'jun', secret: 'jun', buymei: 'jun', disband: 'jun', 'rihan-open': 'jun',
-  'ryo-open': 'sashi', 'pane:shiro': 'sashi', 'taba-open': 'sashi',
+  'ryo-open': 'sashi', 'pane:shiro': 'sashi', 'taba-open': 'sashi', 'hy-open': 'sashi',
 };
 export const MARK_NAME: Record<Mark, string> = { jun: '旬', sashi: '指図' };
 
@@ -28,6 +28,7 @@ export const ENTRY: Record<string, Entry> = {
   'ryo-open': E('shiro', 'sei'), 'pane:shiro': E('shiro', 'sei'), 'ryo-back': E('shiro', 'sei'),
   'jin-open': E('shiro', 'sen'), lead: E('shiro', 'sen'), 'negai-open': E('shiro', 'sen'), 'gungi-open': E('shiro', 'sen'), ronko: E('shiro', 'sen'), selfcmd: E('shiro', 'sen'),
   advance: E('shiro', 'sen'), retreat: E('shiro', 'sen'), disband: E('shiro', 'sen'),
+  'hy-open': E('shiro', 'sen'), // 方面の評定（第26段）
   'pane:homen': E('shiro', 'hito'), // 主家との縁（謀反の備え・出奔）は調略の窓のそば
   // 自分の屋敷: 家のこと・家臣・人材・進言・隠居
   rest: E('ie'), chakai: E('ie', 'kurashi'), advice: E('ie'), retire: E('ie'), hire: E('ie', 'hito'), kaku: E('ie'), kakae: E('ie', 'hito'), 'fk-open': E('ie', 'hito'), 'taba-open': E('ie', 'sei'),
