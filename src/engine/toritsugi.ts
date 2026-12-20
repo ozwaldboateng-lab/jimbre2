@@ -4,7 +4,8 @@
 import { zRoll } from './zessen';
 import { addIki } from './ikikata';
 import { chance, YAKU_KIND, YK } from './yakume';
-import { absorb, evaluate, sign, type DipKind } from './diplomacy';
+import { absorb, DIP, evaluate, sign, type DipKind } from './diplomacy';
+import { frontArmies } from './fronts';
 import { homenOf } from './career';
 import { hexDist } from './map';
 import { payKura, kuraGold } from './ryo';
@@ -12,7 +13,7 @@ import { yoshimiOf } from './rihan';
 import { tierOf } from './ladder';
 import { syncYoriki } from './joshu';
 import * as R from './rules';
-import { addLog, allied, clanCastles, clanName, rand } from './state';
+import { addLog, allied, clanArmies, clanCastles, clanName, rand } from './state';
 import type { GameState } from './types';
 
 export const TORI = {
@@ -23,6 +24,17 @@ export const TORI = {
   LORD0: 0.3, LORD_FAVOR: 200, GOAL: 0.2, // 和睦の許し: 0.3＋覚え÷200、方面の目標の家なら−0.2（攻めよと命じた家）、ほかの家なら+0.2
   OK_FAVOR: 5, OK_MERIT: 20, NG_FAVOR: 1, // 成れば主君との親しさ+5・功+20。断られれば主君との親しさ−1
 };
+// 方面の兵の勢い（第19段）: 方面の軍勢（主人公の率いる軍勢も）が相手の城を囲めば見込み+15%、方面の兵が相手の兵（城兵と軍勢）の2倍以上なら+10%。
+// 3倍以上なら、主家の国力が相手の3倍に届かなくても1.5倍あれば勧められる
+export const KOSAN = { SIEGE: 0.15, ODDS: 0.1, ODDS_X: 2, RELAX_X: 3, RELAX_RATIO: 1.5 };
+export function kosanForce(s: GameState, to: string): { mine: number; theirs: number; siege: boolean } {
+  const clan = s.generals[X(s).id]?.clan; if (!clan) return { mine: 0, theirs: 0, siege: false };
+  const f = homenOf(s), fa = f ? frontArmies(s, f) : [];
+  const arms = [...fa, ...clanArmies(s, clan).filter((a) => a.heroLed && !fa.includes(a))];
+  const cs = clanCastles(s, to);
+  return { mine: arms.reduce((n, a) => n + a.troops, 0), theirs: clanArmies(s, to).reduce((n, a) => n + a.troops, 0) + cs.reduce((n, c) => n + c.garrison, 0),
+    siege: arms.some((a) => cs.some((c) => hexDist(a.hex, c.hex) <= 1)) };
+}
 export type ToriKind = 'kosan' | 'waboku';
 export const TORI_NAME: Record<ToriKind, string> = { kosan: '降伏の勧め', waboku: '和睦の取り次ぎ' };
 type TX = { toriLog?: { turn: number; clan: string; kind: string; ok: boolean }[]; toriAt?: number; career?: { steps: string[] }; favor: number; id: string };
@@ -51,7 +63,7 @@ function baseOffer(s: GameState, kind: DipKind, from: string, to: string) {
 }
 const goalClan = (s: GameState): string | null => { const t = homenOf(s)?.target; return !t ? null : t.startsWith('clan:') ? t.slice(5) : t.startsWith('castle:') ? s.castles[+t.slice(7)]?.owner ?? null : null; };
 
-export interface ToriTarget { clan: string; name: string; castles: number; kosan: { ok: boolean; p: number; reason: string }; waboku: { ok: boolean; p: number; lord: number; reason: string } }
+export interface ToriTarget { clan: string; name: string; castles: number; kosan: { ok: boolean; p: number; reason: string; why: string[] }; waboku: { ok: boolean; p: number; lord: number; reason: string } }
 export function toriTargets(s: GameState): ToriTarget[] {
   const H = X(s); if (!H) return [];
   const me = s.generals[H.id], clan = me.clan; if (!clan) return [];
@@ -61,12 +73,21 @@ export function toriTargets(s: GameState): ToriTarget[] {
   for (const c of s.castles) if (c.owner && c.owner !== clan && !allied(s, clan, c.owner) && base.some((b) => hexDist(b.hex, c.hex) <= TORI.RANGE)) near.add(c.owner);
   const goal = goalClan(s), cost = (k: ToriKind) => TORI.COST[k];
   return [...near].filter((c) => s.clans[c]?.alive).map((to) => {
-    const ks = baseOffer(s, 'surrender', clan, to), wb = baseOffer(s, 'alliance', clan, to);
+    const fo = kosanForce(s, to), over = fo.theirs > 0 ? fo.mine / fo.theirs : fo.mine > 0 ? 99 : 0, why: string[] = [];
+    let ks = baseOffer(s, 'surrender', clan, to);
+    if (!ks.ok && ks.reason.startsWith('国力') && over >= KOSAN.RELAX_X) { // 方面の兵が相手を大きく上回れば、主家の国力の足りない分を補う
+      const r0 = DIP.SURRENDER_RATIO; DIP.SURRENDER_RATIO = KOSAN.RELAX_RATIO;
+      try { const k2 = baseOffer(s, 'surrender', clan, to); if (k2.ok) { ks = { ...k2, p: k2.p - (r0 - KOSAN.RELAX_RATIO) * 0.06 }; why.push(`方面の兵が相手の${KOSAN.RELAX_X}倍を超え、国力の不足を補う`); } } finally { DIP.SURRENDER_RATIO = r0; }
+    }
+    let plus = 0;
+    if (ks.ok && fo.siege) { plus += KOSAN.SIEGE; why.push(`城を囲んでいる+${KOSAN.SIEGE * 100}%`); }
+    if (ks.ok && over >= KOSAN.ODDS_X) { plus += KOSAN.ODDS; why.push(`方面の兵が相手の${KOSAN.ODDS_X}倍以上+${KOSAN.ODDS * 100}%`); }
+    const wb = baseOffer(s, 'alliance', clan, to);
     const lord = Math.max(0.05, Math.min(0.95, TORI.LORD0 + H.favor / TORI.LORD_FAVOR + (to === goal ? -TORI.GOAL : TORI.GOAL)));
     const money = (k: ToriKind) => kuraGold(s) < cost(k) ? `${homen ? '方面の蔵' : '蔵'}に${cost(k)}貫が要る` : '';
     const kr = ks.ok ? money('kosan') : ks.reason, wr = wb.ok ? money('waboku') : wb.reason;
     return { clan: to, name: clanName(s, to), castles: clanCastles(s, to).length,
-      kosan: { ok: !kr, p: ks.ok ? clamp(ks.p * TORI.BASE_W + wit(s, to)) : 0, reason: kr },
+      kosan: { ok: !kr, p: ks.ok ? clamp(ks.p * TORI.BASE_W + wit(s, to) + plus) : 0, reason: kr, why },
       waboku: { ok: !wr, p: wb.ok ? clamp(wb.p * TORI.BASE_W + wit(s, to) / 2) : 0, lord, reason: wr } };
   }).sort((a, b) => a.castles - b.castles);
 }

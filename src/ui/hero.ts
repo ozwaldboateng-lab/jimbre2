@@ -884,6 +884,16 @@ function castleHtml(st: GameState) {
   const c = M.canGovern(st) ? st.castles[st.hero!.town] : null;
   return `${c ? `<button class="hr-spot main" data-h="ryo-open" data-id="${c.i}"><b>城の政 ― ${esc(c.name)}</b><span>開発・商業・新田・普請・見回りなど</span></button>` : '<p class="hr-none">城の政は上の「内政」（領の窓）から。</p>'}<button class="hr-spot dim" data-h="pane" data-id="spots"><b>城下へ戻る</b><span></span></button>`;
 }
+// 方面の降伏の勧め（第19段・engine/toritsugi.ts）: 担当の家を先に。担当の外の家にも勧められる（血を流さないので願い出は要らない）
+function kosanHtml(st: GameState) {
+  const tb = TRI.toriBlock(st); if (tb && !tb.includes('月に一度')) return '';
+  const g0 = HS.goalOf(st)?.clan;
+  const ks = TRI.toriTargets(st).sort((a, b) => Number(b.clan === g0) - Number(a.clan === g0) || Number(b.kosan.ok) - Number(a.kosan.ok) || b.kosan.p - a.kosan.p).slice(0, 6);
+  if (!ks.length) return '';
+  const btn = (t: TRI.ToriTarget) => { const off = tb ?? (t.kosan.ok ? '' : t.kosan.reason); return `<button class="hr-btn sm" data-h="tr-do" data-id="${t.clan}:kosan" ${off ? `disabled title="${esc(off)}"` : ''}>${esc(t.name)}家${t.clan === g0 ? '（担当）' : ''}（${t.kosan.ok ? `${Math.round(t.kosan.p * 100)}%` : esc(t.kosan.reason)}）</button>`; };
+  const why = ks.filter((t) => t.kosan.ok && t.kosan.why.length).map((t) => `${esc(t.name)}家: ${esc(t.kosan.why.join('・'))}`).join('　');
+  return `<p class="hr-note">降伏を勧める${tb ? `（${esc(tb)}）` : ''}: ${ks.map(btn).join('')}</p><p class="hr-dsub">費え${TRI.TORI.COST.kosan}貫（${RYK.azuFront(st) ? '方面の蔵' : '蔵'}から）・1旬・月に一度。降れば城は戦わずに方面に入り、当主は与力になる。担当の外の家にも勧められる。方面の軍勢が城を囲めば、兵が多ければ通りやすい。${why ? `<br>${why}` : ''}</p>`;
+}
 // 方面の陣立て（PLAN_v3 2-5・engine/homenjin.ts）: 方針と目標、部隊ごとの下知
 function jinHtml(st: GameState, f: Front, arms: Army[]) {
   const pol = (['attack', 'defend', 'build'] as const).map((p) => `<button class="hr-btn sm${f.policy === p ? ' on' : ''}" data-h="hj-pol" data-id="${p}">${R.FRONT_POLICY_NAME[p]}</button>`).join('');
@@ -891,11 +901,12 @@ function jinHtml(st: GameState, f: Front, arms: Army[]) {
   const tg = f.policy === 'attack' ? `<p class="hr-note">攻略目標: ${[...HJ.jinClans(st).map((c) => [`clan:${c}`, `${clanName(st, c)}家`, c]), ...HJ.jinCastles(st).slice(0, 6).map((c) => [`castle:${c.i}`, c.name, c.owner!])].map(([k, n, o]) => `<button class="hr-btn sm${f.target === k ? ' on' : ''}" data-h="hj-tgt" data-id="${k}" ${okC(o) ? '' : 'disabled title="担当の外（主君に願い出て許しを得る）"'}>${esc(n)}${okC(o) ? '' : '（担当外）'}</button>`).join('') || '届く敵がいない'}</p>` : '';
   const others = HS.goalOf(st) ? HJ.jinClans(st).filter((c) => !okC(c)) : [];
   const ask = others.length ? `<p class="hr-note">担当外の家を攻める願い出: ${others.map((c) => { const w = HS.yurushiBlock(st, c); return `<button class="hr-btn sm" data-h="hj-ask" data-id="${c}" ${w ? `disabled title="${esc(w)}"` : ''}>${esc(clanName(st, c))}家（見込み${Math.round(HS.yurushiChance(st, c) * 100)}%）</button>`; }).join('')}</p><p class="hr-dsub">許されれば${HS.YURUSHI.MONTHS}か月、その家も攻めてよい。願い出は月に一度。自分の城が攻められた時の後詰は、担当の外でもできる</p>` : '';
+  const kosan = kosanHtml(st);
   const sel = jinSel !== null ? arms.find((a) => a.id === jinSel) : undefined;
   const rows = arms.map((a) => { const g = st.generals[a.main], sb = SP.shinMoveBlock(st, a.main);
     return `<p class="hr-note">${esc(g?.name ?? '？')}隊 ${a.troops.toLocaleString('ja-JP')}人・${esc(HJ.gekoLabel(st, a))}${(st.orders ?? []).some((o) => o.army === a.id) ? '・攻めかかる' : ''}${sb ? '・渋っている' : ''} <button class="hr-btn sm" data-h="hj-sel" data-id="${a.id}">下知</button></p>`; }).join('');
   const pick = sel ? `<div class="hr-pa" style="flex-wrap:wrap"><p class="hr-dsub">${esc(st.generals[sel.main]?.name ?? '')}隊の行き先</p>${HJ.jinCastles(st).slice(0, 8).map((c) => `<button class="hr-btn sm" data-h="hj-geko" data-id="${c.i}" ${okC(c.owner) ? '' : 'disabled title="担当の外（主君に願い出て許しを得る）"'}>${esc(c.name)}（${esc(clanName(st, c.owner!))}${okC(c.owner) ? '' : '・担当外'}）</button>`).join('') || '<span class="hr-none">届く敵の城がない</span>'}<button class="hr-btn sm" data-h="hj-geko" data-id="-1">下知を解く</button><button class="hr-btn sm" data-h="hj-sel" data-id="-1">やめる</button></div>` : '';
-  return `<h4 class="hr-sub">陣立て</h4><p class="hr-note">方針: ${pol}</p>${tg}${ask}${jinMsg ? `<p class="hr-bldres">${esc(jinMsg)}</p>` : ''}
+  return `<h4 class="hr-sub">陣立て</h4><p class="hr-note">方針: ${pol}</p>${tg}${ask}${kosan}${jinMsg ? `<p class="hr-bldres">${esc(jinMsg)}</p>` : ''}
     <h4 class="hr-sub">軍勢</h4>${arms.length ? rows + pick + '<p class="hr-dsub">下知した部隊は、月の初めにその城へ向かい、着けば攻めかかる。下知のない部隊は方針に従う（攻略なら目標の近くの城から陣触する）</p>' : '<p class="hr-none">方面の軍勢はまだない（方針を攻略にすると、月の初めに目標の近くの城から陣触する）</p>'}`;
 }
 // 方面の差配（方面軍団長）と、主家との縁（謀反・出奔）

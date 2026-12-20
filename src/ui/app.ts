@@ -10,6 +10,7 @@ import * as RH from '../engine/ryohyojo';
 import * as NE from '../engine/ryoplot';
 import * as SH from '../engine/ryoshin';
 import * as HS from '../engine/homenshin';
+import * as TRI from '../engine/toritsugi';
 import * as TS from '../engine/tosyu';
 import * as WK from '../engine/watakushi';
 import * as MBU from '../engine/meibutsu';
@@ -450,6 +451,15 @@ function shukeEn(st: GameState) {
   const leave = `<dt>出奔</dt><dd><button class="mini" data-act="ryo-leave">${ryoArm === 'leave' ? 'まことに出奔する' : '出奔する（城を返し、家臣を連れて浪人に）'}</button></dd>`;
   return `${offer}${ne}${rebel}${leave}`;
 }
+// 方面の降伏の勧め（第19段・engine/toritsugi.ts）: 担当の家を先に、担当の外の家にも
+function kosanRow(st: GameState) {
+  const tb = TRI.toriBlock(st); if (tb && !tb.includes('月に一度')) return '';
+  const g0 = HS.goalOf(st)?.clan;
+  const ks = TRI.toriTargets(st).sort((a, b) => Number(b.clan === g0) - Number(a.clan === g0) || Number(b.kosan.ok) - Number(a.kosan.ok) || b.kosan.p - a.kosan.p).slice(0, 6);
+  if (!ks.length) return '';
+  const btn = (t: TRI.ToriTarget) => { const off = tb ?? (t.kosan.ok ? '' : t.kosan.reason); return `<button class="mini" data-act="ryo-kosan" data-id="${t.clan}" ${off ? `disabled title="${esc(off)}"` : t.kosan.why.length ? `title="${esc(t.kosan.why.join('・'))}"` : ''}>${esc(t.name)}家${t.clan === g0 ? '（担当）' : ''}（${t.kosan.ok ? `${Math.round(t.kosan.p * 100)}%` : esc(t.kosan.reason)}）</button>`; };
+  return `<dt>降伏の勧め</dt><dd>${ks.map(btn).join(' ')}<span class="hint" style="margin:0">　費え${TRI.TORI.COST.kosan}貫（方面の蔵から）・月に一度${tb ? `（${esc(tb)}）` : ''}。降れば城は戦わずに方面に入る。担当の外の家にも勧められる。方面の軍勢が城を囲めば、兵が多ければ通りやすい</span></dd>`;
+}
 // 主家の欄: 主君と覚え、主家の構えと狙う家、領の上納、軍役（兵を差し出す）
 function openShuke(st: GameState) {
   const C = st.clans[st.player], L = C.leader ? st.generals[C.leader] : null, H0 = st.hero!, g = RY.gunyakuOf(st);
@@ -458,7 +468,7 @@ function openShuke(st: GameState) {
     <dl class="kv"><dt>主君</dt><dd>${L ? `${face(L.id, 48)} ${esc(L.name)}` : '―'}</dd><dt>主君との親しさ</dt><dd>${H0.favor}</dd>
     <dt>主君の疑い</dt><dd>${SH.utagaiOf(st)}（${SH.utagaiName(SH.utagaiOf(st))}）<span class="hint" style="margin:0">　50で詰問、80で減封、100で討手。覚えがよければ薄れる</span></dd>
     <dt>評定の席次</dt><dd>${(() => { const k = SH.sekiOf(st); const r = SH.rivalJoOf(st); return `家中の城持ち${k.of}人のうち${k.seki}番目${r ? `・張り合う城主は${esc(r.name)}（親しさ${st.hero!.rel[r.id] ?? 0}。親しくないと主君に讒言することがある。主君と懇意なら退けられる）` : ''}`; })()}</dd>
-    ${HS.isHomen(st) ? `<dt>方面の目標</dt><dd>${HS.goalText(st) ? esc(HS.goalText(st)!) : '来月、主君から言い渡される'}</dd><dt>与力</dt><dd>${HS.yorikiOf(st).map((g) => `${esc(g.name)}（親しさ${st.hero!.rel[g.id] ?? 0}${HS.follows(st, g) ? '・謀反や寝返りでついて来る' : ''}）`).join('・') || 'いない'}<span class="hint" style="margin:0">　親しさ60からの与力は、謀反・寝返りの時に城と部隊ごとついて来る。城を落とせば親しくなり、部隊を失えば恨む</span></dd>` : ''}
+    ${HS.isHomen(st) ? `<dt>方面の目標</dt><dd>${HS.goalText(st) ? esc(HS.goalText(st)!) : '来月、主君から言い渡される'}</dd><dt>与力</dt><dd>${HS.yorikiOf(st).map((g) => `${esc(g.name)}（親しさ${st.hero!.rel[g.id] ?? 0}${HS.follows(st, g) ? '・謀反や寝返りでついて来る' : ''}）`).join('・') || 'いない'}<span class="hint" style="margin:0">　親しさ60からの与力は、謀反・寝返りの時に城と部隊ごとついて来る。城を落とせば親しくなり、部隊を失えば恨む</span></dd>${kosanRow(st)}` : ''}
     <dt>主家の構え</dt><dd>${esc(C.stance ?? '均衡')}${C.target ? `・狙う家 <b>${esc(clanName(st, C.target))}家</b>` : '・狙う家なし'}</dd>
     <dt>攻めてよい家</dt><dd>${[C.target ? `${esc(clanName(st, C.target))}家` : '', g && !g.done ? `軍役の${esc(clanName(st, g.clan))}家` : ''].filter(Boolean).join('・') || 'いまはない'}（領に寄せてきた敵の軍勢はどの家でも討てる）</dd>
     <dt>承っている命</dt><dd>${RH.currentOrder(st) ? esc(RH.orderText(st, RH.currentOrder(st)!)) : 'なし（月のはじめの評定で受ける）'}</dd>
@@ -3291,6 +3301,7 @@ function onModalClick(e: Event) {
     wkSay = { who: r.who, line: r.line, text: r.text };
     refresh(); store(AUTO_KEY, JSON.stringify(st)); openWatakushi(st); return;
   }
+  if (act === 'ryo-kosan') { const r = TRI.doTori(st, id, 'kosan'); toast(r.text); store(AUTO_KEY, JSON.stringify(st)); refresh(); openShuke(st); return; }
   if (act === 'ryo-send') { toast(RY.sendTroops(st).text); refresh(); openShuke(st); return; }
   if (act === 'offer-hire' || act === 'offer-refuse') {
     const g = st.generals[id];

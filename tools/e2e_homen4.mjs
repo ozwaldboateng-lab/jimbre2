@@ -57,6 +57,7 @@ else {
   const pol = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('sengoku-hero-auto')); const f = s.fronts.find((x) => x.leader === s.hero.id && !x.vacant); return [f.policy, f.target]; }); console.log('方針', pol.join(' '));
   if (pol[0] !== 'attack' || !pol[1]) errors.push('方針・目標が決まらない');
   { const off = await p.$$('#hero [data-h="hj-tgt"][disabled]'), ask = await p.$$('#hero [data-h="hj-ask"]'); console.log('担当外の目標', off.length, '願い出の札', ask.length); if (off.length && !ask.length) errors.push('担当外があるのに願い出の札がない'); } /* 第18段 */
+  { const ks = await p.$$eval('#hero [data-h="tr-do"]', (xs) => xs.map((x) => x.textContent + (x.disabled ? '×' : ''))); console.log('降伏を勧める', ks.join(' / ')); if (!ks.length) errors.push('方面の欄に降伏の勧めがない'); } /* 第19段 */
   const tg = await p.$$('#hero [data-h="hj-tgt"]:not([disabled])'); if (tg.length > 1) { await tg[1].click(); await p.waitForTimeout(150); console.log('目標を替える', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 60)); }
   await p.screenshot({ path: `${out}/hm4-jindate.png`, fullPage: true });
 }
@@ -65,10 +66,11 @@ for (let m = 0; m < 2; m++) { const r = await p.$('#hero [data-h="rest"]'); if (
 st = await hs(); const arms = Object.values(st.armies).filter((a) => st.fronts.some((f) => f.leader === st.hero.id && a.front === f.id));
 console.log('月を送ったあと', st.year, st.month, '画面', (await heroOn()) ? '武将' : '大名', '方面の軍勢', arms.map((a) => st.generals[a.main]?.name + ':' + a.troops).join(','));
 if (!(await heroOn())) errors.push('月を送ると大名の画面に移る');
+{ const md = await p.evaluate(() => { const m = document.getElementById('modal'); return m && !m.hidden && getComputedStyle(m).display !== 'none' ? (m.textContent ?? '').slice(0, 160) : ''; }); if (md) { console.log('開いていた窓', md); await p.click('#modal [data-act="close"], #modal .close, #modal button:last-of-type').catch(() => {}); await p.waitForTimeout(200); } }
 // 下知
 await p.click('#hero [data-h="pane"][data-id="homen"]').catch(() => {}); await p.waitForTimeout(200);
 const sel = await p.$('#hero [data-h="hj-sel"]');
-if (sel) { await sel.click(); await p.waitForTimeout(150); const g = await p.$('#hero [data-h="hj-geko"]:not([data-id="-1"])'); if (g) { await g.click(); await p.waitForTimeout(150); const m = await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => ''); console.log('下知', m.slice(0, 80)); if (!m.includes('下知した')) errors.push('下知できない'); const gk = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('sengoku-hero-auto')).armies).some((a) => a.geko !== undefined)); if (!gk) errors.push('下知が保存に残らない'); } }
+if (sel) { await sel.click(); await p.waitForTimeout(150); const g = await p.$('#hero [data-h="hj-geko"]:not([data-id="-1"]):not([disabled])'); if (g) { await g.click(); await p.waitForTimeout(150); const m = await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => ''); console.log('下知', m.slice(0, 80)); if (!m.includes('下知した')) errors.push('下知できない'); const gk = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('sengoku-hero-auto')).armies).some((a) => a.geko !== undefined)); if (!gk) errors.push('下知が保存に残らない'); } }
 else console.log('下知: 方面の軍勢がまだない');
 await p.screenshot({ path: `${out}/hm4-geko.png`, fullPage: true });
 // 人の札: 与力に恩賞・城主に据える
@@ -87,4 +89,12 @@ await p.click('#hero .hr-dclose').catch(() => {}); await p.click('#hero [data-h=
 const rb = await p.$('#hero [data-h="ryo-back"]'); if (rb) { await rb.click(); await p.waitForTimeout(800); }
 const back = await p.evaluate(() => ({ hero: !document.getElementById('hero')?.hidden, mode: window.__sengoku?.state?.hero?.mode ?? null })); console.log('方面を治める', JSON.stringify(back));
 if (back.hero || back.mode !== 'ryoshu') errors.push('「方面を治める」で大名の画面へ移らない');
+else { /* 第19段: 大名の画面の主家の欄にも降伏の勧め */
+  await p.click('#btn-shuke'); await p.waitForTimeout(300);
+  const ks = await p.$$eval('[data-act="ryo-kosan"]', (xs) => xs.map((x) => x.textContent + (x.disabled ? '×' : ''))); console.log('主家の欄の降伏の勧め', ks.join(' / '));
+  if (!ks.length) errors.push('主家の欄に降伏の勧めがない');
+  const okb = await p.$('[data-act="ryo-kosan"]:not([disabled])');
+  if (okb) { await okb.click(); await p.waitForTimeout(400); const after = await p.$$eval('[data-act="ryo-kosan"]', (xs) => xs.filter((x) => !x.disabled).length); console.log('勧めたあと押せる札', after); if (after) errors.push('月に一度の縛りが効かない'); }
+  await p.screenshot({ path: `${out}/hm4-kosan.png` });
+}
 console.log('errors', errors); await b.close(); process.exit(errors.length ? 1 : 0);
