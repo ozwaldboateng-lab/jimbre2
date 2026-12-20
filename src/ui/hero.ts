@@ -11,6 +11,7 @@ import { MINATO_ART } from '../data/scenes';
 import { runClanAI } from '../engine/ai';
 import { endTurn } from '../engine/game';
 import * as H from '../engine/hero';
+import * as IC from '../engine/ichidai';
 import { HEXES, PROVINCES } from '../engine/map';
 import { MapView } from './render';
 import { carryHero, nextStory, storyDue, storyJump } from '../engine/story2';
@@ -480,7 +481,7 @@ const spotsHtml = (st: GameState) => EN.markUp(spotsRaw(st));
 // 槍の名手の名乗り（陣中・率いている間）: 旬は使わない
 const nanoriBtn = (st: GameState) => YR.nanoriBlock(st) ? '' : `<button class="hr-spot${YR.nanoriOf(st) ? '' : ' main'}" data-h="nanori"><b>${YR.nanoriOf(st) ? '名乗りを取り下げる' : '名乗りを上げる'}</b><span>${YR.nanoriOf(st) ? '名乗りを上げている。次の合戦で名のある敵将に一騎討ちを申し込む' : `槍の名手として、次の合戦で名のある敵将に一騎討ちを申し込む（勝てば名声+${YR.NANORI.FAME}、退けば名声−${YR.NANORI.BACK}）`}</span></button>`;
 function spotsRaw(st: GameState) {
-  if (st.hero!.over) return `<p class="hr-note">${esc(st.hero!.over)}</p><button class="hr-spot main" data-h="quit"><b>タイトルへ</b><span>この遊びは終わった</span></button>`;
+  if (st.hero!.over) return `<p class="hr-note">${esc(st.hero!.over)}</p>${ichidaiHtml(st)}<button class="hr-spot main" data-h="quit"><b>タイトルへ</b><span>この遊びは終わった</span></button>`;
   const rn = roninSpots(st); if (rn !== null) return rn;
   const ld = HA.leading(st);
   const cmdBtn = H.heroOf(st)!.rank > 2 && !HA.leading(st) ? '<p class="hr-note">足軽組頭は一兵として戦う（自分の部隊を率いる立場ではないので、合戦は任せる）。</p>' : `<button class="hr-spot" data-h="selfcmd"><b>合戦の采配: ${st.hero!.selfCommand ? '自ら' : '任せる'}</b><span>${st.hero!.selfCommand ? '合戦の画面で自分の隊（総大将なら軍勢の全部隊）を動かす。押すと任せる' : '合戦はAIに任せる。押すと自ら采配する'}</span></button>`;
@@ -1594,3 +1595,10 @@ export const CSS = `
 
 }
 `;
+
+// 一生の締めに添える主人公の年代記（第25段）
+const ymOf = (st: GameState, turn: number) => { const m0 = (st.startMonth ?? 1) - 1 + (turn - 1); return `${(st.startYear ?? 1560) + Math.floor(m0 / 12)}.${(m0 % 12) + 1}`; };
+function ichidaiHtml(st: GameState): string {
+  const L = IC.ichidaiOf(st); if (!L.length) return '';
+  return `<h4 style="margin:8px 0 2px">${esc(H.heroOf(st)?.name ?? '')}の年代記</h4><ol class="hr-ichidai">${L.map((x) => `<li><span>${esc(ymOf(st, x.turn))}</span> ${esc(x.text)}</li>`).join('')}</ol>`;
+}

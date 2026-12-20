@@ -791,3 +791,7 @@ table.ledger tr.sum td { border-top: 1px solid var(--gold-soft); border-bottom: 
 .hr-taba select{max-width:100%;font-size:13px;padding:3px}
 .hr-taba tr.bad td{background:rgba(200,60,40,.15)}
 .hr-sub .ok{color:#8fc37a;font-size:12px}.hr-sub .warn{color:#e0b04a;font-size:12px}
+
+/* 一生の締めの年代記（第25段） */
+.hr-ichidai { margin: 4px 0 10px; padding-left: 1.2em; font-size: 13px; line-height: 1.6; max-height: 40vh; overflow: auto; }
+.hr-ichidai span { opacity: .7; font-variant-numeric: tabular-nums; margin-right: .3em; }

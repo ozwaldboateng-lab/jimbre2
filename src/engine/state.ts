@@ -1,4 +1,5 @@
 // 状態の参照・小さな操作
+import { ichidaiPush } from './ichidai';
 import { HEXES, NEIGHBORS } from './map';
 import * as R from './rules';
 import type { Army, Castle, GameState, General, LogEntry } from './types';
@@ -133,6 +134,7 @@ export function chron(s: GameState, text: string) {
   if (L.some((x) => x.turn === s.turn && x.text === text)) return;
   L.push({ turn: s.turn, text });
   if (L.length > 300) L.splice(1, L.length - 300);
+  if (s.hero && s.clans[s.player]?.leader === s.hero.id) ichidaiPush(s, text); // 主人公が当主の間は、家の節目も一代記に（第25段）
 }
 export const pstats = (s: GameState): import('./types').PlayerStats => (s.stats ??= { battles: 0, wins: 0, losses: 0, taken: 0, lost: 0, ended: [], peak: 0, fallen: [], biggest: null, last: null });
 export function addLog(s: GameState, text: string, kind: LogEntry['kind'], mine: boolean) {

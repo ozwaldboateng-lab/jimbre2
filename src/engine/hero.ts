@@ -29,6 +29,7 @@ import { upkeepMonth } from './meibutsu';
 import { familyYear } from './family';
 import { myHyojoMonth } from './myhyojo';
 import { sekiMonth } from './ryoshin';
+import { ichidaiTick } from './ichidai';
 import { hittoMonth } from './hitto';
 import { gekokuMonth } from './gekoku';
 import { needsYori, suisenBlock, yoriAway, yoriMonth, yorikoMonth, yoriOf } from './yorioya';
@@ -123,6 +124,7 @@ export function startHero(s: GameState, id: string) {
   for (const c of s.castles) if (c.governor === id) c.governor = null;
   g.status = 'hero'; g.army = null;
   s.hero = { id, town: g.loc, hex: s.castles[g.loc].hex, field: false, dest: null, jun: 0, gold: 200, favor: 30, goods: 0, rel: {}, met: {}, quest: null, diary: [], done: 0, failed: 0, trained: 0 };
+  ichidaiTick(s); // 一代記の始まり（第25段）
   note(s, `${g.name}、${s.castles[g.loc].name}の城下にあり。主君${lordOf(s)?.name ?? ''}に仕える${R.RANK_NAME[g.rank]}。`);
 }
 export function note(s: GameState, text: string) { const H = s.hero!; H.diary.push({ turn: s.turn, jun: H.jun, text }); if (H.diary.length > 300) H.diary.shift(); }
@@ -745,6 +747,7 @@ export function heroMonth(s: GameState): string[] {
 // 武将が生きて家にいるか（いなければ試作はそこで終わり）
 export function heroEnd(s: GameState): string | null {
   let e = heroEnd0(s);
+  ichidaiTick(s); // 浪人・仕官・滅びの変わり目（第25段）
   if (e && s.hero && !s.hero.over && opens(s, 'lifesum')) { const me = heroOf(s); e = lifeSummary(s, !me || me.status === 'dead' ? 'death' : 'fall').join('　'); } // 物語の外: 一生の締め
   if (e && s.hero) s.hero.over = e;
   return e;

@@ -28,10 +28,12 @@ import { checkVictory } from './ops';
 import { roninSpawnMonth } from './hitode';
 import { addLog, clanName, rand } from './state';
 import { dyakuMonth } from './daiyaku';
+import { ichidaiTick } from './ichidai';
 import type { GameState } from './types';
 
 export async function endTurn(s: GameState) {
   if (s.over) return;
+  ichidaiTick(s); // 主人公の一代記: 評定の間の変わり目（第25段）
   s.reports = [];
   s.scenes = [];
   s.events = [];
@@ -76,6 +78,7 @@ export async function endTurn(s: GameState) {
   monthlyNanban(s);
   expireTreaties(s);
   monthlyAnecdotes(s); // 逸話
+  ichidaiTick(s); // 主人公の一代記: この月の変わり目（第25段）
   s.month++;
   if (s.month > 12) { s.month = 1; s.year++; }
   s.turn++;

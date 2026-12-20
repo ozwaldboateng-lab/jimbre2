@@ -17,6 +17,7 @@ import * as MBU from '../engine/meibutsu';
 import * as PLT from '../engine/plot';
 import { RELNAME } from '../engine/hero';
 import * as HE from '../engine/hero';
+import * as IC from '../engine/ichidai';
 import * as SKL from '../engine/skill';
 import * as CR from '../engine/career';
 import { runClanAI } from '../engine/ai';
@@ -3198,7 +3199,7 @@ function endingScreen(st: GameState, win: boolean, heroes: General[], fallenN: n
     if (clanItems(st, st.player).length >= 5) epi.push(`集めた名物${clanItems(st, st.player).length}点は、天下人の茶会を彩った。`);
   } else epi.push(`${me.name}家の名は、乱世を戦った家のひとつとして語り継がれた。`);
   const art = !win ? ENDING_FALL : me.court === R.SHOGUN && ENDING_SHOGUN ? ENDING_SHOGUN : me.court === R.KAMPAKU && ENDING_KAMPAKU ? ENDING_KAMPAKU : ENDING_ART;
-  const chron = (st.chronicle ?? []);
+  const chron = st.hero ? IC.ichidaiOf(st) : (st.chronicle ?? []); // 武将で遊んだ時は、主人公の一代記（第25段）
   const big = P?.biggest;
   el.innerHTML = `<img class="end-art" src="${art}" alt="">
     <div class="end-veil"></div>
@@ -3213,7 +3214,7 @@ function endingScreen(st: GameState, win: boolean, heroes: General[], fallenN: n
         <dt>滅ぼした・降した家</dt><dd>${P ? ended : '—'}</dd><dt>散った家臣</dt><dd>${P ? fallenN : '—'}</dd></dl>
       ${big ? `<p class="end-sub end-small">最大の合戦: ${esc(turnLabel(big.turn))}　${esc(big.text)}</p>` : ''}
       ${heroes.length ? `<h3 class="end-h">功臣録</h3><div class="end-heroes">${heroes.slice(0, 10).map((g) => `<div>${face(g.id, 44, 'face')}<b>${esc(g.name)}</b><small>${esc(rankName(st, g))}</small></div>`).join('')}</div>` : ''}
-      ${chron.length ? `<h3 class="end-h">年代記</h3><ol class="end-chron" style="background-image:url(${ENDING_PAPER})">${chron.map((c) => `<li><span>${esc(turnLabel(c.turn))}</span>${esc(c.text)}</li>`).join('')}<li><span>${esc(turnLabel(st.turn))}</span>${win ? '天下統一' : '最後の城を失う'}</li></ol>` : ''}
+      ${chron.length ? `<h3 class="end-h">${st.hero ? `${esc(st.generals[st.hero.id]?.name ?? '')}の年代記` : '年代記'}</h3><ol class="end-chron" style="background-image:url(${ENDING_PAPER})">${chron.map((c) => `<li><span>${esc(turnLabel(c.turn))}</span>${esc(c.text)}</li>`).join('')}<li><span>${esc(turnLabel(st.turn))}</span>${st.hero && me.leader !== st.hero.id ? (win ? '主家が天下を一つにする' : `主家の${esc(me.name)}家が滅ぶ`) : win ? '天下統一' : '最後の城を失う'}</li></ol>` : ''}
       <div class="actions"><button class="act primary" data-act="end-new">新しく始める</button><button class="act" data-act="end-close">地図を見る</button></div>
     </div>`;
   el.hidden = false;
