@@ -16,6 +16,7 @@ import * as WK from '../engine/watakushi';
 import * as MBU from '../engine/meibutsu';
 import * as PLT from '../engine/plot';
 import { RELNAME } from '../engine/hero';
+import * as HE from '../engine/hero';
 import * as SKL from '../engine/skill';
 import * as CR from '../engine/career';
 import { runClanAI } from '../engine/ai';
@@ -1141,6 +1142,16 @@ function doEndTurn() {
     if (ryo) { const me0 = st.generals[st.hero!.id]; if (me0.status === 'free' || me0.status === 'governor') me0.status = 'hero'; } // 率いていた部隊を解いた主人公を、主家のAIに使わせない
     if (ryo) await runClanAI(st, st.player); // 主家のこと（外交・直轄の軍勢・内政）は主君（AI）が決める
     await endTurn(st);
+    if (ryo && st.over && st.hero && st.clans[st.player]?.leader !== st.hero.id) { // 主家が滅んだ・天下を取った: 大名の幕引き（主家の年代記）でなく、主人公の身の上として武将の画面で（第24段）
+      const won = st.over === 'win'; const shuke = st.clans[st.player]?.name ?? '主'; st.over = null; st.scenes = []; st.events = [];
+      RY.toHero(st);
+      if (won && !st.hero.over) { const ls = CR.lifeSummary(st, 'tenka'); st.hero.over = ls.join('　'); }
+      const e = HE.heroEnd(st); // 主家が滅べば浪人に（一生の締めが開いていなければ、ここで終わる）
+      const lines = st.log.filter((l) => l.turn === st.turn - 1 && l.mine && (l.kind === 'castle' || l.kind === 'death' || l.kind === 'battle')).map((l) => l.text).slice(-4);
+      busy = false; $('btn-end').removeAttribute('disabled'); $('toast').hidden = true; store(AUTO_KEY, null);
+      openHeroWith((id, w) => face(id, w), () => openTitle(), st, { text: [...lines, won ? '主家は天下を一つにした。' : `${shuke}家は滅んだ。`, e ?? ''].filter(Boolean).join('') });
+      return;
+    }
     if (ryo && !st.over) { // 領主: 俸禄・出世の節目・家族。城を失えば城下を歩く武将に戻る
       const r = RY.ryoshuAfter(st); if (RY.isRyoshu(st)) r.lines.push(...TB.tabaMonth(st)); // 命の束: 小役の首尾（月の終わり）
       for (const x of r.lines) st.log.push({ turn: st.turn - 1, text: x, kind: 'info', mine: true } as GameState['log'][number]);
