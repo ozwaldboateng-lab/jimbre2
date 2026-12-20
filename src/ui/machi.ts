@@ -32,10 +32,9 @@ export function bldArt(id: Bld, month: number, ronin: boolean): string {
 // 浪人は自分の屋敷ではなく長屋
 export const ieName = (ronin: boolean) => (ronin ? '長屋' : BLD_NAME.ie);
 
-// 設定: 町（建物）か一覧か。試験の自動操作（webdriver）では、何も選んでいなければ一覧のまま
+// 城下の行動は町（建物）から選ぶ。一覧で選ぶ形は遊び手には出さない（第20段）。試験の自動操作（webdriver）だけは、町を選んでいなければ一覧のまま（試験の手順のため）
 const KEY = 'sengoku-machi';
-export function machiOn() { try { const v = localStorage.getItem(KEY); return v ? v === 'machi' : !navigator.webdriver; } catch { return true; } }
-export function machiSet(on: boolean) { try { localStorage.setItem(KEY, on ? 'machi' : 'list'); } catch { /* 続ける */ } }
+export function machiOn() { try { return !navigator.webdriver || localStorage.getItem(KEY) === 'machi'; } catch { return true; } }
 
 // 建物は行いの置き場所の表（entry.ts）で決める。表にない行い・書き添え（病・名声など）は今月の用件の帯に
 export const bldOf = (piece: string): Bld => entryOf(piece)?.bld ?? 'youken';
@@ -65,8 +64,7 @@ export function machiHtml(b: Record<Bld, string[]>, v: MachiView, ronin: boolean
 }
 // 右の欄: 今月の用件（あれば）・自分のこと・いる国のこと（hero.ts が作る）・一覧への切り替え
 export function sideHtml(b: Record<Bld, string[]>, info: string, strips = '') {
-  return `${strips}${b.youken.length ? `<h4 class="hr-sub">今月の用件</h4>${b.youken.join('')}` : ''}${info}
-    <p class="hr-note" style="margin-top:12px"><button class="hr-btn ghost sm" data-h="machi" data-id="list">一覧で表示する</button></p>`;
+  return `${strips}${b.youken.length ? `<h4 class="hr-sub">今月の用件</h4>${b.youken.join('')}` : ''}${info}`;
 }
 export const MACHI_CSS = `
 .hr-scene.machi{background:#1a1611 !important;container-type:size}

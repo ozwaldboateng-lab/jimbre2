@@ -166,8 +166,7 @@ function side1(s: S.StoryState, locked: boolean) {
   return `${catNote ? `<p class="hr-tehnew">${esc(catNote)}</p>` : ''}${locked ? `<p class="hr-note">${s.battle ? '戦の只中。読む・決める・飛び込む。' : '場面の途中。'}</p>` : ''}${teh}
     <div class="hr-quest"><b>${s.flags.waitMoribe ? '目当て' : '第一幕'}</b> ${esc(goalText(s))}</div>
     <h4 class="hr-sub">わが身</h4><div class="hr-me">${faceOf('maeda_toshiie', 72)}<div><b>前田利家</b><span>浪人（前田家の四男）・${s.year - 1538}歳</span><span>武勇${s.bra}・名${s.fame}・噂を読む${s.sense}</span><span>手元${s.gold}貫</span></div></div>
-    <dl class="hr-kv"><dt>まつ</dt><dd>親しさ${s.rel.matsu ?? 0}</dd><dt>兄・利久</dt><dd>親しさ${s.rel.toshihisa ?? 0}</dd></dl>
-    <p class="hr-note" style="margin-top:12px"><button class="hr-btn ghost sm" data-s="machi" data-id="list">一覧で表示する</button></p>`;
+    <dl class="hr-kv"><dt>まつ</dt><dd>親しさ${s.rel.matsu ?? 0}</dd><dt>兄・利久</dt><dd>親しさ${s.rel.toshihisa ?? 0}</dd></dl>`;
 }
 function render() {
   if (!st || !root) return;
@@ -300,7 +299,6 @@ function onClick(e: Event) {
   if (a === 'dlg-close') { win = null; render(); return; }
   if (a === 'cat') { const c = CAT1.find((x) => x[0] === id); if (id === 'kurashi') { pane = 'diary'; catNote = ''; } else catNote = `${c?.[1]}: ${c?.[2]}`; render(); return; }
   if (a === 'teh-off' || a === 'teh-on') { try { localStorage.setItem('sengoku-teh', a === 'teh-on' ? 'on' : 'off'); } catch { /* 続ける */ } render(); return; }
-  if (a === 'machi') { MC.machiSet(id === 'machi'); render(); return; }
   if ((a === 'wact' || a === 'rest1') && st && !queue.length && !pending && !st.battle) { const [pl, ac] = a === 'rest1' ? [st.place, 'rest'] : id.split(':'); st.place = pl as S.Place; win = null; catNote = ''; teh1New = ''; tehDo1(st, ac as S.ActId); show(S.act(st, ac as S.ActId)); return; }
   if (a === 'new') { begin(false); return; }
   if (a === 'new-skip') { begin(true); return; }

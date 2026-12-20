@@ -46,13 +46,10 @@ for (const vp of [{ width: 1360, height: 820, tag: 'pc' }, { width: 390, height:
   for (const sel of ['#hero [data-h="report-ok"]', '#hero [data-h="say-close"]']) { const x = await p.$(sel); if (x) { await x.click(); await p.waitForTimeout(200); } }
   const jun1 = await p.$eval('#hero .hr-date', (e) => e.textContent);
   console.log(vp.tag, '休む', jun0, '→', jun1); if (jun0 === jun1) errors.push(vp.tag + ' 休めなかった');
-  // 一覧に戻す・町に戻す
+  // 一覧への切り替えはない（第20段）。城下では町のまま
   await p.click('#hero [data-h="pane"][data-id="spots"]').catch(() => {}); await p.waitForTimeout(80);
-  await p.click('#hero [data-h="machi"][data-id="list"]'); await p.waitForTimeout(100);
-  const list = await p.$$eval('#hero .hr-pane .hr-spot', (es) => es.length), m0 = await p.$$eval('#hero .hr-machi', (es) => es.length);
-  console.log(vp.tag, '一覧', list, '町', m0); if (!list || m0) errors.push(vp.tag + ' 一覧に戻らない');
-  await p.click('#hero [data-h="machi"][data-id="machi"]'); await p.waitForTimeout(100);
-  if (!(await p.$('#hero .hr-machi'))) errors.push(vp.tag + ' 町に戻らない');
+  { const tg = await p.$$eval('#hero [data-h="machi"]', (es) => es.length); console.log(vp.tag, '一覧への切り替え', tg); if (tg) errors.push(vp.tag + ' 一覧への切り替えが残っている'); }
+  if (!(await p.$('#hero .hr-machi'))) errors.push(vp.tag + ' 城下で町が出ない');
   await p.close();
 }
 console.log('errors', errors);
