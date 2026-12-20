@@ -5,7 +5,7 @@ import { holderOf } from './court';
 import { HEXES, PROVINCES } from './map';
 import { onOf } from './on';
 import * as R from './rules';
-import { addLog, castleAt, clanCastles, clanKoku, clanName, hostile, rand } from './state';
+import { addLog, castleAt, clanCastles, clanKoku, clanName, hostile, rand, humanClan } from './state';
 import { setGov, unsetGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
 
@@ -262,7 +262,7 @@ export function monthlyBakufu(s: GameState) {
   }
   if (!sh) { aiSponsor(s); return; }
   // 将軍の家（AI）: 将軍家を攻めた家には諸家に討伐の御内書を下す
-  if (sh !== s.player) {
+  if (!humanClan(s, sh)) {
     for (const C of Object.values(s.clans)) if (C.alive && C.id !== sh && B.aggr[`${C.id}|${sh}`] === s.turn && !B.orders.some((o) => o.target === C.id && o.to === 'all')) {
       B.orders.push({ by: sh, target: C.id, to: 'all', until: s.turn + R.ORDER_MONTHS });
       addLog(s, `将軍が諸国に${C.name}家討伐の御内書を下した。`, 'castle', true);
@@ -302,11 +302,11 @@ function aiBakufu(s: GameState) {
   }
   // 職の持ち主（AI）は年に一度ほど、管内の弱い家に出仕を求める。弱い家は応じる
   for (const C of Object.values(s.clans)) {
-    if (!C.alive || C.id === s.player || rand(s) >= 0.08) continue;
-    const t = inJurisdiction(s, C.id).filter((x) => x.id !== s.player && !B.shussi[x.id] && hostile(s, C.id, x.id) && clanKoku(s, x.id) < clanKoku(s, C.id) * 0.6)[0];
+    if (!C.alive || humanClan(s, C.id) || rand(s) >= 0.08) continue;
+    const t = inJurisdiction(s, C.id).filter((x) => !humanClan(s, x.id) && !B.shussi[x.id] && hostile(s, C.id, x.id) && clanKoku(s, x.id) < clanKoku(s, C.id) * 0.6)[0];
     if (t) demandShussi(s, C.id, t.id);
   }
 }
 function aiSponsor(s: GameState) {
-  for (const C of Object.values(s.clans)) if (C.alive && C.id !== s.player && !sponsorBlock(s, C.id) && rand(s) < 0.2) { sponsor(s, C.id); return; }
+  for (const C of Object.values(s.clans)) if (C.alive && !humanClan(s, C.id) && !sponsorBlock(s, C.id) && rand(s) < 0.2) { sponsor(s, C.id); return; }
 }

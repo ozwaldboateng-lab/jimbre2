@@ -9,7 +9,7 @@ import { goodwill, initOn, onOf } from './on';
 import { pushScene } from './lines';
 import { graphDistances, HEXES } from './map';
 import * as R from './rules';
-import { addLog, clanCastles, learnCastle, clanName, garrisonMax, hostile, initialMorale, occupancy, rand , chron, pstats, castleKoku} from './state';
+import { addLog, clanCastles, learnCastle, clanName, garrisonMax, hostile, initialMorale, occupancy, rand , chron, pstats, castleKoku, humanClan } from './state';
 import { dropItems, seizeItems } from './money';
 import { presOf } from './court';
 import { dropIkkiLeader } from './ikki';
@@ -203,7 +203,7 @@ export function captureGeneral(s: GameState, g: General, captor: string) {
   for (const c of s.castles) if (c.governor === g.id) c.governor = null;
   addLog(s, `${g.name}が${clanName(s, captor)}家に捕縛された。`, 'death', captor === s.player || g.clan === s.player);
   if (wasLeader && g.clan) succession(s, g.clan);
-  if (captor !== s.player) aiHandleCaptive(s, g);
+  if (!humanClan(s, captor)) aiHandleCaptive(s, g);
 }
 
 export function recruit(s: GameState, g: General): boolean {

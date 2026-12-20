@@ -6,7 +6,7 @@ import { hexDist } from './map';
 import { pushScene } from './lines';
 import { desert, eliminateClan } from './ops';
 import * as R from './rules';
-import { addLog, castleKoku, clanArmies, clanCastles, clanName, hostile, rand, surnameOf } from './state';
+import { addLog, castleKoku, clanArmies, clanCastles, clanName, hostile, rand, surnameOf, humanClan } from './state';
 import { isGov, JOSHU } from './joshu';
 import type { Army, Castle, Clan, Front, GameState, General } from './types';
 
@@ -87,7 +87,7 @@ function aiReward(s: GameState, clan: string) {
 export function monthlyOn(s: GameState) {
   for (const C of Object.values(s.clans)) {
     if (!C.alive) continue;
-    if (C.id !== s.player || delegateOf(s).reward) aiReward(s, C.id);
+    if (!humanClan(s, C.id) || delegateOf(s).reward) aiReward(s, C.id);
     for (const g of vassalsOf(s, C.id)) {
       const due = dueOf(g), on = onOf(g);
       if (due >= R.ON_DUE_FREE) bump(g, -R.ON_DUE_DROP(due));

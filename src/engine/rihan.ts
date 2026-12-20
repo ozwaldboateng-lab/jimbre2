@@ -9,7 +9,7 @@ import { betray, initOn, onOf } from './on';
 import { desert } from './ops';
 import * as R from './rules';
 import { storyProtected } from './story_guard';
-import { addLog, bumpAmity, clanArmies, clanCastles, clanName, hostile, rand } from './state';
+import { addLog, bumpAmity, clanArmies, clanCastles, clanName, hostile, rand, humanClan } from './state';
 import { isGov } from './joshu';
 import type { GameState, General } from './types';
 
@@ -136,7 +136,7 @@ export function shadows(s: GameState, clan: string): { g: General; to: string; y
 const aiHow = (w: General, t: General): RihanHow => (onOf(t) >= RIHAN.RIPE_ON + 5 ? 'ryugen' : goodBondOf(w, t) ? 'kyuen' : 'okuri');
 // 自動の大名: 知略の高い待機の武将を担い手にして、見込み×値打ちの高い相手を狙う。熟した相手には持ちかける
 export function aiRihan(s: GameState, clan: string) {
-  const C = s.clans[clan]; if (!C?.alive || clan === s.player) return;
+  const C = s.clans[clan]; if (!C?.alive || humanClan(s, clan)) return;
   for (const t of rihanTargets(s, clan)) if (ripe(t, clan) && rand(s) < 0.5) tempt(s, t, clan);
   // 工作中の担い手: 恩が十分に下がったら、贈り物（縁があれば旧縁）で誼を積む段に移る
   for (const g of Object.values(s.generals)) { const w = G(g).rihanW; if (!w || w.clan !== clan) continue; const t = s.generals[w.target]; if (t) w.how = aiHow(g, t); }

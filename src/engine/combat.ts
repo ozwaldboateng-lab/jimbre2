@@ -10,7 +10,7 @@ import { captureCastle, captureGeneral, killGeneral, naioActive, removeArmy } fr
 import { leaveArmy, membersOf } from './corps';
 import { initOn } from './on';
 import { TRAITS } from '../data/traits';
-import { castleDef, addLog, chron, pstats, learnCastle, allied, armyCombat, armyStats, castleAt, clanName, gen, hexOwner, hostile, noteClash, occupancy, rand } from './state';
+import { castleDef, addLog, chron, pstats, learnCastle, allied, armyCombat, armyStats, castleAt, clanName, gen, hexOwner, hostile, noteClash, occupancy, rand, humanClan } from './state';
 import { keeperOf } from './joshu';
 import { wound } from './doin';
 import type { Army, BattleReport, Castle, GameState } from './types';
@@ -30,14 +30,14 @@ export const isFieldAtCastle = (t: Target) => t.kind === 'army' && t.stance === 
 export function supportArmies(s: GameState, a: Army, defHex: number, defClan: string | null = null): Army[] {
   const occ = occupancy(s);
   return NEIGHBORS[defHex].map((j) => occ.get(j)).filter((o): o is Army => !!o && o.id !== a.id && !o.routed
-    && (o.clan === a.clan || (allied(s, o.clan, a.clan) && o.clan !== s.player && hostile(s, o.clan, defClan))));
+    && (o.clan === a.clan || (allied(s, o.clan, a.clan) && !humanClan(s, o.clan) && hostile(s, o.clan, defClan))));
 }
 // 守備ヘックスに隣接する守り手の味方（同じ家と、同盟を結んだAIの後詰め）
 export function defenderSupports(s: GameState, defClan: string | null, defHex: number, atkClan: string, exclude: number | null): Army[] {
   if (!defClan) return [];
   const occ = occupancy(s);
   return NEIGHBORS[defHex].map((j) => occ.get(j)).filter((o): o is Army => !!o && o.id !== exclude && !o.routed
-    && (o.clan === defClan || (allied(s, o.clan, defClan) && o.clan !== s.player && hostile(s, o.clan, atkClan))));
+    && (o.clan === defClan || (allied(s, o.clan, defClan) && !humanClan(s, o.clan) && hostile(s, o.clan, atkClan))));
 }
 
 export function retreatHex(s: GameState, a: Army, fromHex: number): number | null {

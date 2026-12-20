@@ -4,7 +4,7 @@
 // 強くなりすぎた家（全国の石高の2割超え）には、周りの大きな家が自然に檄を出す（包囲網）。
 import { neighbors, clanPower } from './diplomacy';
 import * as R from './rules';
-import { addLog, chron, amityOf, bumpAmity, clanKoku, clanName, rand, treatyOf } from './state';
+import { addLog, chron, amityOf, bumpAmity, clanKoku, clanName, rand, treatyOf, humanClan } from './state';
 import type { GameState } from './types';
 
 export interface Coalition { id: number; leader: string; target: string; members: string[]; since: number; chief?: string }
@@ -140,7 +140,7 @@ export async function monthlyCoalitions(s: GameState, ask: GekiAsk | undefined =
   const total = Object.values(s.clans).reduce((t, c) => t + (c.alive ? clanKoku(s, c.id) : 0), 0);
   for (const h of Object.values(s.clans)) {
     if (!h.alive || clanKoku(s, h.id) / Math.max(1, total) <= GEKI.HEGEMON || coalitionAgainst(s, h.id).length || rand(s) > GEKI.AI_CHANCE) continue;
-    const callers = [...neighbors(s, h.id, R.hx(6))].filter((c) => c !== s.player && s.clans[c]?.alive && !gekiBlock(s, c, h.id)).sort((a, b) => clanPower(s, b) - clanPower(s, a));
+    const callers = [...neighbors(s, h.id, R.hx(6))].filter((c) => !humanClan(s, c) && s.clans[c]?.alive && !gekiBlock(s, c, h.id)).sort((a, b) => clanPower(s, b) - clanPower(s, a));
     if (callers[0]) await issueGeki(s, callers[0], h.id, ask);
   }
   // 自分より大きな家に攻められている家は、ときどき近隣へ助けを求める檄を出す

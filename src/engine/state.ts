@@ -22,6 +22,8 @@ export function treatyOf(s: GameState, a: string, b: string) {
 export const allied = (s: GameState, a: string | null, b: string | null) => !!a && !!b && a !== b && (!!treatyOf(s, a, b) || !!s.coalitions?.some((c) => c.members.includes(a) && c.members.includes(b)));
 // 自軍から見て敵か（国人衆の城は常に敵）
 export const hostile = (s: GameState, me: string, other: string | null) => other !== me && !allied(s, me, other);
+// 遊び手が自ら采配する家か（第21段）: 大名で遊ぶ当家だけ。武将で遊ぶでは主家（当家）の当主はAIなので、褒美・捕虜・城攻めの引き際・調略・檄・援軍・婚姻はほかの家と同じく自ら行う
+export const humanClan = (s: GameState, clan: string | null | undefined) => !!clan && clan === s.player && (!s.hero || s.clans[clan]?.leader === s.hero.id);
 // 親密度（0〜100）: 贈り物で上がり、戦や手切れで下がり、毎月少しずつ並（30）へ戻る
 export const AMITY = { BASE: 30, CLASH: -12, BREAK: -40, DRIFT: 1 };
 export const amityOf = (s: GameState, a: string, b: string) => s.amity?.[pairKey(a, b)] ?? AMITY.BASE;

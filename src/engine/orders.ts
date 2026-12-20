@@ -5,7 +5,7 @@ import { resolveBattle } from './hooks';
 import { NEIGHBORS } from './map';
 import { captureCastle } from './ops';
 import type { Target } from './move';
-import { addLog, castleAt, clanName, hostile, occupancy } from './state';
+import { addLog, castleAt, clanName, hostile, occupancy, humanClan } from './state';
 import type { Army, BattleReport, GameState } from './types';
 
 export interface Order { army: number; hex: number; command: boolean; mp: number; }
@@ -88,7 +88,7 @@ export function continueSieges(s: GameState) {
     const armies = sv.armies.map((id) => s.armies[id]).filter((a): a is Army => !!a && a.clan === sv.clan && !a.routed && a.troops > 0 && NEIGHBORS[a.hex].includes(c.hex));
     if (!armies.length) { liftSiege(s, +k, '囲みを解いた'); continue; }
     // AIは兵が城兵を十分に上回らないか、兵糧が尽きかけていれば囲みを解く
-    if (sv.clan !== s.player) {
+    if (!humanClan(s, sv.clan)) {
       const troops = armies.reduce((x, a) => x + a.troops, 0);
       if (troops < c.garrison * 1.3 || armies.some((a) => (a.food ?? 1) < 0.5)) { liftSiege(s, +k, '囲みを解いて退いた'); continue; }
     }

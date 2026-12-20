@@ -5,7 +5,7 @@ import { initOn } from './on';
 import { enfeoffSurrendered } from './fronts';
 import { graphDistances } from './map';
 import { eliminateClan } from './ops';
-import { addLog, allied, clanArmies, clanCastles, clanName, noteClash, pairKey, rand, treatyOf , chron, pstats, amityOf, bumpAmity, AMITY, clanKoku, amityName} from './state';
+import { addLog, allied, clanArmies, clanCastles, clanName, noteClash, pairKey, rand, treatyOf , chron, pstats, amityOf, bumpAmity, AMITY, clanKoku, amityName, humanClan } from './state';
 import { clanIncome as clanIncomeOf, clanItems, equip, spareItem, transferItem, unequip as unequipItem } from './money';
 import * as R from './rules';
 import { presOf } from './court';
@@ -82,7 +82,7 @@ function evaluateBase(s: GameState, kind: DipKind, from: string, to: string): Of
     const threats = [...neighbors(s, to)].filter((n) => n !== from && clanPower(s, n) > clanPower(s, to));
     // 相手（AI）にとって攻める先がこちらしか残っていなければ応じにくい
     const theirEnemies = [...neighbors(s, to, 6)].filter((n) => n !== from && !allied(s, to, n));
-    const lastFront = to !== s.player && !theirEnemies.length ? 0.4 : 0;
+    const lastFront = !humanClan(s, to) && !theirEnemies.length ? 0.4 : 0;
     p = 0.15 + prestige + charm + (threats.length ? 0.15 : 0) + (ratio > 1 ? 0.05 : -0.05) - (theirTarget ? 0.35 : 0) - (recentWar ? 0.3 : 0) - lastFront;
   } else if (kind === 'marriage') {
     if (!tr) return no('先に同盟を結ぶ');
@@ -209,12 +209,12 @@ export async function aiDiplomacy(s: GameState, clan: string) {
   const idle = s.turn - (C.lastWar ?? 0) >= 12;
   if (!enemies.length && idle && near.length) {
     const weakest = near.sort((x, y) => clanPower(s, x) - clanPower(s, y))[0];
-    if (weakest !== s.player || rand(s) < 0.5) {
+    if (!humanClan(s, weakest) || rand(s) < 0.5) {
       if (clanPower(s, weakest) * 1.3 < myP) { breakTreaty(s, clan, weakest); C.target = weakest; return; }
     }
   }
   // 1) 弱い隣国への降伏勧告
-  const weak = near.filter((n) => n !== s.player && !allied(s, clan, n) && clanPower(s, n) * 5 <= myP && clanCastles(s, n).length <= 1);
+  const weak = near.filter((n) => !humanClan(s, n) && !allied(s, clan, n) && clanPower(s, n) * 5 <= myP && clanCastles(s, n).length <= 1);
   if (s.turn > 12 && weak.length && rand(s) < 0.3) {
     const n = weak[Math.floor(rand(s) * weak.length)];
     const o = evaluate(s, 'surrender', clan, n);
@@ -223,7 +223,7 @@ export async function aiDiplomacy(s: GameState, clan: string) {
   // 2) 主攻勢力以外の隣国と同盟、6か月以上の同盟は婚姻へ
   for (const t of s.treaties) {
     const other = t.a === clan ? t.b : t.b === clan ? t.a : null;
-    if (!other || t.kind !== 'alliance' || other === s.player) continue;
+    if (!other || t.kind !== 'alliance' || humanClan(s, other)) continue;
     const o = evaluate(s, 'marriage', clan, other);
     if (o.ok && o.p >= 0.4 && rand(s) < 0.1) { propose(s, 'marriage', clan, other); return; }
   }
