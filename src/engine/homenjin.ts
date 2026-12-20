@@ -6,7 +6,7 @@ import { addIki } from './ikikata';
 import { netami, netamiText } from './kachu';
 import { homenOf, setHomenPolicy } from './career';
 import { frontArmies } from './fronts';
-import { goalOf } from './homenshin';
+import { allowedClan, goalOf } from './homenshin';
 import { hexDist } from './map';
 import * as R from './rules';
 import { shinMoveBlock, shinOf } from './shinpuku';
@@ -36,6 +36,8 @@ export function jinClans(s: GameState): string[] {
 export function jinPolicy(s: GameState, p: FrontPolicy, target: string | null): { ok: boolean; text: string } {
   const f = homenOf(s); if (!f) return { ok: false, text: '方面を任されていない' };
   if (p === 'attack' && !target) { const g = goalOf(s); target = g && s.clans[g.clan]?.alive ? `clan:${g.clan}` : null; }
+  // 第18段: 担当の家（と願い出て許された家）だけを目標にできる
+  if (p === 'attack' && target) { const [k, v] = target.split(':'), owner = k === 'clan' ? v : s.castles[+v]?.owner ?? null; if (!allowedClan(s, owner)) return { ok: false, text: `${clanName(s, owner)}家は担当の外。攻めるには、主君に願い出て許しを得る` }; }
   return { ok: true, text: setHomenPolicy(s, p, target) };
 }
 // 下知: 部隊に行き先の城を命じる（null で解く）
@@ -44,6 +46,7 @@ export function geko(s: GameState, armyId: number, ci: number | null): { ok: boo
   const g = s.generals[a.main], who = `${g?.name ?? '？'}隊`;
   if (ci === null) { a.geko = undefined; return { ok: true, text: `${who}への下知を解いた（方面の方針に従って動く）。` }; }
   const c = s.castles[ci]; if (!c || !jinCastles(s).includes(c)) return { ok: false, text: '方面から届く敵の城だけ' };
+  if (!allowedClan(s, c.owner)) return { ok: false, text: `${c.name}（${clanName(s, c.owner)}家）は担当の外。攻めるには、主君に願い出て許しを得る` };
   a.geko = ci;
   const sb = shinMoveBlock(s, a.main);
   return { ok: true, text: `${who}に${c.name}（${clanName(s, c.owner!)}家）へ向かえと下知した。${sb ? `ただし${sb}` : '月の初めに動き出す。'}` };

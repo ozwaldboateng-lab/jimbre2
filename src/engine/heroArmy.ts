@@ -10,6 +10,7 @@ import * as R from './rules';
 import { castleAt, garrisonMax, hexOwner, hostile, occupancy, rand } from './state';
 import { tierOf } from './ladder';
 import { kaseiOf, kouryakuUntil } from './kouryaku';
+import { allowedClan } from './homenshin';
 import { ashiRoom, hireAshi } from './money';
 import { homeOf, wari, wariBlock, wariRoom } from './doin';
 import { addKura, azuFront, hasKura, kuraGold } from './ryo';
@@ -33,7 +34,7 @@ export function leadTargets(s: GameState): LeadTarget[] {
   if (tierOf(s) >= 4) for (const ci of domainIds(s)) { const c = s.castles[ci]; if (c.owner !== clan) continue; for (const a of Object.values(s.armies)) if (hostile(s, clan, a.clan) && (a.hex === c.hex || NEIGHBORS[c.hex].includes(a.hex)) && !out.some((o) => o.army === a.id)) out.push({ why: 'gozume', army: a.id, hex: a.hex, label: `${c.name}に迫る${s.generals[a.main]?.name ?? '敵'}の軍勢（後詰）` }); }
   // 方面: 方面の城から6里までの敵の城（方面軍団長から）
   if (tierOf(s) >= 6) { const hf = (s.fronts ?? []).find((f) => f.leader === H.id && !f.vacant); const mine = (hf?.castles ?? []).map((i) => s.castles[i]).filter((c) => c.owner === clan);
-    for (const c of s.castles) if (c.owner && hostile(s, clan, c.owner) && mine.some((m) => hexDist(m.hex, c.hex) <= R.hx(6)) && !out.some((o) => o.castle === c.i)) out.push({ why: 'homen', castle: c.i, hex: c.hex, label: `${c.name}（方面の敵）` }); }
+    for (const c of s.castles) if (c.owner && hostile(s, clan, c.owner) && allowedClan(s, c.owner) && mine.some((m) => hexDist(m.hex, c.hex) <= R.hx(6)) && !out.some((o) => o.castle === c.i)) out.push({ why: 'homen', castle: c.i, hex: c.hex, label: `${c.name}（方面の敵）` }); }
   return out;
 }
 // 出す城: いまいる自家の城と、自分の領の城（城兵がいるもの）

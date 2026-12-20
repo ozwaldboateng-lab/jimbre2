@@ -12,6 +12,7 @@ export const KURA_CHIGYO = 2.5; // 領の蔵に入る知行の倍率（年貢・
 // 時は旬（10日）で刻む。1か月は3旬。3旬が過ぎると、裏で大名たちの1か月が進む（ゲームの endTurn）。
 // 武将は status 'hero' にして、AIの編成・城主・奉行に使われないようにする（主命・合戦はこちらで扱う）。
 import { pushKumi } from './kumiev';
+import { homenGoalMonth } from './homenshin';
 import { HEXES, NEIGHBORS, PROVINCES, hexDist } from './map';
 import { pathTo, stepCost, type Reach } from './move';
 import { storeOf } from './supply';
@@ -697,6 +698,7 @@ export function heroMonth(s: GameState): string[] {
   const chiIn = big ? Math.round(chi * KURA_CHIGYO) : chi;
   H.gold += pay + chiIn; out.push(`俸禄 ${pay}貫${chiIn ? `・知行 ${chiIn}貫` : ''}を家の蔵に納めた（家の蔵 ${H.gold}貫）。`); /* 金の置き場は家の蔵一つ（第5段） */
   out.push(...ieMonth(s));
+  if (!(H as { mode?: string }).mode) out.push(...homenGoalMonth(s)); /* 武将の画面の方面軍団長にも主君から担当が言い渡される（第18段） */
   out.push(...upkeepMonth(s));
   if (opens(s, 'ladder')) syncGovernor(s);
   out.push(...myHyojoMonth(s)); // 自領の役目の首尾

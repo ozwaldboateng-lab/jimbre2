@@ -6,6 +6,7 @@ import { endTurn } from '../src/engine/game';
 import { runClanAI } from '../src/engine/ai';
 import * as H from '../src/engine/hero';
 import * as CR from '../src/engine/career';
+import * as HS from '../src/engine/homenshin';
 import * as HJ from '../src/engine/homenjin';
 import { hexDist } from '../src/engine/map';
 const errs: string[] = [];
@@ -27,6 +28,7 @@ if (!a) errs.push('方面の軍勢が立たない');
 else {
   const cs = HJ.jinCastles(s), c = cs.find((x) => x.owner !== tgt) ?? cs[cs.length - 1]; // 目標の家でない城を命じる（方針の行き先と違うように）
   console.log(' 下知できる城', cs.map((x) => `${x.name}${hexDist(x.hex, a.hex)}`).join('・'));
+  if (c.owner && !HS.allowedClan(s, c.owner)) { console.log(' 担当外への下知', HJ.geko(s, a.id, c.i).ok === false ? '退けられる' : '通ってしまう'); if (HJ.geko(s, a.id, c.i).ok) errs.push('担当外の城へ下知できてしまう'); (s.hero.homenYurushi ??= {})[c.owner] = s.turn + 12; } /* 担当の外は主君の許しを得てから（第18段） */
   console.log(HJ.geko(s, a.id, c.i).text);
   const d0 = hexDist(a.hex, c.hex);
   // 渋っている月は動かない

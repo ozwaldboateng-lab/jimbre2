@@ -887,12 +887,15 @@ function castleHtml(st: GameState) {
 // 方面の陣立て（PLAN_v3 2-5・engine/homenjin.ts）: 方針と目標、部隊ごとの下知
 function jinHtml(st: GameState, f: Front, arms: Army[]) {
   const pol = (['attack', 'defend', 'build'] as const).map((p) => `<button class="hr-btn sm${f.policy === p ? ' on' : ''}" data-h="hj-pol" data-id="${p}">${R.FRONT_POLICY_NAME[p]}</button>`).join('');
-  const tg = f.policy === 'attack' ? `<p class="hr-note">攻略目標: ${[...HJ.jinClans(st).map((c) => [`clan:${c}`, `${clanName(st, c)}家`]), ...HJ.jinCastles(st).slice(0, 6).map((c) => [`castle:${c.i}`, c.name])].map(([k, n]) => `<button class="hr-btn sm${f.target === k ? ' on' : ''}" data-h="hj-tgt" data-id="${k}">${esc(n)}</button>`).join('') || '届く敵がいない'}</p>` : '';
+  const okC = (o: string | null) => HS.allowedClan(st, o); // 第18段: 担当の家と、願い出て許された家だけ
+  const tg = f.policy === 'attack' ? `<p class="hr-note">攻略目標: ${[...HJ.jinClans(st).map((c) => [`clan:${c}`, `${clanName(st, c)}家`, c]), ...HJ.jinCastles(st).slice(0, 6).map((c) => [`castle:${c.i}`, c.name, c.owner!])].map(([k, n, o]) => `<button class="hr-btn sm${f.target === k ? ' on' : ''}" data-h="hj-tgt" data-id="${k}" ${okC(o) ? '' : 'disabled title="担当の外（主君に願い出て許しを得る）"'}>${esc(n)}${okC(o) ? '' : '（担当外）'}</button>`).join('') || '届く敵がいない'}</p>` : '';
+  const others = HS.goalOf(st) ? HJ.jinClans(st).filter((c) => !okC(c)) : [];
+  const ask = others.length ? `<p class="hr-note">担当外の家を攻める願い出: ${others.map((c) => { const w = HS.yurushiBlock(st, c); return `<button class="hr-btn sm" data-h="hj-ask" data-id="${c}" ${w ? `disabled title="${esc(w)}"` : ''}>${esc(clanName(st, c))}家（見込み${Math.round(HS.yurushiChance(st, c) * 100)}%）</button>`; }).join('')}</p><p class="hr-dsub">許されれば${HS.YURUSHI.MONTHS}か月、その家も攻めてよい。願い出は月に一度。自分の城が攻められた時の後詰は、担当の外でもできる</p>` : '';
   const sel = jinSel !== null ? arms.find((a) => a.id === jinSel) : undefined;
   const rows = arms.map((a) => { const g = st.generals[a.main], sb = SP.shinMoveBlock(st, a.main);
     return `<p class="hr-note">${esc(g?.name ?? '？')}隊 ${a.troops.toLocaleString('ja-JP')}人・${esc(HJ.gekoLabel(st, a))}${(st.orders ?? []).some((o) => o.army === a.id) ? '・攻めかかる' : ''}${sb ? '・渋っている' : ''} <button class="hr-btn sm" data-h="hj-sel" data-id="${a.id}">下知</button></p>`; }).join('');
-  const pick = sel ? `<div class="hr-pa" style="flex-wrap:wrap"><p class="hr-dsub">${esc(st.generals[sel.main]?.name ?? '')}隊の行き先</p>${HJ.jinCastles(st).slice(0, 8).map((c) => `<button class="hr-btn sm" data-h="hj-geko" data-id="${c.i}">${esc(c.name)}（${esc(clanName(st, c.owner!))}）</button>`).join('') || '<span class="hr-none">届く敵の城がない</span>'}<button class="hr-btn sm" data-h="hj-geko" data-id="-1">下知を解く</button><button class="hr-btn sm" data-h="hj-sel" data-id="-1">やめる</button></div>` : '';
-  return `<h4 class="hr-sub">陣立て</h4><p class="hr-note">方針: ${pol}</p>${tg}${jinMsg ? `<p class="hr-bldres">${esc(jinMsg)}</p>` : ''}
+  const pick = sel ? `<div class="hr-pa" style="flex-wrap:wrap"><p class="hr-dsub">${esc(st.generals[sel.main]?.name ?? '')}隊の行き先</p>${HJ.jinCastles(st).slice(0, 8).map((c) => `<button class="hr-btn sm" data-h="hj-geko" data-id="${c.i}" ${okC(c.owner) ? '' : 'disabled title="担当の外（主君に願い出て許しを得る）"'}>${esc(c.name)}（${esc(clanName(st, c.owner!))}${okC(c.owner) ? '' : '・担当外'}）</button>`).join('') || '<span class="hr-none">届く敵の城がない</span>'}<button class="hr-btn sm" data-h="hj-geko" data-id="-1">下知を解く</button><button class="hr-btn sm" data-h="hj-sel" data-id="-1">やめる</button></div>` : '';
+  return `<h4 class="hr-sub">陣立て</h4><p class="hr-note">方針: ${pol}</p>${tg}${ask}${jinMsg ? `<p class="hr-bldres">${esc(jinMsg)}</p>` : ''}
     <h4 class="hr-sub">軍勢</h4>${arms.length ? rows + pick + '<p class="hr-dsub">下知した部隊は、月の初めにその城へ向かい、着けば攻めかかる。下知のない部隊は方針に従う（攻略なら目標の近くの城から陣触する）</p>' : '<p class="hr-none">方面の軍勢はまだない（方針を攻略にすると、月の初めに目標の近くの城から陣触する）</p>'}`;
 }
 // 方面の差配（方面軍団長）と、主家との縁（謀反・出奔）
@@ -906,7 +909,7 @@ function homenHtml(st: GameState) {
       ${jinHtml(st, f, arms)}
       <h4 class="hr-sub">与力の心服</h4>${HS.yorikiOf(st).length ? HS.yorikiOf(st).map((g) => { const n = SP.shinOf(st, g); return `<p class="hr-note"><button class="hr-btn sm ghost" data-h="meet" data-id="${g.id}">${esc(g.name)}</button> ― ${SP.shinLabel(n)}（心服${n}・親しさ${st.hero!.rel[g.id] ?? 0}・主家への恩${Math.round(g.on ?? 60)}）</p>`; }).join('') + '<p class="hr-dsub">心服が60を割ると下知を渋ることがあり、30を割ると病と称して陣触に応じないことがある。恩賞・茶会・先鋒の願いを容れて上げる</p>' : '<p class="hr-note">与力はいない</p>'}
       ${(() => { const u = HS.homenUtagaiOf(st); return u.why.length ? `<h4 class="hr-sub">主君の疑いの種（毎月+${u.n}）</h4>${u.why.map((w) => `<p class="hr-note">${esc(w)}</p>`).join('')}` : ''; })()}
-      <h4 class="hr-sub">方面の目標</h4><p class="hr-note">${esc(HS.goalText(st) ?? 'まだ言い渡されていない（評定で主君から言い渡される）')}</p><p class="hr-note">方面の政は「内政」（領の窓）で、方面の城すべてを方面の蔵から。攻め先の縛りはなく、目標勢力から落とした城は方面に、ほかの家の城は主家の直轄に入る。</p>`;
+      <h4 class="hr-sub">方面の目標</h4><p class="hr-note">${esc(HS.goalText(st) ?? 'まだ言い渡されていない（評定で主君から言い渡される）')}</p><p class="hr-note">方面の政は「内政」（領の窓）で、方面の城すべてを方面の蔵から。攻め先は主君が任せた担当の家（願い出て許された家も）。担当の家から落とした城は方面に、ほかの家の城は主家の直轄に入る。</p>`;
   }
   const rb = CR.canRebel(st);
   const lord = me.clan ? clanName(st, me.clan) : '';
@@ -1392,7 +1395,8 @@ function onClick(e: Event) {
     if (r.lord) { inherit(st, [r.text]); return; }
     say = { text: r.text, hold: true }; render(); return; }
   if (h === 'hj-pol') { jinMsg = HJ.jinPolicy(s, id as 'attack' | 'defend' | 'build', null).text; H.note(s, jinMsg); save(); render(); return; }
-  if (h === 'hj-tgt') { jinMsg = HJ.jinPolicy(s, 'attack', id).text; H.note(s, jinMsg); save(); render(); return; }
+  if (h === 'hj-ask') { const r = HS.askYurushi(s, id); jinMsg = r.text; if (r.ok) H.note(s, r.text); save(); render(); return; }
+  if (h === 'hj-tgt') { const r = HJ.jinPolicy(s, 'attack', id); jinMsg = r.text; if (r.ok) H.note(s, jinMsg); save(); render(); return; }
   if (h === 'hj-sel') { jinSel = +id < 0 ? null : +id; jinMsg = ''; render(); return; }
   if (h === 'hj-geko') { if (jinSel === null) return; const r = HJ.geko(s, jinSel, +id < 0 ? null : +id); jinMsg = r.text; if (r.ok) { H.note(s, r.text); jinSel = null; } save(); render(); return; }
   if (h === 'hj-on') { const g = s.generals[id]; if (!g) return; const r = HJ.onsho(s, g); if (r.ok) H.note(s, r.text); pMsg = r.text; save(); render(); return; }

@@ -56,7 +56,8 @@ else {
   await p.click('#hero [data-h="hj-pol"][data-id="attack"]'); await p.waitForTimeout(200);
   const pol = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('sengoku-hero-auto')); const f = s.fronts.find((x) => x.leader === s.hero.id && !x.vacant); return [f.policy, f.target]; }); console.log('方針', pol.join(' '));
   if (pol[0] !== 'attack' || !pol[1]) errors.push('方針・目標が決まらない');
-  const tg = await p.$$('#hero [data-h="hj-tgt"]'); if (tg.length > 1) { await tg[1].click(); await p.waitForTimeout(150); console.log('目標を替える', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 60)); }
+  { const off = await p.$$('#hero [data-h="hj-tgt"][disabled]'), ask = await p.$$('#hero [data-h="hj-ask"]'); console.log('担当外の目標', off.length, '願い出の札', ask.length); if (off.length && !ask.length) errors.push('担当外があるのに願い出の札がない'); } /* 第18段 */
+  const tg = await p.$$('#hero [data-h="hj-tgt"]:not([disabled])'); if (tg.length > 1) { await tg[1].click(); await p.waitForTimeout(150); console.log('目標を替える', (await p.$eval('#hero .hr-bldres', (e) => e.textContent).catch(() => '')).slice(0, 60)); }
   await p.screenshot({ path: `${out}/hm4-jindate.png`, fullPage: true });
 }
 // 月を送る（武将の画面のまま。方面の軍勢が立つ）

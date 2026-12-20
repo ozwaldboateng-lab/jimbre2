@@ -2,7 +2,7 @@
 // 与力の親しさ（主人公との親しさをそのまま）: 方面の軍勢が城を落とした月は与力みな+3。率いていた部隊を失った与力は−5（捨て駒にされた）。親しさ20未満の与力は月に6%で主君に讒言（疑い+5・主君との親しさ−3）。
 // 方面の目標: 任じられたら、方面の近く（6マス）の敵の城を三つまで、三年のうちに落とせと命じられる。果たせば主君との親しさ+20・名声+10・功績+100で、落とした城は領に。果たせなければ解任（方面の城と与力を失い、主君との親しさ−15）。
 // 兵の取り合い: 方面軍団長の間、月に4%で主君が「ほかの方面が危うい。兵を回せ」と命じる（主君との出来事の窓で、従うか渋るか）
-import { hexDist } from './map';
+import { HEXES, PROVINCES, hexDist } from './map';
 import { pushKumi } from './kumiev';
 import * as R from './rules';
 import { addUtagai } from './ryoshin';
@@ -13,35 +13,81 @@ import { addLog, castleKoku, clanName, garrisonMax, hostile, rand } from './stat
 import type { GameState, General } from './types';
 
 export const HOMEN = { SENPO_P: 0.08, SENPO_REL: 5, SENPO_NG: 3, SENPO_MORALE: 0.1, GOAL_N: 3, GOAL_RANGE: 6, GOAL_MONTHS: 36, WIN_REL: 3, LOST_REL: 5, ZAN_REL: 20, ZAN_P: 0.06, ZAN_UTA: 5, ZAN_FAVOR: 3, OK_FAVOR: 20, OK_FAME: 10, OK_MERIT: 100, NG_FAVOR: 15, HEI_P: 0.04, HEI_SHARE: 0.2, HEI_MIN: 500, HEI_OK: 5, HEI_NG: 8, HEI_NG_UTA: 5, HEI_OK_REL: 3, HEI_RIVAL: 1, HEI_RIVAL_MERIT: 20, FOLLOW: 60 };
-type Goal = { castles: number[]; until: number; clan: string };
+type Goal = { castles: number[]; until: number; clan: string; kuni?: string }; // kuni: 任された地方（目標の城のある国。第18段）
 type HX = { homenGoal?: Goal; yorikiArmy?: Record<string, number>; shinEv?: { kind: string; turn: number; need?: number }; career?: { steps: string[] }; favor: number; fame?: number; rel: Record<string, number>; id: string; mode?: string; fuchu?: number; ryo?: number[] };
 const X = (s: GameState) => s.hero as unknown as HX;
 const me = (s: GameState) => s.generals[X(s).id];
 export const isHomen = (s: GameState) => { const H = X(s); return !!H && H.mode === 'ryoshu' && (H.career?.steps ?? []).includes('homen'); };
-const front = (s: GameState) => (s.fronts ?? []).find((f) => f.manual && f.leader === X(s).id);
+const front = (s: GameState) => { const fs = (s.fronts ?? []).filter((f) => f.leader === X(s).id && !f.vacant); return fs.find((f) => f.manual) ?? fs[0]; }; // 大名の画面では領の方面（manual）、武将の画面では任された方面（第18段）
 export const yorikiOf = (s: GameState): General[] => Object.values(s.generals).filter((g) => g.yoriki === X(s).id && g.clan === me(s).clan && g.status !== 'dead' && g.status !== 'captive');
 export const follows = (s: GameState, g: General) => (X(s).rel[g.id] ?? 0) >= HOMEN.FOLLOW; // 謀反・寝返りでついて来る
 export const goalOf = (s: GameState) => X(s)?.homenGoal ?? null;
+// 担当の家を決める（第18段）: 方面の城から6里の敵の家のうち、主家の狙う家 → 方面に多く接する家（城の数・石高）。目標の城はその家の城を、いちばん近い城の国から先に三つまで
+export const GOAL_PICK = { TARGET: 1000, PER_CASTLE: 10, PER_KOKU: 0.5 };
+const provOf = (hex: number) => PROVINCES[HEXES[hex].p]?.name ?? '';
+export function pickGoal(s: GameState, fc: { hex: number }[], clan: string): Goal | null {
+  if (!fc.length) return null;
+  const d = (c: { hex: number }) => Math.min(...fc.map((k) => hexDist(k.hex, c.hex)));
+  const foes = s.castles.filter((c) => c.owner && c.owner !== clan && hostile(s, clan, c.owner) && d(c) <= R.hx(HOMEN.GOAL_RANGE)).sort((a, b) => d(a) - d(b));
+  if (!foes.length) return null;
+  const tgt = s.clans[clan].target, by = new Map<string, number>();
+  for (const c of foes) by.set(c.owner!, (by.get(c.owner!) ?? (c.owner === tgt ? GOAL_PICK.TARGET : 0)) + GOAL_PICK.PER_CASTLE + castleKoku(c) * GOAL_PICK.PER_KOKU);
+  const who = [...by.entries()].sort((a, b) => b[1] - a[1] || d(foes.find((c) => c.owner === a[0])!) - d(foes.find((c) => c.owner === b[0])!))[0][0];
+  const cs = foes.filter((c) => c.owner === who), kuni = provOf(cs[0].hex);
+  const pick = [...cs.filter((c) => provOf(c.hex) === kuni), ...cs.filter((c) => provOf(c.hex) !== kuni)].slice(0, HOMEN.GOAL_N);
+  return { castles: pick.map((c) => c.i), until: s.turn + HOMEN.GOAL_MONTHS, clan: who, kuni };
+}
+// 担当の家と、願い出て許された家（期日まで）。担当がまだなければ null（縛りなし）
+type YX = { homenYurushi?: Record<string, number>; homenAskAt?: number };
+const goalOn = (s: GameState) => { const H = X(s) as HX & { mode?: string }; return isHomen(s) || (!!H && !H.mode && (H.career?.steps ?? []).includes('homen')); };
+export function allowedClans(s: GameState): Set<string> | null {
+  const g = goalOf(s); if (!g) return null;
+  const H = X(s) as HX & YX, out = new Set<string>([g.clan]);
+  for (const [k, u] of Object.entries(H.homenYurushi ?? {})) if (u >= s.turn) out.add(k);
+  return out;
+}
+export const allowedClan = (s: GameState, owner: string | null) => { const a = allowedClans(s); return !a || (!!owner && a.has(owner)); };
+// 担当外の家を攻める願い出（月に一度）: 見込み = 0.25 + 親しさ/200 + 主家の狙う家なら0.3 + 担当の家が方面から届かなくなっていれば0.3（5〜90%）。許されれば12か月
+export const YURUSHI = { BASE: 0.25, TARGET: 0.3, NOGOAL: 0.3, MONTHS: 12 };
+export function yurushiChance(s: GameState, other: string): number {
+  const H = X(s), clan = me(s).clan!, g = goalOf(s), f = front(s);
+  const fc = (f?.castles ?? []).map((i) => s.castles[i]).filter((c) => c.owner === clan);
+  const goalNear = !!g && s.castles.some((c) => c.owner === g.clan && fc.some((k) => hexDist(k.hex, c.hex) <= R.hx(HOMEN.GOAL_RANGE)));
+  return Math.max(0.05, Math.min(0.9, YURUSHI.BASE + H.favor / 200 + (s.clans[clan].target === other ? YURUSHI.TARGET : 0) + (goalNear ? 0 : YURUSHI.NOGOAL)));
+}
+export function yurushiBlock(s: GameState, other: string): string | null {
+  const H = X(s) as HX & YX;
+  if (!goalOn(s)) return '方面を任されていない';
+  if (!goalOf(s)) return '担当がまだ言い渡されていない（攻め先の縛りはない）';
+  if (allowedClan(s, other)) return 'その家はもう攻めてよい';
+  if (!hostile(s, me(s).clan!, other)) return '主家と結んでいる家';
+  if (H.homenAskAt === s.turn) return '願い出は月に一度';
+  return null;
+}
+export function askYurushi(s: GameState, other: string): { ok: boolean; text: string } {
+  const why = yurushiBlock(s, other); if (why) return { ok: false, text: why };
+  const H = X(s) as HX & YX, p = yurushiChance(s, other); H.homenAskAt = s.turn;
+  if (rand(s) < p) { (H.homenYurushi ??= {})[other] = s.turn + YURUSHI.MONTHS; return { ok: true, text: `${clanName(s, other)}家を攻めることを、主君は許した（見込み${Math.round(p * 100)}%）。${YURUSHI.MONTHS}か月のあいだ、方面から攻めてよい。` }; }
+  return { ok: true, text: `${clanName(s, other)}家を攻める願いは退けられた（見込み${Math.round(p * 100)}%）。「まず任せた家を片づけよ」。来月また願い出られる。` };
+}
 export const goalDone = (s: GameState) => { const g = goalOf(s); return g ? g.castles.filter((i) => s.castles[i].owner === me(s).clan).length : 0; };
 
-export function homenMonth(s: GameState): string[] {
-  if (!isHomen(s)) return [];
+// 担当（方面の目標）の言い渡しと見届け: 大名の画面の方面軍団長（isHomen）に加え、武将の画面の方面軍団長（まだ「方面を治める」を押す前）にも（第18段）
+export function homenGoalMonth(s: GameState): string[] {
+  if (!goalOn(s)) return [];
   const H = X(s), out: string[] = [], f = front(s), clan = me(s).clan!;
   if (!f) return out;
-  // 方面の目標
   if (!H.homenGoal) {
-    const fc = f.castles.map((i) => s.castles[i]);
-    const foes = s.castles.filter((c) => c.owner && c.owner !== clan && hostile(s, clan, c.owner) && fc.some((k) => hexDist(k.hex, c.hex) <= R.hx(HOMEN.GOAL_RANGE)))
-      .sort((a, b) => Math.min(...fc.map((k) => hexDist(k.hex, a.hex))) - Math.min(...fc.map((k) => hexDist(k.hex, b.hex))));
-    if (foes.length) {
-      const pick = foes.slice(0, HOMEN.GOAL_N);
-      H.homenGoal = { castles: pick.map((c) => c.i), until: s.turn + HOMEN.GOAL_MONTHS, clan: pick[0].owner! }; pushKumi(s, { k: 'homenGoal' }); // 言い渡しと与力の顔合わせの場面
-      out.push(`主君から方面の目標が言い渡された: ${HOMEN.GOAL_MONTHS / 12}年のうちに、${pick.map((c) => c.name).join('・')}を落とせ。果たせば大きな加増、果たせなければ解任。`);
+    const g = pickGoal(s, f.castles.map((i) => s.castles[i]).filter((c) => c.owner === clan), clan);
+    if (g) {
+      H.homenGoal = g; pushKumi(s, { k: 'homenGoal' }); // 言い渡しと与力の顔合わせの場面
+      f.policy = 'attack'; f.target = `clan:${g.clan}`; // 方面の方針も主君の言い渡しに合わせる（担当の家の中なら城を選び替えられる）
+      out.push(`主君から方面の担当が言い渡された: ${clanName(s, g.clan)}家${g.kuni ? `の${g.kuni}` : ''}を任せる。${HOMEN.GOAL_MONTHS / 12}年のうちに、${g.castles.map((i) => s.castles[i].name).join('・')}を落とせ。果たせば大きな加増、果たせなければ解任。方面の方針は攻略（目標: ${clanName(s, g.clan)}家）とした。ほかの家を攻めるには、主君に願い出て許しを得る。`);
     }
   } else {
     const g = H.homenGoal, done = goalDone(s);
     let gone = !s.castles.some((c) => c.owner === g.clan); // 目標勢力が城をすべて失った（滅んだ）
-    if (gone) { const rest = g.castles.map((i) => s.castles[i]).filter((c) => c.owner && c.owner !== clan); if (rest.length) { g.clan = rest[0].owner!; gone = false; } } // 目標の城がほかの家に残る: その家を目標勢力に
+    if (gone) { const rest = g.castles.map((i) => s.castles[i]).filter((c) => c.owner && c.owner !== clan); if (rest.length) { g.clan = rest[0].owner!; gone = false; if (f.policy === 'attack') f.target = `clan:${g.clan}`; out.push(`目標の城は${clanName(s, g.clan)}家の手に移った。担当は${clanName(s, g.clan)}家に替わる。`); } } // 目標の城がほかの家に残る: その家を目標勢力に
     if (!gone && !hostile(s, clan, g.clan)) { // 主家と結んだ: 目標を取り下げ、来月に次の目標
       out.push(`主家が${clanName(s, g.clan)}家と結んだため、方面の目標は取り下げられた。次の目標は追って言い渡される。`); H.homenGoal = undefined;
     } else if (gone || done >= g.castles.length) {
@@ -53,6 +99,13 @@ export function homenMonth(s: GameState): string[] {
     } else if (s.turn > g.until) { pushKumi(s, { k: 'homenNg', ids: yorikiOf(s).map((y) => y.id) }); out.push(...dismiss(s)); } // 解任の場面（去る与力の名は、解く前に）
     else if (g.until - s.turn === 12) pushKumi(s, { k: 'homenRemind' }); // 残り一年の催促
   }
+  return out;
+}
+export function homenMonth(s: GameState): string[] {
+  if (!isHomen(s)) return [];
+  const H = X(s), f = front(s), clan = me(s).clan!;
+  if (!f) return [];
+  const out = homenGoalMonth(s); // 方面の目標
   if (!isHomen(s)) return out;
   // 落とした城の行き先（fronts.ts で分けたもの）
   const cap = (H as { capTo?: { name: string; to: string }[] }).capTo;
@@ -127,7 +180,7 @@ export function homenUtagaiOf(s: GameState): { n: number; why: string[] } {
   const L = s.clans[clan].leader ? s.generals[s.clans[clan].leader!] : null, mult = 0.75 + (L?.int ?? 50) / 200;
   return { n: Math.round(n * mult * 10) / 10, why };
 }
-export const goalText = (s: GameState) => { const g = goalOf(s); if (!g) return null; return `${g.castles.map((i) => `${s.castles[i].name}${s.castles[i].owner === me(s).clan ? '（落とした）' : ''}`).join('・')}を、${Math.max(0, g.until - s.turn)}か月のうちに（${clanName(s, g.clan)}家ほか）`; };
+export const goalText = (s: GameState) => { const g = goalOf(s); if (!g) return null; return `${g.kuni ? `担当 ${clanName(s, g.clan)}家の${g.kuni}。` : ''}${g.castles.map((i) => `${s.castles[i].name}${s.castles[i].owner === me(s).clan ? '（落とした）' : ''}`).join('・')}を、${Math.max(0, g.until - s.turn)}か月のうちに（${clanName(s, g.clan)}家ほか）`; };
 void castleKoku;
 
 // ───────── C 主君の評（毎年正月）: 方面軍団長どうしを比べる（DESIGN_homen.md 5） ─────────
