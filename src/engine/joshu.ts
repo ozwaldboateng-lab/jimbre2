@@ -102,8 +102,9 @@ export function fillGovernors(s: GameState) {
     if (c.governor) taken.add(c.governor);
   }
   // 身分の 'governor' は城主だけ（城主でなくなった者は待機に、城主で待機の者は城に詰める）
+  const leaders = new Set(Object.values(s.clans).map((x) => x.leader).filter((x): x is string => !!x));
   for (const g of Object.values(s.generals)) {
-    if (isBanshu(g) && !taken.has(g.id) && (g.status === 'free' || g.status === 'governor')) { delete s.generals[g.id]; continue; } // 退いた城番は名簿から消す
+    if (isBanshu(g) && !taken.has(g.id) && (g.status === 'free' || g.status === 'governor') && !leaders.has(g.id)) { delete s.generals[g.id]; continue; } // 退いた城番は名簿から消す（家を継いだ城番は消さない。消すと当主が空になる）
     if (g.status === 'governor' && !taken.has(g.id)) g.status = 'free';
     else if (g.status === 'free' && taken.has(g.id)) { const c = govCastle(s, g.id)!; g.status = 'governor'; g.loc = c.i; }
   }
