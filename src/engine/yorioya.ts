@@ -3,6 +3,7 @@
 //   寄親が出世すれば、功績が八割まで来ていれば一緒に引き上げられる。寄親が討たれる・家を離れると、新しい寄親が付く（親しさは初めから）。
 //   懇意（親しさ50）の侍大将以上には、屋敷で寄親の鞍替えを願い出られる（もとの寄親との親しさ−15）。寄親が同じ軍勢にいた合戦は、槍働きの功績が1.5倍（寄親が見ていた）。
 // 同輩: 同じ身分の家中の者を一人。槍働きの盤に味方の駒として出て（自分では動かせない）、首級・一番槍を奪い合う。勝ち負けで寄親の覚え（親しさ）が動く
+import { relUp } from './najimi';
 import { storyCast } from './story_guard';
 import { recordOn } from './ongaeshi';
 import { pushKumi } from './kumiev';
@@ -79,8 +80,8 @@ export function yoriLetter(s: GameState): { ok: boolean; text: string } {
   const H = s.hero as unknown as YX & { jun: number; fumi?: number }, y = yoriOf(s);
   if (!y) return { ok: false, text: '寄親がいない' };
   if (H.fumi === s.turn) return { ok: false, text: '文は今月もう送った' };
-  const gain = 3 + Math.round(meOf(s).cha / 25 + rand(s) * 3);
-  H.rel[y.id] = Math.min(100, (H.rel[y.id] ?? 0) + gain); H.fumi = s.turn; H.jun++;
+  const gain = 5 + Math.round(rand(s) * 3); // 魅力は親しみやすさの係数（najimi.ts）で効く
+  H.rel[y.id] = Math.min(100, (H.rel[y.id] ?? 0) + relUp(s, y.id, gain)); H.fumi = s.turn; H.jun++;
   return { ok: true, text: `寄親の${y.name}に、近況と働きを記した文を送った。親しさ+${gain}（${H.rel[y.id]}）。` };
 }
 // 寄親の鞍替えを願い出る（懇意の侍大将以上に）
@@ -104,10 +105,10 @@ export function switchYori(s: GameState, gid: string): { ok: boolean; text: stri
 export function yoriBan(s: GameState, tegara: number, rivalTegara: number, seen: boolean): string[] {
   const out: string[] = [];
   const y = yoriOf(s), r = rivalOf(s), H = X(s);
-  if (y && seen) { H.rel[y.id] = Math.min(100, relOf(s, y.id) + YORI.SEEN_REL); out.push(`寄親の${y.name}が働きを見ていた（親しさ+${YORI.SEEN_REL}）。`); }
+  if (y && seen) { H.rel[y.id] = Math.min(100, relOf(s, y.id) + relUp(s, y.id, YORI.SEEN_REL)); out.push(`寄親の${y.name}が働きを見ていた（親しさ+${YORI.SEEN_REL}）。`); }
   if (r) {
     r.merit += rivalTegara * 2;
-    if (y && tegara > rivalTegara) { H.rel[y.id] = Math.min(100, relOf(s, y.id) + YORI.BEAT_REL); out.push(`同輩の${r.name}（手柄${rivalTegara}）に勝った。寄親の覚えがよい（親しさ+${YORI.BEAT_REL}）。`); }
+    if (y && tegara > rivalTegara) { H.rel[y.id] = Math.min(100, relOf(s, y.id) + relUp(s, y.id, YORI.BEAT_REL)); out.push(`同輩の${r.name}（手柄${rivalTegara}）に勝った。寄親の覚えがよい（親しさ+${YORI.BEAT_REL}）。`); }
     else if (rivalTegara > tegara) { H.rel[r.id] = Math.max(0, relOf(s, r.id) - YORI.RIVAL_REL); if (y) H.rel[y.id] = Math.max(0, relOf(s, y.id) - YORI.LOST_REL); out.push(`同輩の${r.name}（手柄${rivalTegara}）に後れを取った。`); }
   }
   return out;
@@ -155,7 +156,7 @@ export function suisenYoriko(s: GameState, gid: string): { ok: boolean; text: st
   const H = K(s);
   (H.yorikoSuisen ??= {})[g.id] = s.turn; recordOn(s, g.id, 'yoriko');
   g.rank--; g.merit = Math.max(g.merit, MERIT_AT_OF(g.rank + 1) ?? g.merit);
-  H.rel[g.id] = Math.min(100, relOf(s, g.id) + YORIKO.SUISEN_REL);
+  H.rel[g.id] = Math.min(100, relOf(s, g.id) + relUp(s, g.id, YORIKO.SUISEN_REL));
   addLog(s, `${meOf(s).name}の推挙で、${g.name}が${RANK_OF(g.rank)}に取り立てられた。`, 'info', true);
   return { ok: true, who: g.id, line: 'このご恩、決して忘れませぬ。', text: `${g.name}を推挙し、${RANK_OF(g.rank)}に取り立てられた（親しさ+${YORIKO.SUISEN_REL}）。${g.rank <= 1 ? '侍大将になったので、寄子を離れる。' : ''}` };
 }
@@ -172,7 +173,7 @@ export function applyRonko(s: GameState, alloc: Record<string, number>): string 
   for (const g of cs) {
     const n = Math.max(0, alloc[g.id] ?? 0);
     if (g.id === me.id) { if (n) g.merit += n * YORIKO.MERIT_PER; continue; }
-    if (n) { g.merit += n * YORIKO.MERIT_PER; H.rel[g.id] = Math.min(100, relOf(s, g.id) + n * YORIKO.REL_PER); got.push(`${g.name}${n}`); }
+    if (n) { g.merit += n * YORIKO.MERIT_PER; H.rel[g.id] = Math.min(100, relOf(s, g.id) + relUp(s, g.id, n * YORIKO.REL_PER)); got.push(`${g.name}${n}`); }
     else { H.rel[g.id] = Math.max(0, relOf(s, g.id) - YORIKO.SLIGHT); slighted.push(g.name); }
   }
   const mine = Math.max(0, alloc[me.id] ?? 0);
@@ -185,9 +186,9 @@ export function applyRonko(s: GameState, alloc: Record<string, number>): string 
 // 寄子の手柄争いをさばく（kumikake.ts の場面から）: 認めた方は親しさ+6・功績+10、退けた方は親しさ−6。折半なら二人とも親しさ+1・功績+5
 export function judgeQuarrel(s: GameState, a: string, b: string, pick: 'a' | 'b' | 'split'): string {
   const H = K(s), ga = s.generals[a], gb = s.generals[b]; if (!ga || !gb) return '';
-  if (pick === 'split') { for (const g of [ga, gb]) { H.rel[g.id] = Math.min(100, relOf(s, g.id) + 1); g.merit += YORIKO.QUARREL_MERIT / 2; } return `${ga.name}と${gb.name}の手柄争いを、折半とした（二人とも親しさ+1）。`; }
+  if (pick === 'split') { for (const g of [ga, gb]) { H.rel[g.id] = Math.min(100, relOf(s, g.id) + relUp(s, g.id, 1)); g.merit += YORIKO.QUARREL_MERIT / 2; } return `${ga.name}と${gb.name}の手柄争いを、折半とした（二人とも親しさ+1）。`; }
   const w = pick === 'a' ? ga : gb, l = pick === 'a' ? gb : ga;
-  H.rel[w.id] = Math.min(100, relOf(s, w.id) + YORIKO.QUARREL_REL); w.merit += YORIKO.QUARREL_MERIT;
+  H.rel[w.id] = Math.min(100, relOf(s, w.id) + relUp(s, w.id, YORIKO.QUARREL_REL)); w.merit += YORIKO.QUARREL_MERIT;
   H.rel[l.id] = Math.max(0, relOf(s, l.id) - YORIKO.QUARREL_REL);
   return `手柄争いを${w.name}の手柄と裁いた（${w.name}の親しさ+${YORIKO.QUARREL_REL}・${l.name}の親しさ−${YORIKO.QUARREL_REL}）。`;
 }

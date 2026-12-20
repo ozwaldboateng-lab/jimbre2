@@ -1,5 +1,6 @@
 // 武将で遊ぶ（物語の外）: 城主・国持ちの演出。主君との緊張（詰問・減封・討手）・加増と国替え・家中の競争（席次・讒言）・寝返りの密使・入城・権六の隠居。
 // 出来事は kumiev.ts に溜め（場面は kumikake.ts の pendingBeats から、ここの evBeats を呼ぶ）、詰問・討手・国替えは大名の画面の窓の代わりに場面で選ぶ。セリフは data/ryo_kake.ts
+import { relUp } from './najimi';
 import * as ZS from './zessen';
 import { fukushinOf } from './fukushin';
 import type { Beat } from '../data/story_toshiie';
@@ -200,7 +201,7 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
   if (key === 'k_r_uchite' || key === 'k_r_kuni' || key === 'k_r_hei' || key === 'k_r_rebel') { pend = id; return []; } // 大名の画面がする（謀反・出奔・申し開き・国替え・兵の取り合い）
   if (key.startsWith('k_r_senpo:')) {
     const y = gen(s, key.slice(10)); if (!y) return [];
-    if (id === 'yes') { s.hero!.rel[y.id] = Math.min(100, (s.hero!.rel[y.id] ?? 0) + HOMEN.SENPO_REL); const a = y.army !== null && y.army !== undefined ? s.armies[y.army] : null; if (a) a.morale = Math.min(1.3, a.morale + HOMEN.SENPO_MORALE); last = `${y.name}に次の城攻めの先鋒を許した（親しさ+${HOMEN.SENPO_REL}${a ? '・部隊の士気+0.10' : ''}）。`; }
+    if (id === 'yes') { s.hero!.rel[y.id] = Math.min(100, (s.hero!.rel[y.id] ?? 0) + relUp(s, y.id, HOMEN.SENPO_REL)); const a = y.army !== null && y.army !== undefined ? s.armies[y.army] : null; if (a) a.morale = Math.min(1.3, a.morale + HOMEN.SENPO_MORALE); last = `${y.name}に次の城攻めの先鋒を許した（親しさ+${HOMEN.SENPO_REL}${a ? '・部隊の士気+0.10' : ''}）。`; }
     else { s.hero!.rel[y.id] = Math.max(0, (s.hero!.rel[y.id] ?? 0) - HOMEN.SENPO_NG); last = `${y.name}の先鋒の願いを退けた（親しさ−${HOMEN.SENPO_NG}）。`; }
     return headed('先鋒の願い', [{ who: y.id, text: pick((id === 'yes' ? K.SENPO_YES : K.SENPO_NO)[temperOf(y)], k) }]);
   }

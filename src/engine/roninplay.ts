@@ -1,6 +1,7 @@
 // 武将で遊ぶ: 浪人の遊び（物語の外）。主命も俸禄もない代わりに、どこへでも行ける。
 // 稼ぐ（陣借り・用心棒・武芸の指南・商い）、名を上げる（名声）、仲間を集める（浪人の武将を配下に・牢人衆を雇う）、
 // そして仕官するか、国衆の城を乗っ取って旗揚げする（旗揚げすれば、その家の当主として大名プレイへ）
+import { relUp } from './najimi';
 import { addIki, hasNa, isBurai, toBurai } from './ikikata';
 import { spendHp } from './skill';
 import type { Act } from './hero';
@@ -69,7 +70,7 @@ function mercMonth(s: GameState): string[] {
     const me = s.generals[H.id], kubi = rand(s) < RONIN.MERC_KUBI + me.bra / 400 + lv(s, 'yari') * 0.05;
     const pay = Math.round(RONIN.MERC_PAY * (1 + fameOf(s) / 100));
     H.gold += pay; renown(s, 'sen', RONIN.MERC_FAME + (kubi ? 2 : 0)); if (kubi) H.kubi = (H.kubi ?? 0) + 1;
-    H.merc = undefined; addIki(s, 'kyo'); if (a.main) H.rel[a.main] = clamp((H.rel[a.main] ?? 0) + MERC_REL); /* 一戦だけ。率いた将と縁ができる */
+    H.merc = undefined; addIki(s, 'kyo'); if (a.main) H.rel[a.main] = clamp((H.rel[a.main] ?? 0) + relUp(s, a.main, MERC_REL)); /* 一戦だけ。率いた将と縁ができる */
     return [`陣借りした${clanName(s, m.clan)}家の合戦で働いた。雇い賃${pay}貫・名声+${RONIN.MERC_FAME + (kubi ? 2 : 0)}${kubi ? '。首級を挙げた' : ''}。一戦の約束を果たし、陣を離れた（${s.generals[a.main]?.name ?? '将'}との親しさ+${MERC_REL}）。`];
   }
   return [];

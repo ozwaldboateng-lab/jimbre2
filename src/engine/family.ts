@@ -2,6 +2,7 @@
 // 懇意の重臣に縁組を申し込み、妻を迎えると年ごとに子が生まれる。男子は十五で元服し、一門の家臣になる。
 // 隠居するか世を去った時、元服した男子がいれば、その子が家を継いで続けられる（城と家・家臣・金は引き継ぐ）。
 // 家中第一の臣で主君との親しさ厚く、主君に成人した一門がなければ、主君は主人公を跡継ぎに指名する。主君が世を去れば家督を継ぎ、大名プレイへ
+import { relUp } from './najimi';
 import type { Act } from './hero';
 import { lv } from './skill';
 import { initOn } from './on';
@@ -47,7 +48,7 @@ export function proposeWed(s: GameState, gid: string): Act {
     H.gold -= FAM.WED_COST;
     const name = `${surnameOf(g.name)}の娘`;
     H.wife = { from: gid, name, turn: s.turn };
-    H.rel[gid] = Math.min(100, (H.rel[gid] ?? 0) + FAM.WED_BOND);
+    H.rel[gid] = Math.min(100, (H.rel[gid] ?? 0) + relUp(s, gid, FAM.WED_BOND));
     addLog(s, `${meOf(s).name}が${g.name}の娘を妻に迎えた。`, 'info', true);
     return { ok: true, who: gid, line: 'そなたになら、娘を預けられる。……泣かせるなよ。', text: `${g.name}の娘を妻に迎えた（婚礼${FAM.WED_COST}貫）。${g.name}との親しさ+${FAM.WED_BOND}。年ごとに子が生まれることがある。` };
   }

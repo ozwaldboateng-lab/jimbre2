@@ -1,6 +1,7 @@
 // 武将で遊ぶ（物語の外）: 浪人が名を売る。名声は一本のまま、どの系統で名を上げたかを数えて「札」（評判の中身）を付ける。名を上げた土地も覚える（誘いは近くの家から来る）
 // 名を売る手段: 武（道場破り）・戦（陣借り）・軍略（陣借りの軍議で献策）・普請（国衆の城の普請を請け負う）・治安（用心棒・野盗退治）・文（連歌会）・諜報（他家の城の報せを売る）
 // 何もしなければ名声は忘れられていく（浪人の間、二か月名を上げなければ毎月−1）
+import { relUp } from './najimi';
 import { addIki } from './ikikata';
 import { addFame, followersOf, isRonin, noteSeen, renown, RONIN, type Kei } from './roninplay';
 import { kindOf, newBan, type Ban, type BanSetup, type BKind, type Who } from './ban';
@@ -106,7 +107,7 @@ export function nozokuBan(s: GameState): Ban {
 function ykReward(s: GameState, b: Ban): string {
   const ids = new Set(yorikoOf(s).map((y) => y.id)), H = s.hero! as { rel: Record<string, number> };
   const ys = b.pieces.filter((p) => p.gid && ids.has(p.gid) && !p.hero).map((p) => s.generals[p.gid!]);
-  for (const y of ys) { H.rel[y.id] = Math.min(100, (H.rel[y.id] ?? 0) + MEI.YK_REL); y.merit += MEI.YK_MERIT; }
+  for (const y of ys) { H.rel[y.id] = Math.min(100, (H.rel[y.id] ?? 0) + relUp(s, y.id, MEI.YK_REL)); y.merit += MEI.YK_MERIT; }
   return ys.length ? `寄子の${ys.map((y) => y.name).join('・')}も手柄を立てた（親しさ+${MEI.YK_REL}・功績+${MEI.YK_MERIT}）。` : '';
 }
 export function applyNozoku(s: GameState, b: Ban): Act {
@@ -175,7 +176,7 @@ export function renga(s: GameState, guests: General[], bonus = 0): Act {
   const p = clamp(0.3 + g.cha / 200 + lv(s, 'sado') * 0.08 + lv(s, 'bensetsu') * 0.05 + bonus, 0.05, 0.95);
   if (rand(s) < p) {
     const gs = guests.slice(0, 2);
-    for (const x of gs) s.hero!.rel[x.id] = clamp((s.hero!.rel[x.id] ?? 0) + MEI.RENGA_REL);
+    for (const x of gs) s.hero!.rel[x.id] = clamp((s.hero!.rel[x.id] ?? 0) + relUp(s, x.id, MEI.RENGA_REL));
     renown(s, 'bun', MEI.RENGA_FAME); addIki(s, 'suki');
     return { ok: true, text: `連歌会で付けた句が座を沸かせた（名声+${MEI.RENGA_FAME}・文${gs.length ? `。${gs.map((x) => x.name).join('・')}と親しくなった` : ''}）。` };
   }
@@ -194,7 +195,7 @@ export function sellInfo(s: GameState): Act {
   used(s);
   const H = X(s), c = town(s), clan = c.owner!, L = s.clans[clan].leader!, k = infoCands(s)[0], tc = s.castles[k];
   (H.infoSold ??= {})[clan] = s.turn; learnCastle(s, k, clan);
-  s.hero!.gold += MEI.INFO_GOLD; s.hero!.rel[L] = clamp((s.hero!.rel[L] ?? 0) + MEI.INFO_REL); renown(s, 'cho', MEI.INFO_FAME);
+  s.hero!.gold += MEI.INFO_GOLD; s.hero!.rel[L] = clamp((s.hero!.rel[L] ?? 0) + relUp(s, L, MEI.INFO_REL)); renown(s, 'cho', MEI.INFO_FAME);
   return { ok: true, who: L, line: 'ほう、よう調べたな。……使える男よ。', text: `${clanName(s, clan)}家に${tc.name}の兵と守りの報せを売った（金${MEI.INFO_GOLD}貫・当主との親しさ+${MEI.INFO_REL}・名声+${MEI.INFO_FAME}・諜報）。` };
 }
 
@@ -207,7 +208,7 @@ export function gunKensaku(s: GameState): Act {
   H.kensaku = s.turn;
   const p = clamp(0.2 + (g.int - (main?.int ?? 60)) / 100 + g.int / 250, 0.1, 0.9);
   if (rand(s) < p) {
-    if (main) s.hero!.rel[main.id] = clamp((s.hero!.rel[main.id] ?? 0) + MEI.KENSAKU_REL);
+    if (main) s.hero!.rel[main.id] = clamp((s.hero!.rel[main.id] ?? 0) + relUp(s, main.id, MEI.KENSAKU_REL));
     if (a) a.morale = Math.min(1.3, (a.morale ?? 1) + 0.05);
     renown(s, 'gun', MEI.KENSAKU_FAME);
     if (main) addLog(s, `陣借りの浪人・${g.name}の献策が${main.name}の軍議で用いられた。`, 'info', true);

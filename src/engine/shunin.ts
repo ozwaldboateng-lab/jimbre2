@@ -1,5 +1,6 @@
 // 城を持って始める（宿老・城主だった侍大将。物語の外）: 始まりの場面（広間の主君の言葉・同輩の挨拶・入城）と、主君から言い渡される一年の目当て
 // 場面は kumiev の 'shunin'・'mokuOk'・'mokuNg' を ryokake.ts の evBeats から。セリフは data/shunin_kake.ts
+import { relUp } from './najimi';
 import type { Beat } from '../data/story_toshiie';
 import * as K from '../data/shunin_kake';
 import { hasStep } from './career';
@@ -71,7 +72,7 @@ export function shuninStart(s: GameState, c: number | undefined): string[] {
   const me = heroOf(s)!; if (!me.clan || me.rank > 1) return [];
   const f = foeNear(s, c);
   const m = makeMoku(s, c); X(s).moku = m;
-  for (const p of peersOf(s)) { const H = X(s); H.rel[p.g.id] = Math.max(-100, Math.min(100, (H.rel[p.g.id] ?? 0) + SHUNIN.PEER_REL[p.how])); }
+  for (const p of peersOf(s)) { const H = X(s); H.rel[p.g.id] = Math.max(-100, Math.min(100, (H.rel[p.g.id] ?? 0) + relUp(s, p.g.id, SHUNIN.PEER_REL[p.how]))); }
   pushKumi(s, { k: 'shunin', c, clan: f?.clan });
   return [`主君から一年の目当てを言い渡された: ${mokuText(s, m)}（${SHUNIN.MONTHS}か月のうち。果たせば主君との親しさ+${SHUNIN.OK_FAVOR}・功績+${SHUNIN.OK_MERIT}）。`];
 }

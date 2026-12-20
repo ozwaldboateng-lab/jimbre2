@@ -2,6 +2,7 @@
 // 与力の親しさ（主人公との親しさをそのまま）: 方面の軍勢が城を落とした月は与力みな+3。率いていた部隊を失った与力は−5（捨て駒にされた）。親しさ20未満の与力は月に6%で主君に讒言（疑い+5・主君との親しさ−3）。
 // 方面の目標: 任じられたら、方面の近く（6マス）の敵の城を三つまで、三年のうちに落とせと命じられる。果たせば主君との親しさ+20・名声+10・功績+100で、落とした城は領に。果たせなければ解任（方面の城と与力を失い、主君との親しさ−15）。
 // 兵の取り合い: 方面軍団長の間、月に4%で主君が「ほかの方面が危うい。兵を回せ」と命じる（主君との出来事の窓で、従うか渋るか）
+import { relUp } from './najimi';
 import { HEXES, PROVINCES, hexDist } from './map';
 import { pushKumi } from './kumiev';
 import * as R from './rules';
@@ -114,7 +115,7 @@ export function homenMonth(s: GameState): string[] {
   // 与力の親しさ
   const ys = yorikiOf(s);
   const took = s.castles.some((c) => c.owner === clan && c.prevOwner && c.prevOwner !== clan && c.prevTurn !== undefined && s.turn - c.prevTurn <= 1 && f.castles.some((i) => hexDist(s.castles[i].hex, c.hex) <= R.hx(HOMEN.GOAL_RANGE)));
-  if (took && ys.length) { pushKumi(s, { k: 'yorikiWin' }); for (const g of ys) H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + HOMEN.WIN_REL); out.push(`方面の軍勢が城を落とした。与力の${ys.map((g) => g.name).join('・')}との親しさ+${HOMEN.WIN_REL}。`); }
+  if (took && ys.length) { pushKumi(s, { k: 'yorikiWin' }); for (const g of ys) H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + relUp(s, g.id, HOMEN.WIN_REL)); out.push(`方面の軍勢が城を落とした。与力の${ys.map((g) => g.name).join('・')}との親しさ+${HOMEN.WIN_REL}。`); }
   const prev = H.yorikiArmy ?? {}, now: Record<string, number> = {};
   for (const g of ys) {
     if (g.army !== null && s.armies[g.army]) now[g.id] = g.army;
@@ -156,7 +157,7 @@ export function heiObey(s: GameState): string {
   const cs = (f?.castles ?? []).map((i) => s.castles[i]).filter((c) => c.owner === clan).sort((a, b) => b.garrison - a.garrison);
   for (const c of cs) { if (left <= 0) break; const t = Math.min(left, Math.floor(c.garrison * 0.5)); c.garrison -= t; left -= t; }
   const lc = L ? s.castles[s.generals[L].loc] : null; if (lc && lc.owner === clan) lc.garrison = Math.min(garrisonMax(lc), lc.garrison + (need - left));
-  H.favor = Math.min(100, H.favor + HOMEN.HEI_OK); if (L) H.rel[L] = Math.min(100, (H.rel[L] ?? 0) + HOMEN.HEI_OK_REL);
+  H.favor = Math.min(100, H.favor + HOMEN.HEI_OK); if (L) H.rel[L] = Math.min(100, (H.rel[L] ?? 0) + relUp(s, L, HOMEN.HEI_OK_REL));
   return `主君の命に従い、方面から兵${need - left}を回した（主君との親しさ+${HOMEN.HEI_OK}・主君との親しさ+${HOMEN.HEI_OK_REL}）。方面は手薄になった。`;
 }
 // 兵を回すのを渋る: 覚え−・疑い+。ほかの方面軍団長がいれば、主君はその者に兵を出させ、正月の評でその者の働きに+1（張り合う相手が得をする）

@@ -2,6 +2,7 @@
 // 家臣を主家の直参に推せる（家臣の枠が空き、縁は残る）。腹心は親しさが「友」（70）以上の直参の呼び名（第4段。預けの枠はなくした）。腹心が主家で出世すれば主人公の覚え・功績にも返り、
 // 城主に推して主家の要職を埋めておけば、謀反の時に親しさと主家への恩に応じて城・軍勢ごとついて来る。
 // 腹心が要職に多く就くと、主君の疑いが積もる（派閥が大きいと睨まれる）
+import { relUp } from './najimi';
 import { hasNa, IKI } from './ikikata';
 import { recordOn } from './ongaeshi';
 import { govCastle, isBanshu, isGov, setGov, syncYoriki } from './joshu';
@@ -107,7 +108,7 @@ export function suikyo(s: GameState, gid: string): Act {
   if (seat) setGov(s, seat, g);
   syncYoriki(s);
   (H.fkRank ??= {})[gid] = g.rank;
-  H.rel[gid] = Math.min(100, (H.rel[gid] ?? 0) + FK.SUI_REL);
+  H.rel[gid] = Math.min(100, (H.rel[gid] ?? 0) + relUp(s, gid, FK.SUI_REL));
   H.favor = Math.min(100, H.favor + FK.SUI_FAVOR); addMerit(s, me.id, FK.SUI_MERIT);
   addLog(s, `${me.name}の推挙で、${g.name}が${clanName(s, me.clan!)}家の直参に取り立てられた。`, 'info', true);
   return { ok: true, who: gid, line: '殿のお引き立て、生涯忘れませぬ。……どこにおりましても、それがしは殿の者にござる。', text: `${g.name}を主家の直参に推した（家臣の枠が一つ空いた。縁は残り、親しさが友（${KACHU.FRIEND}）なら腹心${jo ? `。自分の与力に付いた${seat ? `（${seat.name}の城主に）` : ''}` : ''}。主君との親しさ+${FK.SUI_FAVOR}・功績+${FK.SUI_MERIT}・${g.name}との親しさ+${FK.SUI_REL}）。` };

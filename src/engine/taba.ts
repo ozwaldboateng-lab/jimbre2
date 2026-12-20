@@ -1,6 +1,7 @@
 // 命の束（DESIGN_ladder.md 3章）: 侍大将から、主君の評定で大役（今の主命 H.quest）に加えて小役をまとめて受け、寄子・家臣に振る。
 // 小役の首尾は月の終わりに決まり（旬を使わない）、次の評定で報告と次の束の受け取りを一度に済ませる。主君の城下を離れている月は代参
 // 命の種類: 単発（その月の終わりに決着）・長丁場（期日まで務めに縛られ、毎月進み具合を積む）
+import { relUp } from './najimi';
 import { countYaku, favorPool } from './kishitsu';
 import { jushinOf, shikiru } from './hitto';
 import { hexDist } from './map';
@@ -121,7 +122,7 @@ export function assignSho(s: GameState, id: number, gid: string): { ok: boolean;
   const vols = volunteers(s, it), notes: string[] = [];
   if (it.relAt !== s.turn && g) {
     it.relAt = s.turn;
-    if (vols.includes(g)) { H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + 3); notes.push(`志願した${g.name}を採った（親しさ+3）`); }
+    if (vols.includes(g)) { H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + relUp(s, g.id, 3)); notes.push(`志願した${g.name}を採った（親しさ+3）`); }
     else if (fitOf(it.kind, g) < 50 || (H.rel[g.id] ?? 0) < 20) { H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - 2); notes.push(`${g.name}は気が進まぬ様子（親しさ−2）`); }
     for (const v of vols) if (v !== g) { H.rel[v.id] = Math.max(0, (H.rel[v.id] ?? 0) - 1); notes.push(`志願を退けられた${v.name}は面白くない（親しさ−1）`); }
   }
@@ -193,7 +194,7 @@ export function tabaMonth(s: GameState): string[] {
       if (fin === undefined) { if (it.long) out.push(`${whoName(s, it)}の${shoText(s, it)}が進む。`); continue; }
       it.ok = fin; if (fin) countYaku(s, it.kind); // 吏僚の主君は果たした役目を取り立ての物差しに
       const eff = fin && it.selfAt === undefined ? shoEffect(s, it) : '';
-      if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + TABA.REL_OK); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
+      if (g) { if (fin) { addMerit(s, g.id, TABA.MERIT); H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + relUp(s, g.id, TABA.REL_OK)); } else H.rel[g.id] = Math.max(0, (H.rel[g.id] ?? 0) - TABA.REL_NG); }
       out.push(`${it.who === H.id ? '自分で当たった' : `${yobinaOf(s, g)}の${g?.name ?? ''}の`}${SHO_NAME[it.kind]}（${s.castles[it.castle].name}）は${fin ? '果たした' : 'しくじった'}。${eff}`);
       T.rep.push(it); fresh.push(it);
     }

@@ -1,5 +1,6 @@
 // 来客（物語の外の武将で遊ぶ）: 月の終わりに、城下にいれば寄子・家臣・ほかの武将が訪ねてくる（月に一人まで）。用件に答える
 // 寄子は自分の出世のため（推挙を願う・大きな役目を望む）、家臣は褒美や稽古の許しを願い、ほかの武将は茶会・鷹狩り・連歌に誘い、名人は師事を勧める
+import { relUp } from './najimi';
 import { netami, netamiText } from './kachu';
 import { retainersOf } from './kashin';
 import { temperOf } from './lines';
@@ -58,7 +59,7 @@ export function visitEvent(s: GameState, folk: General[], r: () => number): Visi
   H.visit = v;
   return v;
 }
-const rel = (s: GameState, gid: string, d: number) => { const H = X(s); H.rel[gid] = Math.max(0, Math.min(100, (H.rel[gid] ?? 0) + d)); };
+const rel = (s: GameState, gid: string, d: number) => { const H = X(s); H.rel[gid] = Math.max(0, Math.min(100, (H.rel[gid] ?? 0) + relUp(s, gid, d))); };
 // 用件に答える
 export function answerVisit(s: GameState, how: string, r: () => number, tea = false): { ok: boolean; text: string; who?: string; line?: string } {
   const H = X(s), v = visitOf(s); if (!v) return { ok: false, text: '来客は帰った' };

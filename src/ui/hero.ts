@@ -80,6 +80,7 @@ import type { Cat } from './entry';
 import * as TH from '../engine/tehodoki';
 import { castleCom } from '../engine/money';
 import * as SY from '../engine/shikumi'; // 物語の開ける表（第10段）
+import * as NJ from '../engine/najimi'; // 親しみやすさ（第23段）
 
 const KEY = 'sengoku-hero-auto';
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -786,7 +787,7 @@ function dlgHtml0(st: GameState) {
   if (d.kind === 'person') {
     const g = st.generals[d.id]; if (!g) return '';
     const v = st.hero!.rel[g.id] ?? 0, mk = SK.masterSkill(g);
-    return `<div class="hr-dlg"><div class="hr-who">${face(g.id, 128) || ''}<div><b>${esc(g.name)}</b><p class="hr-dsub">${g.clan ? `${esc(clanName(st, g.clan))}・${rankName(st, g)}` : '浪人'}${isGov(st, g) ? '・城主' : ''}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}</p><p class="hr-dsub">${H.RELNAME(v)}（親しさ${v}）${(() => { const me0 = st.generals[st.hero!.id]; return me0.clan && st.clans[me0.clan].leader === g.id && g.id !== me0.id ? `・主君との親しさ${st.hero!.favor}（主君の目に映る自分。取り立て・評定・城を預けるかに効く）` : ''; })()}${mk ? `・${SK.SKILL_NAME[mk]}の名人（${SK.masterCap(g)}段まで教えられる）` : ''}</p></div></div>${pMsg ? `<p class="hr-bldres">${esc(pMsg)}</p>` : ''}<div class="hr-dacts">${personActs(st, g)}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
+    return `<div class="hr-dlg"><div class="hr-who">${face(g.id, 128) || ''}<div><b>${esc(g.name)}</b><p class="hr-dsub">${g.clan ? `${esc(clanName(st, g.clan))}・${rankName(st, g)}` : '浪人'}${isGov(st, g) ? '・城主' : ''}・武${g.bra} 知${g.int} 統${g.lea} 魅${g.cha}</p><p class="hr-dsub">${H.RELNAME(v)}（親しさ${v}）${g.id !== st.hero!.id ? `・${esc(NJ.najimiText(st, g))}` : ''}${(() => { const me0 = st.generals[st.hero!.id]; return me0.clan && st.clans[me0.clan].leader === g.id && g.id !== me0.id ? `・主君との親しさ${st.hero!.favor}（主君の目に映る自分。取り立て・評定・城を預けるかに効く）` : ''; })()}${mk ? `・${SK.SKILL_NAME[mk]}の名人（${SK.masterCap(g)}段まで教えられる）` : ''}</p></div></div>${pMsg ? `<p class="hr-bldres">${esc(pMsg)}</p>` : ''}<div class="hr-dacts">${personActs(st, g)}</div><button class="hr-btn hr-dclose" data-h="dlg-close">閉じる</button></div>`;
   }
   const at = d.kind, name = at === 'dojo' ? '道場' : '寺';
   const train = `<button class="hr-btn sm" data-h="train" data-id="${at}" ${st.hero!.gold < H.HERO.TRAIN_COST ? 'disabled' : ''} title="${at === 'dojo' ? '武勇か統率' : '知略か魅力'}が上がることがある">稽古する（${at === 'dojo' ? '武勇・統率' : '知略・魅力'}・${H.HERO.TRAIN_COST}貫）</button>`;

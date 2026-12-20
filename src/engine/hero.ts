@@ -1,4 +1,5 @@
 // 武将プレイ（試作）: 大名ではなく一人の武将として生きる。家は大名のAIが動かし、プレイヤーは城下を歩き、主命を果たし、人と交わる。
+import { relUp } from './najimi';
 import { ikikataMonth } from './ikikata';
 import { countYaku, favorGate, favorPool, markPromoted, meritSeen, notePromotion, promoBlocked } from './kishitsu';
 import { chance } from './yakume';
@@ -163,8 +164,8 @@ export function visit(s: GameState, gid: string): Act {
   if (!sameArmy && (H.field || g.loc !== H.town)) return { ok: false, text: 'その人はここにいない' };
   const first = !H.rel[gid];
   const same = g.clan === me.clan;
-  const gain = Math.round(HERO.VISIT + me.cha / 15 + (same ? 2 : 0) + rand(s) * 6 - (H.met[gid] !== undefined && nowJun(s) - H.met[gid] < 3 ? 6 : 0)); // 続けて訪ねると少ない
-  H.rel[gid] = clamp(relOf(s, gid) + Math.max(1, gain));
+  const gain = Math.round(HERO.VISIT + 4 + (same ? 2 : 0) + rand(s) * 6 - (H.met[gid] !== undefined && nowJun(s) - H.met[gid] < 3 ? 6 : 0)); // 続けて訪ねると少ない
+  H.rel[gid] = clamp(relOf(s, gid) + relUp(s, gid, Math.max(1, gain)));
   H.met[gid] = nowJun(s);
   const line = talk(s, g, first);
   bondUp(s, g);
@@ -176,7 +177,7 @@ export function giveGift(s: GameState, gid: string): Act {
   if (g.loc !== H.town) return { ok: false, text: 'その人はこの町にいない' };
   if (H.goods < 1 && H.gold < HERO.GIFT_COST) return { ok: false, text: `進物がなく、金も${HERO.GIFT_COST}貫に足りない` };
   if (H.goods > 0) H.goods--; else H.gold -= HERO.GIFT_COST;
-  H.rel[gid] = clamp(relOf(s, gid) + HERO.GIFT_REL + Math.round(rand(s) * 6));
+  H.rel[gid] = clamp(relOf(s, gid) + relUp(s, gid, HERO.GIFT_REL + Math.round(rand(s) * 6)));
   H.met[gid] = nowJun(s);
   bondUp(s, g);
   used(s);
@@ -398,7 +399,7 @@ function reportQuest(s: GameState, who: string, fav: number, yori?: General, awa
       // 献金・献上は納めた額に応じて功績と覚えを足す（額の平方根で緩やかに。金で出世を買えないように）
       const extra = q.kind === 'kenkin' ? Math.floor(Math.sqrt(q.need / 100)) : q.kind === 'kenjo' ? Math.floor(Math.sqrt(q.need)) : 0;
       const merit = HERO.MERIT[q.kind] + extra * 4, favor = Math.round((HERO.FAVOR_OK[q.kind] + extra * 2) * fav);
-      if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) + YORI_MEI.REL_OK);
+      if (yori) H.rel[yori.id] = clamp((H.rel[yori.id] ?? 0) + relUp(s, yori.id, YORI_MEI.REL_OK));
       addMerit(s, me.id, merit); H.favor = clamp(H.favor + favor); H.gold += HERO.PAYOUT[q.kind]; H.done++; countYaku(s, q.kind); addFame(s, q.kind === 'choryaku' || q.kind === 'shutsujin' ? 2 : 1);
       note(s, `主命（${QUEST_NAME[q.kind]}・${s.castles[q.castle].name}）を果たし、${to || L.name + 'に'}報告した。${HERO.PAYOUT[q.kind] ? `褒美に金${HERO.PAYOUT[q.kind]}貫。` : ''}`);
       H.quest = null; H.declines = 0;

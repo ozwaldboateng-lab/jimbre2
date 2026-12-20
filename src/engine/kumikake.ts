@@ -1,5 +1,6 @@
 // 武将で遊ぶ（物語の外）: 足軽組頭・足軽大将の演出。寄親（付いた時・合戦の前後・推挙しない時・取り立て）と同輩（顔合わせ・盤の前後・先を越された・討ち死に）。
 // 節目は場面（画面いっぱい）、合戦の前は短い場面、合戦の後は掛け合い（顔とセリフを二、三行）。セリフは data/kumi_kake.ts
+import { relUp } from './najimi';
 import * as ZS from './zessen';
 import * as IK from './ikikata';
 import type { Beat, Choice } from '../data/story_toshiie';
@@ -193,7 +194,7 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
   }
   if (key.startsWith('k_kokoroe:')) {
     const g = gen(s, key.slice(10)), c = K.KOKOROE_CHOICE.find((x) => x.id === id); if (!g || !c) return [];
-    const hit = temperOf(g) === c.id; s.hero!.rel[g.id] = Math.min(100, (s.hero!.rel[g.id] ?? 0) + (hit ? 6 : 1));
+    const hit = temperOf(g) === c.id; s.hero!.rel[g.id] = Math.min(100, (s.hero!.rel[g.id] ?? 0) + relUp(s, g.id, hit ? 6 : 1));
     last = `寄子の${g.name}に心得を授けた${hit ? '。心に響いたようだ（親しさ+6）' : '（親しさ+1）'}。`;
     return headed('寄子', [{ who: heroOf(s)!.id, text: c.line }, { who: g.id, text: pick((hit ? K.KOKOROE_HIT : K.KOKOROE_MISS)[temperOf(g)], k) }]);
   }
@@ -208,7 +209,7 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
     const saku = id as GG.Saku, adv = GG.advisers(s), c = GG.targetCastle(s);
     const r = GG.gungi(s, saku); gungiRes = r; if (!r.ok) return [{ text: r.text }];
     const out: Beat[] = [];
-    for (const a of adv) { const ok = a.saku === saku; s.hero!.rel[a.g.id] = Math.max(0, Math.min(100, (s.hero!.rel[a.g.id] ?? 0) + (ok ? GUNGI_REL.ADOPT : -GUNGI_REL.REJECT))); }
+    for (const a of adv) { const ok = a.saku === saku; s.hero!.rel[a.g.id] = Math.max(0, Math.min(100, (s.hero!.rel[a.g.id] ?? 0) + relUp(s, a.g.id, ok ? GUNGI_REL.ADOPT : -GUNGI_REL.REJECT))); }
     const ad = adv.find((a) => a.saku === saku), rj = adv.find((a) => a.saku !== saku);
     if (ad) out.push({ who: ad.g.id, text: pick(K.GUNGI_ADOPT[temperOf(ad.g)], k) });
     if (rj) out.push({ who: rj.g.id, text: pick(K.GUNGI_REJECT[temperOf(rj.g)], k) });
@@ -219,7 +220,7 @@ export function choose(s: GameState, key: string, id: string): Beat[] {
     const gr = K.GOREI.find((x) => x.id === id); if (!gr) return [];
     const a = leading(s), H = s.hero!;
     if (a) a.morale = Math.min(1.3, a.morale + (id === 'ichiban' ? 0.1 : id === 'kubi' ? 0.06 : 0.03));
-    if (id === 'muri') for (const g of [...yorikoOf(s), ...retainersOf(s)]) H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + 3);
+    if (id === 'muri') for (const g of [...yorikoOf(s), ...retainersOf(s)]) H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + relUp(s, g.id, 3));
     if (id === 'kubi') H.fame = Math.min(100, (H.fame ?? 0) + 1);
     last = `出陣の号令: ${gr.label}（${gr.note}）`;
     const rx = [...retainersOf(s), ...yorikoOf(s)][0];

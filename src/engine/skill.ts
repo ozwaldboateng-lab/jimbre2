@@ -1,6 +1,7 @@
 // 武将で遊ぶ（物語の外）: 技能と体力（太閤立志伝を参考に）。
 // 技能は大きな城下の道場（武芸・築城・忍術）・寺（弁舌・算術・茶道）で独学すれば一段まで。その先は、その道の名人（本体の特性: 剣豪・築城・忍び・外交や僧・算勘・茶人）に屋敷で会って師事する。段は0〜5（手応え100ごとに一段）。
 // 体力は行いごとに減り、休めば戻る。尽きかけると病に倒れやすく、病の間は休むことしかできない。年を取ると体力の上限が下がる
+import { relUp } from './najimi';
 import { TRAITS, type TraitId } from '../data/traits';
 import { hostile } from './state';
 import type { GameState, General } from './types';
@@ -79,7 +80,7 @@ export function study(s: GameState, k: SkillKey, r: () => number, master?: Gener
   H.gold -= cost; H.jun++; spendHp(s, HP.TRAIN);
   let gain = Math.round((SK.GAIN + me[SKILL_STAT[k]] / SK.STAT_DIV) * (0.6 + r() * 0.6) * (k === 'sado' && hasTea ? 1 + SK.TEA_BONUS : 1));
   if (!master) gain = Math.min(gain, SK.SELF_MAX * SK.PER - expOf(s, k)); // 独学は一段で止まる
-  else H.rel[master.id] = Math.min(100, (H.rel[master.id] ?? 0) + SK.MASTER_BOND);
+  else H.rel[master.id] = Math.min(100, (H.rel[master.id] ?? 0) + relUp(s, master.id, SK.MASTER_BOND));
   const up = addExp(s, k, gain);
   const how = master ? `${master.name}に${SKILL_NAME[k]}を師事した` : `${SKILL_AT[k] === 'dojo' ? '道場' : '寺'}で${SKILL_NAME[k]}を独学した`;
   const res = `${how}（謝礼${cost}貫）。${up ? `${SKILL_NAME[k]}が${lv(s, k)}段に上がった！` : `手応え${expOf(s, k) % SK.PER}／${SK.PER}（${lv(s, k)}段）。`}`;
@@ -119,7 +120,7 @@ export function teachPupil(s: GameState, r: () => number): { ok: boolean; text: 
   if (!p || !p.g) return { ok: false, text: '弟子入りを願った者は、もう去った' };
   const { g, k } = p, pay = lv(s, k) * PUPIL.PAY, st = SKILL_STAT[k];
   H.jun++; spendHp(s, PUPIL.HP);
-  H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + PUPIL.REL); H.fame = Math.min(100, (H.fame ?? 0) + PUPIL.FAME); H.gold += pay;
+  H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + relUp(s, g.id, PUPIL.REL)); H.fame = Math.min(100, (H.fame ?? 0) + PUPIL.FAME); H.gold += pay;
   const up = r() < PUPIL.STAT_P && g[st] < 95; if (up) g[st]++;
   return { ok: true, who: g.id, line: 'ありがたい。……この教え、生涯忘れませぬ', text: `${g.name}に${SKILL_NAME[k]}を教えた（謝礼${pay}貫）。${g.name}との親しさ+${PUPIL.REL}・名声+${PUPIL.FAME}${up ? `。${g.name}の${{ bra: '武勇', lea: '統率', int: '知略', cha: '魅力' }[st]}が上がった` : ''}。` };
 }

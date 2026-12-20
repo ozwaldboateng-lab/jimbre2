@@ -4,6 +4,7 @@
 // - 派閥: 家中の重臣（城主・方面軍団長）を、自分との親しさで味方（40から）・中立・敵（0未満）に分ける。
 // - 密告: 謀反を企てる同輩（他家に寝返りを約した者・主家への恩20未満）を主君に知らせる。当たれば主君との親しさ+8・その者は城と方面を解かれる。外れれば主君との親しさ−6・その者と親しさ−20。
 //   主人公が味方の約束・密約を持っていれば、敵の重臣が月に4%で主人公を密告する（主君との親しさ−8・疑い+15）。
+import { relUp } from './najimi';
 import { mikkokuMult } from './kishitsu';
 import { tierOf } from './ladder';
 import { pledgeOf } from './rihan';
@@ -79,7 +80,7 @@ export function jinji(s: GameState, gid: string, seat: string): { ok: boolean; t
   if (c) { const o = oldGov(g); if (o) unsetGov(s, o); setGov(s, c, g); }
   else { const o = oldGov(g); if (o) unsetGov(s, o); f!.leader = g.id; if (f!.seat !== undefined) setGov(s, s.castles[f!.seat], g); }
   syncYoriki(s);
-  H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + HITTO.NEW_REL); if (cur) H.rel[cur.id] = Math.max(-100, (H.rel[cur.id] ?? 0) + HITTO.OUT_REL);
+  H.rel[g.id] = Math.min(100, (H.rel[g.id] ?? 0) + relUp(s, g.id, HITTO.NEW_REL)); if (cur) H.rel[cur.id] = Math.max(-100, (H.rel[cur.id] ?? 0) + HITTO.OUT_REL);
   addLog(s, `${meOf(s).name}の推挙で、${g.name}が${where}となった${cur ? `（${cur.name}は外された）` : ''}。`, 'info', true);
   return { ok: true, text: `${g.name}を${where}に推し、容れられた（見込み${Math.round(p * 100)}%）。${g.name}は恩に着る（親しさ+${HITTO.NEW_REL}）${cur ? `。外された${cur.name}は恨んでいる（親しさ${HITTO.OUT_REL}）` : ''}。` };
 }
