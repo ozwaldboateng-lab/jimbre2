@@ -75,11 +75,14 @@ export function meibun(s: GameState, att: string, def: string | null, hex?: numb
 export const besieger = (s: GameState, o: Army, c: Castle) => hostile(s, o.clan, c.owner) && (!c.owner || !!o.ikki || o.monto || s.sieges?.[c.i]?.clan === o.clan || meibun(s, o.clan, c.owner, c.hex).ok);
 export const meibunLabel = (m: Meibun) => (m.ok ? `名分: ${m.reasons.join('・')}` : '名分なし（私戦）');
 
+// シミュ用の数え（名分のある攻め・ない攻め・名分の内訳）。ふだんは数えない
+export const MEIBUN_COUNT = { on: false, ok: 0, no: 0, why: {} as Record<string, number> };
 // 出陣のとき（orders.resolveOrders から）: 攻めた記録、私戦の咎、将軍の味方を攻めた咎
 export function onAttack(s: GameState, att: string, def: string | null, hex: number, armies: Army[]) {
   if (!def || att === def) return;
   const B = bk(s);
   const m = meibun(s, att, def, hex);
+  if (MEIBUN_COUNT.on) { MEIBUN_COUNT[m.ok ? 'ok' : 'no']++; for (const r of m.reasons) MEIBUN_COUNT.why[r.replace(/^.+家の救援$/, '救援').replace(/^.+守護$/, '守護').replace(/^.+の管内$/, '幕府の職の管内')] = (MEIBUN_COUNT.why[r.replace(/^.+家の救援$/, '救援').replace(/^.+守護$/, '守護').replace(/^.+の管内$/, '幕府の職の管内')] ?? 0) + 1; }
   B.aggr[`${att}|${def}`] = s.turn;
   const sh = shogunClan(s);
   if (def === sh || (sh && (s.treaties ?? []).some((t) => (t.a === sh && t.b === def) || (t.b === sh && t.a === def)))) bumpTrust(s, att, -R.TRUST_ATTACK_SHOGUN);
