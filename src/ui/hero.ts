@@ -219,6 +219,7 @@ function render() {
   TH.storyKit(s); // 利家の物語の支度（一度だけ）
   { const v = RAI.visitOf(s); if (v && (!say || (!say.hold && !say.offer)) && !dlg && !report && !NQ.pendHas('report')) say = { who: v.gid, line: RAI.visitLine(s, v), text: RAI.visitText(s, v), hold: true, offer: true }; } // 来客は答えるまで待っている（場面のあとも窓を出し直す）
   const st = s, Hh = st.hero!, me = H.heroOf(st)!, c = st.castles[Hh.town];
+  if (Hh.merc && me.clan) Hh.merc = undefined; // 古い保存: 陣借りの印が仕官のあとも残っていた（町の地図に戻れない）
   const townArt = !H.inArmy(st) && bg === 'town' && !Hh.field ? ({ ichijodani: SCENE_ART.story_fuchu, nanao: SCENE_ART.story_nanao, kanazawa: SCENE_ART.story_kanazawa, toyama_c: SCENE_ART.story_moriyama } as Record<string, string | undefined>)[c.id] : undefined; // 物語で治める城（府中・七尾）は、その城の絵
   const spotsOut = pane === 'spots' || machiable(st) ? spotsHtml(st) : '';
   machiB = machiable(st) ? MC.split(spotsOut) : null;

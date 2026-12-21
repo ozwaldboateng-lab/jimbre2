@@ -271,6 +271,7 @@ export function joinClan(s: GameState, clan: string, rank: number): { kept: stri
   const H = s.hero!, me = s.generals[H.id], C = s.clans[clan], L = s.generals[C.leader!];
   const fol = followersOf(s);
   me.clan = clan; s.player = clan; me.status = 'hero'; H.career!.ronin = undefined;
+  H.merc = undefined; // 陣借りの身は仕官で終わる（残ると陣中の扱いのまま町の地図に戻れない）
   me.rank = Math.min(me.rank, rank); if (me.rank < 1) me.rank = 1; // 新参は侍大将まで
   me.merit = Math.max(me.merit, R.MERIT_AT[me.rank]);
   H.favor = 35 + Math.round(fameOf(s) / 4) + Math.min(3, H.kubi ?? 0) * 3; H.title = undefined; H.kubi = 0;

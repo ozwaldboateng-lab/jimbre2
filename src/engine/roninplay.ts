@@ -203,7 +203,7 @@ export function rise(s: GameState, how: 'youchi' | 'naio'): { ok: boolean; text:
   s.clans[id] = C;
   c.owner = id; c.oldOwner = null; c.ember = 30; c.chian = Math.max(30, c.chian - 10); c.garrison = Math.max((H.ie?.shu ?? 0), Math.round(garrisonMax(c) * 0.3));
   learnCastle(s, c.i, id); noteSeen(s, c.i);
-  me.clan = id; me.status = 'free'; me.loc = c.i; me.rank = 0; me.army = null;
+  me.clan = id; me.status = 'free'; me.loc = c.i; me.rank = 0; me.army = null; H.merc = undefined; /* 陣借りの身は旗揚げで終わる */
   for (const g of followersOf(s)) { g.clan = id; g.status = 'free'; g.loc = c.i; g.rank = 1; g.merit = R.MERIT_AT[1]; }
   H.gold = 0;
   addLog(s, `浪人${me.name}が${c.name}を乗っ取り、旗を揚げた！ ${C.name}家が立った。`, 'castle', true);
