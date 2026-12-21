@@ -27,8 +27,10 @@ export const RIVER_ATTACK = 0.85; // 川ヘックスへの攻撃
 export const HIGH_GROUND = 1.1; // 山から非山地への攻撃
 export const CHARGE_SELF_LOSS = 1.15;
 export const FLANK_SUPPORT = 0.5; // 包囲参加軍の戦闘力寄与率
-export const RUSE_GAP = 20; // 知略差がこれ以上で初回ラウンド計略
-export const RUSE_BONUS = 1.15;
+export const RUSE_GAP = 10; // 知略差がこれ以上で計略（第28段: 20→10。差に応じて効き、二合目にも半分効く）
+export const RUSE_BONUS = 1.15; // 古い値（使わない）
+export const RUSE = { PER: 0.012, MAX: 1.4, SECOND: 0.5 }; // 差10で1.12、差20で1.24、差30で1.36、差34から1.4。二合目はその半分
+export const ruseMult = (gap: number, round: number) => (gap < RUSE_GAP || round > 1 ? 1 : 1 + Math.min(RUSE.MAX - 1, (gap - RUSE_GAP + 10) * RUSE.PER) * (round === 0 ? 1 : RUSE.SECOND));
 export const MORALE_LOSS_PER_LOSS = 1.2; // 損耗率×係数ぶん士気低下
 export const MORALE_WEAK_SIDE = 0.05;
 export const MORALE_FLANK = -0.15;
@@ -41,8 +43,14 @@ export const MIN_ARMY = 200; // これ未満の兵しか残らない軍団は解
 
 // 武将能力 → 攻撃力・防御力・壊乱閾値（兵科は持たず、武将と地形で差がつく）
 export const STAFF_BRA = 0.5; // 補佐の武勇が主将より高いとき、その差のこの割合だけ軍団の武勇に足す
-export const atkOf = (bra: number, lea: number) => 0.5 + (0.6 * bra + 0.4 * lea) / 100;
-export const defOf = (lea: number, int: number, cha: number) => 0.5 + (0.6 * lea + 0.2 * int + 0.2 * cha) / 100;
+// 第28段: 能力の差を広げた（能力60で前と同じ1.1。能力95で攻め1.66・守り1.59、35で0.7・0.75。前は1.45・0.85）
+export const ABIL = { ATK: 1.6, DEF: 1.4, MID: 60, MIN: 0.45 };
+export const atkOf = (bra: number, lea: number) => Math.max(ABIL.MIN, 1.1 + (ABIL.ATK * (0.6 * bra + 0.4 * lea - ABIL.MID)) / 100);
+export const defOf = (lea: number, int: number, cha: number) => Math.max(ABIL.MIN, 1.1 + (ABIL.DEF * (0.6 * lea + 0.2 * int + 0.2 * cha - ABIL.MID)) / 100);
+// 統率は大軍を扱う力（第28段）: 統率×PER の兵までは十分に働き、超えた分は OVER の効きしかない（軍団がいくつか集まれば、それぞれの分を足す）
+export const LEAD = { PER: 120, OVER: 0.5 };
+export const leadCap = (lea: number) => lea * LEAD.PER;
+export const effTroops = (troops: number, cap: number) => Math.min(troops, cap) + Math.max(0, troops - cap) * LEAD.OVER;
 export const routOf = (lea: number, cha: number) => 0.6 - (0.2 * cha + 0.1 * lea) / 100;
 export const GARRISON_STATS = { atk: 0.8, def: 1.0, rout: 0.3 }; // 武将なしの城兵（逃げ場がなく粘る）
 export const FIELD_GARRISON = 0.5; // 野戦で城兵が打って出て加勢する割合（籠城なら全員）

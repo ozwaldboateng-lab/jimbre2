@@ -69,24 +69,39 @@ function defenderSide(s: GameState, t: Target): { side: Side; garrisonSupport: n
     const d = t.army;
     const c = castleAt(s, d.hex), field = t.stance === 'field';
     // 野戦なら城兵は城を守ったまま（打って出る分だけ半分の加勢）、城の崩れにくさもない
-    const gs = c && c.owner === d.clan ? c.garrison * R.GARRISON_STATS.atk * c.gMorale * R.GARRISON_SUPPORT * (field ? R.FIELD_GARRISON : 1) : 0;
+    const gs = c && c.owner === d.clan ? c.garrison * garrisonStats(s, c).atk * c.gMorale * R.GARRISON_SUPPORT * (field ? R.FIELD_GARRISON : 1) : 0;
     const cb = armyCombat(s, d);
     const rout = cb.rout + (c && !field ? R.CASTLE_ROUT : HEXES[d.hex].t === 'R' ? R.WET_ROUT : 0);
     return { side: { troops: d.troops, morale: d.morale, atk: cb.atk, def: cb.def, rout, int: armyStats(s, d).int }, garrisonSupport: gs, castle: c, army: d };
   }
   const c = s.castles[t.castle];
-  const G = R.GARRISON_STATS;
-  return { side: { troops: c.garrison, morale: c.gMorale, atk: G.atk, def: G.def, rout: G.rout, int: 40 }, garrisonSupport: 0, castle: c, army: null };
+  const G = garrisonStats(s, c);
+  return { side: { troops: c.garrison, morale: c.gMorale, atk: G.atk, def: G.def, rout: G.rout, int: G.int }, garrisonSupport: 0, castle: c, army: null };
+}
+// 城兵の強さ（第28段）: 城にいる城主（籠城の大将）の統率・武勇・知略・魅力を、能力60を基準に城兵に乗せる。城主がいなければ武将なしの城兵のまま
+export function garrisonStats(s: GameState, c: Castle) {
+  const G = R.GARRISON_STATS, id = keeperOf(s, c), k = id ? s.generals[id] : null;
+  if (!k) return { atk: G.atk, def: G.def, rout: G.rout, int: 40, keeper: null as string | null };
+  const m = R.ABIL.MID;
+  return { atk: G.atk * R.atkOf(k.bra, k.lea) / R.atkOf(m, m), def: G.def * R.defOf(k.lea, k.int, k.cha) / R.defOf(m, m, m), rout: G.rout + R.routOf(k.lea, k.cha) - R.routOf(m, m), int: k.int, keeper: id };
 }
 
-// 意思決定用の推定比率（武将能力を使わない＝プレイヤーとAIが同じ情報で判断する）
+// 意思決定用の推定比率（第28段から武将の能力も入れる。相手の能力は、遊び手には顔の分かった武将の分だけ）
+// 見積もりに入れる能力（第28段）: 攻めと守りの強さ（能力60で1）と、統率で扱える兵の割合。相手の分は、遊び手には顔の分かった武将だけ（AIは名の知れた将として知っている）
+export function abilPow(s: GameState, a: Army): number { const c = armyCombat(s, a); return (c.atk / 1.1) * (c.def / 1.1) * (a.troops > 0 ? R.effTroops(a.troops, R.leadCap(armyStats(s, a).lea)) / a.troops : 1); }
+const knows = (s: GameState, viewer: string, id: string | null) => !!id && (viewer !== s.player || s.revealed.includes(id));
+function defPow(s: GameState, viewer: string, t: Target): number {
+  if (t.kind === 'army') return knows(s, viewer, t.army.main) ? abilPow(s, t.army) : 1;
+  const G = garrisonStats(s, s.castles[t.castle]);
+  return knows(s, viewer, G.keeper) ? (G.atk / R.GARRISON_STATS.atk) * (G.def / R.GARRISON_STATS.def) : 1;
+}
 export function estimate(s: GameState, a: Army, t: Target, charge: boolean, bias = 0): number {
   const def = defenderSide(s, t);
   const sup = supportArmies(s, a, t.hex, t.kind === 'army' ? t.army.clan : s.castles[t.castle].owner).reduce((x, o) => x + R.FLANK_SUPPORT * o.troops * o.morale, 0);
-  const sa = a.troops * a.morale * attackMods(s, a, t.hex, charge) + sup;
+  const sa = a.troops * a.morale * attackMods(s, a, t.hex, charge) * abilPow(s, a) + sup;
   const defClan = t.kind === 'army' ? t.army.clan : s.castles[t.castle].owner;
   const dsup = defenderSupports(s, defClan, t.hex, a.clan, t.kind === 'army' ? t.army.id : null).reduce((x, o) => x + R.FLANK_SUPPORT * o.troops * o.morale, 0);
-  const sd = def.side.troops * def.side.morale + def.garrisonSupport / R.GARRISON_STATS.atk + dsup;
+  const sd = def.side.troops * def.side.morale * defPow(s, a.clan, t) + def.garrisonSupport / R.GARRISON_STATS.atk + dsup;
   const ratio = sa / (sa + sd * defMultAt(s, t.hex, isFieldAtCastle(t)));
   return Math.min(1, ratio + bias);
 }
@@ -97,9 +112,9 @@ export function groupEstimate(s: GameState, armies: Army[], t: Target, bias = 0)
   const defClan = t.kind === 'army' ? t.army.clan : s.castles[t.castle].owner;
   const lead = armies[0];
   const allies = supportArmies(s, lead, t.hex, defClan).filter((o) => !armies.includes(o)).reduce((x, o) => x + R.FLANK_SUPPORT * o.troops * o.morale, 0);
-  const sa = armies.reduce((x, a) => x + a.troops * a.morale * attackMods(s, a, t.hex, false), 0) + allies;
+  const sa = armies.reduce((x, a) => x + a.troops * a.morale * attackMods(s, a, t.hex, false) * abilPow(s, a), 0) + allies;
   const dsup = defenderSupports(s, defClan, t.hex, lead.clan, t.kind === 'army' ? t.army.id : null).reduce((x, o) => x + R.FLANK_SUPPORT * o.troops * o.morale, 0);
-  const sd = def.side.troops * def.side.morale + def.garrisonSupport / R.GARRISON_STATS.atk + dsup;
+  const sd = def.side.troops * def.side.morale * defPow(s, lead.clan, t) + def.garrisonSupport / R.GARRISON_STATS.atk + dsup;
   return Math.min(1, sa / (sa + sd * defMultAt(s, t.hex, isFieldAtCastle(t))) + bias);
 }
 
@@ -122,6 +137,8 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
     troops: totalT, morale: wavg((x) => x.morale), atk: wavg((x) => armyCombat(s, x).atk), def: wavg((x) => armyCombat(s, x).def),
     rout: wavg((x) => armyCombat(s, x).rout), int: Math.max(...attackers.map((x) => armyStats(s, x).int)),
   };
+  const aCap = attackers.reduce((x, o) => x + R.leadCap(armyStats(s, o).lea), 0); // 統率で扱える兵（第28段）
+  const dLead = t.kind === 'army' ? R.leadCap(armyStats(s, t.army).lea) : Infinity; // 城兵は持ち場を守るので減らさない
   const supports = supportArmies(s, a, defHex, defClan).filter((o) => !attackers.includes(o));
   const dSupports = defenderSupports(s, defClan, defHex, a.clan, t.kind === 'army' ? t.army.id : null);
   const dSupportPower = dSupports.reduce((x, o) => x + R.FLANK_SUPPORT * armyCombat(s, o).atk * o.morale * o.troops, 0);
@@ -161,12 +178,12 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
   };
 
   for (let r = 0; r < R.ROUNDS; r++) {
-    let sa = A.atk * A.morale * A.troops * mods + supports.reduce((x, o) => x + R.FLANK_SUPPORT * armyCombat(s, o).atk * o.morale * o.troops, 0);
-    let sd = D.atk * D.morale * D.troops + def.garrisonSupport + dSupportPower;
+    let sa = A.atk * A.morale * R.effTroops(A.troops, aCap) * mods + supports.reduce((x, o) => x + R.FLANK_SUPPORT * armyCombat(s, o).atk * o.morale * o.troops, 0);
+    let sd = D.atk * D.morale * R.effTroops(D.troops, dLead) + def.garrisonSupport + dSupportPower;
     let note: string | undefined;
-    if (r === 0 && A.int - D.int >= R.RUSE_GAP) { sa *= R.RUSE_BONUS; note = '攻撃側の計略が決まる'; }
+    { const k = R.ruseMult(A.int - D.int, r); if (k > 1) { sa *= k; note = r === 0 ? '攻撃側の計略が決まる' : '攻撃側の計略がなお効く'; } } // 知略の差に応じて、二合目にも半分（第28段）
     if (r === 0 && autoFire) { sa *= R.AUTO_FIRE_BONUS; note = (note ? note + '・' : '') + '火計で城内が燃える'; }
-    if (r === 0 && D.int - A.int >= R.RUSE_GAP) { sd *= R.RUSE_BONUS; note = '守備側の伏兵が決まる'; }
+    { const k = R.ruseMult(D.int - A.int, r); if (k > 1) { sd *= k; note = r === 0 ? '守備側の伏兵が決まる' : '守備側の伏兵がなお効く'; } }
     // 合ごとの振れ幅 ±15%
     sa *= 0.85 + rand(s) * 0.3; sd *= 0.85 + rand(s) * 0.3;
     const dLoss = Math.round(Math.min(D.troops * dCap, (R.DAMAGE_K * sa) / (defMult * D.def)));
