@@ -80,7 +80,7 @@ function genpuku(s: GameState, k: Kid): General {
   for (let i = 0; i < SECOND.length && (!name || used.has(name)); i++) name = `${surnameOf(me.name)}${tsuu}${SECOND[(k.born + i) % SECOND.length]}`;
   const id = `${me.id}_son_${k.born}_${(H.kids ?? []).indexOf(k)}`;
   const st = (v: number) => Math.max(R.STAT_FLOOR, Math.min(90, Math.round(v * 0.75 + rand(s) * 20)));
-  const g: General = { id, name, clan: me.clan, bra: st(me.bra), int: st(me.int), lea: st(me.lea), cha: st(me.cha), status: me.clan ? 'kashin' : 'ronin', loc: s.hero!.fuchu ?? me.loc, army: null, captor: null, formerClan: null, rank: 2, merit: R.MERIT_AT[2], born: k.born, liege: me.clan ? me.id : undefined };
+  const g: General = { id, name, father: me.id, clan: me.clan, bra: st(me.bra), int: st(me.int), lea: st(me.lea), cha: st(me.cha), status: me.clan ? 'kashin' : 'ronin', loc: s.hero!.fuchu ?? me.loc, army: null, captor: null, formerClan: null, rank: 2, merit: R.MERIT_AT[2], born: k.born, liege: me.clan ? me.id : undefined };
   s.generals[id] = g;
   if (me.clan) initOn(s, g);
   k.gid = id;

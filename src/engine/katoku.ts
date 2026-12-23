@@ -5,13 +5,17 @@ import { dueOf, onOf, splitClan } from './on';
 import * as R from './rules';
 import { addLog, clanArmies, clanCastles, rand } from './state';
 import type { Clan, GameState, General } from './types';
+import { brothersOf, lineOf } from './oyako';
 
 const usable = (s: GameState, g: General | undefined, clan: string) => !!g && g.clan === clan && !['dead', 'captive', 'ronin'].includes(g.status) && !g.ikki;
 export const worth = (g: General) => g.cha + g.lea;
-// 跡継ぎの候補: 一門（元服前も）、次に宿老
+// 跡継ぎの候補: 筋目の順（子と孫 → 兄弟）、次に一門（元服前も）、次に宿老
 export function heirCands(s: GameState, clan: string) {
-  const L = s.clans[clan].leader;
-  return Object.values(s.generals).filter((g) => usable(s, g, clan) && g.id !== L && (g.kin || g.rank === 0)).sort((a, b) => Number(!!b.kin) - Number(!!a.kin) || (a.born ?? 0) - (b.born ?? 0));
+  const L = s.clans[clan].leader, lord = L ? s.generals[L] : null;
+  const ok = (g: General) => usable(s, g, clan) && g.id !== L;
+  const first = lord ? [...lineOf(s, lord.id, ok), ...brothersOf(s, lord).filter(ok)] : [];
+  const rest = Object.values(s.generals).filter((g) => ok(g) && !first.includes(g) && (g.kin || g.rank === 0)).sort((a, b) => Number(!!b.kin) - Number(!!a.kin) || (a.born ?? 0) - (b.born ?? 0));
+  return [...first, ...rest];
 }
 export function regentCands(s: GameState, clan: string, heir?: string) {
   const L = s.clans[clan].leader;

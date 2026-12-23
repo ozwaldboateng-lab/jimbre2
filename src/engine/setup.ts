@@ -20,6 +20,7 @@ import { CASTLE_DEFS, HEXES, NEIGHBORS } from './map';
 import * as R from './rules';
 import { castleKoku, clanCastles, clanUpkeep, garrisonMax, initialMorale, maxTroops, occupancy } from './state';
 import type { Army, Castle, Clan, GameState, General } from './types';
+import { fatherOf } from './oyako';
 
 
 // 城の初期値（地図の定義から）
@@ -197,7 +198,7 @@ function assignRanks(clans: Record<string, Clan>, generals: Record<string, Gener
     const leader = clan.leader ? generals[clan.leader] : null;
     const family = leader && leader.name.length > 2 ? leader.name.slice(0, 2) : null;
     const mine = Object.values(generals).filter((g) => g.clan === clan.id && g.id !== clan.leader);
-    for (const g of mine) g.kin = kinExtra.has(g.id) || (!!family && g.name.startsWith(family) && !kinEx.has(g.id));
+    for (const g of mine) g.kin = kinExtra.has(g.id) || (!!family && g.name.startsWith(family) && !kinEx.has(g.id)) || (!!leader && (fatherOf(g) === leader.id || fatherOf(leader) === g.id || (!!fatherOf(g) && fatherOf(g) === fatherOf(leader)))); /* 当主の子・父・兄弟は名字が違っても一門（第31段） */
     const explicitKaro = mine.some((g) => rankOf(g.id) === 0 && !g.kin);
     const auto = mine.filter((g) => rankOf(g.id) === undefined && g.status !== 'young');
     if (!explicitKaro) {

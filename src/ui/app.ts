@@ -89,6 +89,7 @@ import { OFFICES, type OfficeId } from '../data/bakufu';
 import { answerKan, answerReturn, bondsOf, exile, giverName, initBonds, judgeQuarrel, usurp } from '../engine/bushi';
 import { BOND_NAME } from '../data/bonds';
 import { heirCands, heirOf, regentCands, regentOf } from '../engine/katoku';
+import { kinLabel } from '../engine/oyako';
 import { dueOf, giveGold, GOLD_GIFT, goldGiftBlock, goldGiftGain, goodwill, kanjo, kanjoBlock, kazo, kazoCost, migrateOn, onLabel, onOf, vassalsOf } from '../engine/on';
 import { promoteBlockOf, promoteOne } from '../engine/ranks';
 import { envoyLine, lineFor, type Scene, type SceneLine } from '../engine/lines';
@@ -1710,8 +1711,9 @@ function shiokiBlock(st: GameState) {
 function willForm(st: GameState) {
   const C = st.clans[st.player], heir = heirOf(st, C), regent = regentOf(st, C);
   const hc = heirCands(st, st.player), rc = regentCands(st, st.player, heir?.id);
-  const opt = (g: General) => `${esc(g.name)}（${g.kin ? '一門' : '宿老'}・${ageOf(st, g) ?? '?'}歳・魅力${g.cha}・統率${g.lea}）`;
-  return `<div class="actions" style="flex-wrap:wrap"><label class="hint" style="margin:0">跡継ぎ <select data-heir aria-label="跡継ぎ"><option value="">（定めず: 一門の年長から）</option>${hc.map((g) => `<option value="${g.id}" ${heir?.id === g.id ? 'selected' : ''}>${opt(g)}</option>`).join('')}</select></label>
+  const lord = C.leader ? st.generals[C.leader] : null;
+  const opt = (g: General) => `${esc(g.name)}（${kinLabel(st, lord, g) ?? (g.kin ? '一門' : '宿老')}・${ageOf(st, g) ?? '?'}歳・魅力${g.cha}・統率${g.lea}）`;
+  return `<div class="actions" style="flex-wrap:wrap"><label class="hint" style="margin:0">跡継ぎ <select data-heir aria-label="跡継ぎ"><option value="">（定めず: 筋目の順。嫡男から）</option>${hc.map((g) => `<option value="${g.id}" ${heir?.id === g.id ? 'selected' : ''}>${opt(g)}</option>`).join('')}</select></label>
     <label class="hint" style="margin:0">後見役 <select data-regent aria-label="後見役"><option value="">（定めず）</option>${rc.map((g) => `<option value="${g.id}" ${regent?.id === g.id ? 'selected' : ''}>${opt(g)}</option>`).join('')}</select></label>
     <label class="hint" style="margin:0">遺言 <select data-will aria-label="遺言"><option value="">（残さず）</option>${(['retainers', 'land', 'tenka'] as const).map((k) => `<option value="${k}" ${C.will === k ? 'selected' : ''}>${R.WILL_NAME[k]}</option>`).join('')}</select></label></div>`;
 }
@@ -2427,7 +2429,7 @@ const TABS: Record<string, (st: GameState) => string> = {
     <div class="actions" style="margin:6px 0;gap:6px"><input type="search" data-vq value="${esc(vf.q)}" placeholder="名前で探す" aria-label="名前で探す" style="max-width:12em"><select data-vrank aria-label="身分"><option value="">身分すべて</option>${R.RANK_NAME.map((n, k) => `<option value="${k}" ${vf.rank === String(k) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${vf.q || vf.rank || vf.role !== 'all' ? '<button class="mini" data-act="vfilter" data-id="reset">絞り込みを解く</button>' : ''}</div>
     <div class="tbl-wrap"><table class="vas-tbl"><thead><tr>${th('name', '武将')}${th('rank', '身分')}${th('age', '年齢', true)}${th('merit', '功績', true)}${th('bra', '武勇', true)}${th('int', '知略', true)}${th('lea', '統率', true)}${th('cha', '魅力', true)}${th('on', '恩', true)}${th('trait', '特性')}${th('role', '役職')}${th('loc', '所在')}</tr></thead><tbody>
     ${own.sort(cmp).slice(0, shown).map((g) => {
-      return `<tr${leaderId === g.id ? ' class="me"' : ''}><td class="gname">${face(g.id, 32, 'face face-sm')}${nameLink(g)}${g.kin ? ' <span class="pill">一門</span>' : ''}${[g.tea, g.sword, g.nanban].filter((x) => x && st.items[x]).map((x) => ` <span class="pill good" title="${esc(itemLabel(st.items[x!]))}">${({ tea: '茶', sword: '刀', nanban: '南' } as const)[st.items[x!].kind]}</span>`).join('')}${g.kiri ? ' <span class="pill" title="洗礼を受けた">洗礼</span>' : ''}${g.sick ? ' <span class="pill bad">病</span>' : ''}</td><td>${rankName(st, g)}</td>
+      return `<tr${leaderId === g.id ? ' class="me"' : ''}><td class="gname">${face(g.id, 32, 'face face-sm')}${nameLink(g)}${g.kin ? ` <span class="pill">${esc((leaderId ? kinLabel(st, st.generals[leaderId], g) : null) ?? '一門')}</span>` : ''}${[g.tea, g.sword, g.nanban].filter((x) => x && st.items[x]).map((x) => ` <span class="pill good" title="${esc(itemLabel(st.items[x!]))}">${({ tea: '茶', sword: '刀', nanban: '南' } as const)[st.items[x!].kind]}</span>`).join('')}${g.kiri ? ' <span class="pill" title="洗礼を受けた">洗礼</span>' : ''}${g.sick ? ' <span class="pill bad">病</span>' : ''}</td><td>${rankName(st, g)}</td>
       <td class="n">${ageCell(st, g)}</td><td class="n">${g.status === 'young' || g.id === leaderId ? '—' : `${Math.floor(g.merit)}${nextAt(g) !== null ? `<span class="hint" style="margin:0">/${nextAt(g)}</span>` : ''}`}</td>
       ${stats4(st, g)}<td class="n">${g.id === leaderId || g.status === 'young' ? '—' : onCell(g)}</td><td>${traitOf(g) ? `<span class="pill trait" title="${esc(TRAIT_NOTE[traitOf(g)!])}">${esc(traitName(g))}</span>` : ''}</td><td>${statusName(g)}</td>
       <td>${esc(locName(g))}</td></tr>`;

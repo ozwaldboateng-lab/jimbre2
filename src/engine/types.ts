@@ -36,6 +36,7 @@ export interface General {
   plotTurn?: number; // 調略を行ったターン
   rank: number; merit: number; // 身分（0 宿老〜3 足軽組頭）と累計功績
   kin?: boolean; // 一門
+  father?: string; // 父の武将ID（主人公の子など、遊びの中で生まれた者。史実の親子は data/fathers.ts の FATHER）
   genpuku?: number; // 元服する年（status 'young' の間）
   role?: 'agri' | 'com' | 'hyoro'; // 奉行の担当（農政・商業・兵站）
   bugyo?: string; // 奉行として受け持つ領: 家のid（大名の直轄）か '@'+城持ちのid（城持ちの領）。城主・部隊と兼ねる

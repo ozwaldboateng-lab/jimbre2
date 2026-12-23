@@ -1,4 +1,5 @@
 // 城の占領・勢力滅亡・武将の処遇など、状態を変える操作
+import { brothersOf, lineOf } from './oyako';
 import { storyProtected } from './story_guard';
 import { dropFromCoalitions } from './coalition';
 import { onCastleTaken } from './bakufu';
@@ -55,12 +56,16 @@ export function succession(s: GameState, clanId: string) {
   const prev = clan.leader ? s.generals[clan.leader] : null;
   const all = Object.values(s.generals).filter((g) => g.clan === clanId && !g.ikki && !(g as { yohei?: string }).yohei && g.status !== 'dead' && g.status !== 'captive' && g.status !== 'ronin');
   if (!all.length) { eliminateClan(s, clanId, null); return; }
-  // 跡継ぎ: 一門の子の世代（15歳以上年下）の年長者 → 一門 → 元服前の一門の子（幼君） → 家臣の中で人望のある者
+  // 跡継ぎ（第31段で筋目の順に）: 指名 → 嫡男とその系統・次男以下（幼くても継ぎ、後見が付く） → 兄弟 →
+  //   親子の分からない一門の子の世代（15歳以上年下）の年長者 → 一門 → 元服前の一門（幼君） → 家臣の中で人望のある者
   const child = (g: General) => !!g.kin && prev?.born !== undefined && g.born !== undefined && g.born - prev.born >= 15;
   const worth = (g: General) => g.cha + g.lea;
   const grown = all.filter((g) => g.status !== 'young');
   const named = heirOf(s, clan);
-  const pick = named ?? grown.filter(child).sort((a, b) => (a.born ?? 0) - (b.born ?? 0))[0]
+  const inClan = (g: General) => all.includes(g);
+  const line = prev ? lineOf(s, prev.id, inClan) : [];
+  const bros = prev ? brothersOf(s, prev).filter((g) => inClan(g) && g.status !== 'young') : [];
+  const pick = named ?? line[0] ?? bros[0] ?? grown.filter(child).sort((a, b) => (a.born ?? 0) - (b.born ?? 0))[0]
     ?? grown.filter((g) => g.kin).sort((a, b) => worth(b) - worth(a))[0]
     ?? all.filter((g) => g.status === 'young' && g.kin).sort((a, b) => (a.born ?? 0) - (b.born ?? 0))[0]
     ?? grown.sort((a, b) => worth(b) - worth(a))[0] ?? all[0];
