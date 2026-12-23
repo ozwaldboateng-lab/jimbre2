@@ -10,6 +10,7 @@ import { captureCastle, captureGeneral, killGeneral, naioActive, removeArmy } fr
 import { leaveArmy, membersOf } from './corps';
 import { initOn } from './on';
 import { TRAITS } from '../data/traits';
+import { castleKoku } from './state';
 import { castleDef, addLog, chron, pstats, learnCastle, allied, armyCombat, armyStats, castleAt, clanName, gen, hexOwner, hostile, noteClash, occupancy, rand, humanClan } from './state';
 import { keeperOf } from './joshu';
 import { wound } from './doin';
@@ -156,12 +157,14 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
 
   // 内応（調略）: 城兵が動揺
   const cas = castleAt(s, defHex);
-  if (cas && naioActive(s, cas, a.clan)) { D.morale -= R.NAIO_MORALE; events.push('内応者が城門を開いた'); cas.naio = undefined; }
+  const naioOpen = !!cas && naioActive(s, cas, a.clan);
+  if (naioOpen) { D.morale -= R.NAIO_MORALE; events.push('内応者が城門を開いた'); cas.naio = undefined; }
   // 忍び: 攻め手に忍びがいれば、知略によらず火計を使い、石垣を越えて城門を内から開けることがある（城方に忍びがいれば防がれやすい）
   const ninjaA = !!cas && idsA.some((id) => TRAITS[id] === 'ninja');
   const ninjaD = idsD.some((id) => TRAITS[id] === 'ninja') ? R.NINJA_COUNTER : 0;
   const autoFire = !!cas && (A.int >= R.AUTO_FIRE_INT || (ninjaA && rand(s) >= ninjaD));
-  if (ninjaA && rand(s) < R.NINJA_SNEAK - ninjaD) { D.morale -= R.NINJA_SNEAK_MORALE; events.push('忍びが石垣を越えて城門を内から開けた'); }
+  const ninjaOpen = ninjaA && rand(s) < R.NINJA_SNEAK - ninjaD;
+  if (ninjaOpen) { D.morale -= R.NINJA_SNEAK_MORALE; events.push('忍びが石垣を越えて城門を内から開けた'); }
   const cannon = cas ? attackers.reduce((x, o) => x + (o.cannon ?? 0), 0) : 0;
   const defMult0 = defMultAt(s, defHex, isFieldAtCastle(t));
   const defMult = cannon ? 1 + (defMult0 - 1) * Math.max(0.4, 1 - R.CANNON_DEF * cannon) : defMult0;
@@ -177,7 +180,16 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
     hex: defHex, aStart: A.troops, dStart: D.troops, aEnd: 0, dEnd: 0, rounds: [], outcome: '', events, charge,
   };
 
+  // 城門（第30段）: 籠城なら、門が破れるまでは塀越しの守り。破れた合は枡形で寄せ手が討たれる
+  const walled = !!cas && cas.owner === defClan && !isFieldAtCastle(t);
+  const gateMax = walled ? (800 + castleKoku(cas!) * 60) * R.CASTLE_KIND[cas!.kind ?? 'hira'].gate * (1 + (cas!.fort ?? 0) * R.FORT_GATE) : 1;
+  let gate = walled ? (cas!.gate ?? 1) * gateMax : 0;
+  if (walled && cannon) gate *= Math.max(0.4, 1 - R.CANNON_GATE * cannon);
+  if (walled && (naioOpen || ninjaOpen)) gate = 0; /* 内応・忍びで門が開いた */
+  let justBroke = false;
   for (let r = 0; r < R.ROUNDS; r++) {
+    const shut = gate > 0, breach = walled && !shut && r > 0 && justBroke;
+    justBroke = false;
     let sa = A.atk * A.morale * R.effTroops(A.troops, aCap) * mods + supports.reduce((x, o) => x + R.FLANK_SUPPORT * armyCombat(s, o).atk * o.morale * o.troops, 0);
     let sd = D.atk * D.morale * R.effTroops(D.troops, dLead) + def.garrisonSupport + dSupportPower;
     let note: string | undefined;
@@ -186,13 +198,15 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
     { const k = R.ruseMult(D.int - A.int, r); if (k > 1) { sd *= k; note = r === 0 ? '守備側の伏兵が決まる' : '守備側の伏兵がなお効く'; } }
     // 合ごとの振れ幅 ±15%
     sa *= 0.85 + rand(s) * 0.3; sd *= 0.85 + rand(s) * 0.3;
-    const dLoss = Math.round(Math.min(D.troops * dCap, (R.DAMAGE_K * sa) / (defMult * D.def)));
-    const aLoss = Math.round(Math.min(A.troops * R.ROUND_LOSS_CAP, (R.DAMAGE_K * sd * (charge ? (hasProduct(s, a.clan, 'horse') ? R.HORSE_CHARGE_SELF : R.CHARGE_SELF_LOSS) : 1)) / A.def));
+    if (shut) { gate = Math.max(0, gate - R.GATE.K * sa); if (gate <= 0) { justBroke = true; note = (note ? note + '・' : '') + '城門が破れた'; } }
+    if (breach) { sd *= R.GATE.MASU; note = (note ? note + '・' : '') + '枡形で寄せ手を討つ'; }
+    const dLoss = Math.round(Math.min(D.troops * dCap, (R.DAMAGE_K * sa * (shut ? R.GATE.WALL_LOSS : 1)) / (defMult * D.def)));
+    const aLoss = Math.round(Math.min(A.troops * R.ROUND_LOSS_CAP, (R.DAMAGE_K * sd * (shut ? R.GATE.ARROW : 1) * (charge ? (hasProduct(s, a.clan, 'horse') ? R.HORSE_CHARGE_SELF : R.CHARGE_SELF_LOSS) : 1)) / A.def));
     const aFrac = A.troops ? aLoss / A.troops : 1, dFrac = D.troops ? dLoss / D.troops : 1;
     A.troops -= aLoss; D.troops -= dLoss;
     const ratio = sa / (sa + sd);
     A.morale -= aFrac * R.MORALE_LOSS_PER_LOSS + (ratio < 0.4 ? R.MORALE_WEAK_SIDE : 0);
-    D.morale -= dFrac * dMoraleK + (ratio > 0.6 ? R.MORALE_WEAK_SIDE : 0);
+    D.morale -= (dFrac * dMoraleK + (ratio > 0.6 ? R.MORALE_WEAK_SIDE : 0)) * (shut ? R.GATE.WALL_MORALE : 1); /* 門が閉じていれば城兵は崩れにくい */
     report.rounds.push({ aLoss, dLoss, aMorale: A.morale, dMorale: D.morale, note });
     if (A.morale < retreatAt(A) || D.morale < retreatAt(D) || D.troops <= 0 || A.troops <= 0) break;
   }
@@ -267,6 +281,7 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
   if (t.kind === 'army') {
     const d = t.army;
     const dBefore = d.troops;
+    if (walled) cas!.gate = Math.max(0, gate / gateMax); /* 籠城した軍団の城の門の傷も翌月へ */
     d.troops = D.troops; d.morale = D.morale;
     wound(s, d, dBefore - d.troops, defenderWon ? true : attackerWon ? false : null);
     loseGuns(d, dBefore);
@@ -287,6 +302,7 @@ export function battle(s: GameState, a: Army, t: Target, charge: boolean, joined
   } else {
     const c = s.castles[t.castle];
     c.garrison = D.troops; c.gMorale = Math.max(0.2, D.morale);
+    if (walled) c.gate = Math.max(0, gate / gateMax); /* 門の傷は翌月へ（包囲されている間は直らない） */
     deathCheck(a, true);
     for (const x of attackers) {
       if (!s.armies[x.id]) continue;

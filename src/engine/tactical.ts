@@ -7,7 +7,7 @@ import type { Target } from './move';
 import * as R from './rules';
 import { castleAt, castleKoku, rand, drillOf, personalCap } from './state';
 import { hasProduct } from './money';
-import { defenderSupports, supportArmies } from './combat';
+import { defenderSupports, garrisonStats, supportArmies } from './combat';
 import { tsukaiLabel, tsukaiOf } from './ranks';
 import type { Army, GameState, General } from './types';
 import { pledgeOf } from './rihan';
@@ -42,16 +42,19 @@ export const TR = {
   AMBUSH_GAP: 15,
   FOREST_RUSE: 0.15, // 森にいる部隊の計略成功率加算
   FLANK: 0.15, // 隣接味方1部隊ごとの攻撃加算（最大3部隊）
+  MASU_DEF: 0.8, MASU_FLANK: 0.3, WALL_BOW: 2, // 塀越し: 曲輪・本丸から城の外の敵を射る弓・鉄砲は狭間から狙えるので強い
+  // 枡形: 破った城門に入った寄せ手の守り（城の守りは受けない）、城内から囲む城兵の上乗せ（隣の味方1隊ごと）
   HIGH: 1.15, // 丘から非丘への攻撃
   IN_RIVER: 0.85, // 川の中からの攻撃
   HQ_FALL: 0.25, // 本陣崩壊時の全軍士気低下
   RUSE_RANGE: 2,
   CHEER_BASE: 0.05, CHEER_PER_CHA: 0.001, CHEER_MAX: 2, CHEER_HQ_RANGE: 2, // 鼓舞: 士気+（0.05＋魅力÷1000）、合戦に2回まで、本陣は2マス先まで
-  GATE_DMG: 0.12,
+  GATE_DMG: 0.05, // 城門を攻める1回の損害（攻め手の戦闘力に対して）。第30段で0.12→0.05（門は一か月もつ）
   DEATH_HIT: 0.005,
   DEATH_CHARGE: 0.02,
   FIRE_RANGE: 2, // 火計の届く距離（攻城戦の攻め手のみ）
   FIRE_TURNS: 2, // 燃え続ける刻数
+  FIRE_MAX: 2, // 一隊が一つの合戦で火計を試みられる回数（火矢の用意には限りがある）
   NINJA_FIRE: 0.7, NINJA_SNEAK: 0.4, NINJA_COUNTER: 0.15, // 忍び: 火計の成功率の下限、石垣を越えて城門を内から開ける見込み、城方に忍びがいれば両方とも−0.15
   FIRE_BASE: 0.35, // 成功率 = 0.35 + (知略 − 城方の最高知略)/100
   FIRE_HIT: 0.12, // 着火時: 部隊の兵の12%、士気−0.15
@@ -82,7 +85,7 @@ export interface TUnit {
   ninja?: boolean; sneaked?: boolean; // 忍びの部隊と、忍び込みを使ったか（合戦に一度）
   cho?: 'turn' | 'idle'; choSide?: Side; turned?: Side; // 合戦の前の調略: 寝返りの約束（3手目に choSide へ）・日和見。turned: 寝返って移った側
   kcalm?: number; kby?: boolean; // 虚報: 我に返った直後の手番（掛からない）・虚報で乱れている
-  cha?: number; morale0?: number; cheers?: number; // 鼓舞: 率いる武将の魅力、合戦が始まった時の士気（鼓舞で戻せる上限）、使った回数
+  cha?: number; morale0?: number; cheers?: number; fires?: number; /* 火計を試みた回数（第30段: 一つの合戦に FIRE_MAX まで） */ // 鼓舞: 率いる武将の魅力、合戦が始まった時の士気（鼓舞で戻せる上限）、使った回数
 }
 // 伝令: 本陣から range 以内は自由に指揮、外の部隊は伝令（手番ごとに couriers 回）で指揮する
 export interface Command { clan: string; range: number; couriers: number; left: number; label: string; tsukai: string[]; }
@@ -120,7 +123,7 @@ export const siegeDay = (t: Tactical, turn = t.turn) => turn > t.maxTurn ? SIEGE
 export const turnLabel = (t: Tactical) => t.kind === 'siege' ? `${siegeDay(t)}日目 / ${SIEGE_DAYS}日` : `第${Math.min(t.turn, t.maxTurn)}刻 / ${t.maxTurn}`;
 const CASTLE_TILE = new Set<TTerrain>(['C', 'K', 'G', 'W']);
 // 地形の守り（城内は城の種類で増減）
-export const tdef = (t: Tactical, i: number) => T_DEF[t.tiles[i]] * (CASTLE_TILE.has(t.tiles[i]) ? t.cdef ?? 1 : 1);
+export const tdef = (t: Tactical, i: number, side?: Side) => (t.tiles[i] === 'G' && side === 'A' ? TR.MASU_DEF : T_DEF[t.tiles[i]] * (CASTLE_TILE.has(t.tiles[i]) ? t.cdef ?? 1 : 1)); /* 門に入った寄せ手は枡形で討たれる */
 
 // ───────── 幾何（odd-r オフセット、尖頂ヘックス） ─────────
 const DIRS_EVEN = [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]];
@@ -255,11 +258,20 @@ function genSiege(s: GameState, t: Tactical, cx: number, cy: number) {
     }
     return best;
   };
-  // 門: 内側の壁に西へ1か所ずつ、外壁は館・砦なら2か所、それ以外は3か所
+  const eastOf = (ring: number) => {
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < t.tiles.length; i++) {
+      if (tDist(t, i, center) !== ring) continue;
+      const score = Math.abs(trow(t, i) - cy) * 10 - tcol(t, i);
+      if (score < bd) { bd = score; best = i; }
+    }
+    return best;
+  };
+  // 門: 内側の壁に西へ1か所ずつ。外壁は正面（西）の大手門と、裏（東）の搦手門。館・砦は大手だけ
   for (let k = 1; k < n; k++) gateMarks.push(westOf(2 * k, 0));
   const out = 2 * n;
-  if (n === 1) gateMarks.push(westOf(out, 0), westOf(out, -1));
-  else gateMarks.push(westOf(out, 0), westOf(out, -(n + 1)), westOf(out, n + 1));
+  gateMarks.push(westOf(out, 0));
+  if (n > 1) gateMarks.push(eastOf(out));
   const frac = t.castle !== null ? s.castles[t.castle].gate ?? 1 : 1;
   for (const g of gateMarks) { t.tiles[g] = 'G'; t.gates[g] = Math.round(t.gateMax * frac); }
 }
@@ -304,11 +316,12 @@ export function createTactical(s: GameState, a: Army, target: Target, playerSide
   const unitsD = [...(primD ? [primD] : []), ...supD].flatMap((x, k) => armyUnits(s, x, 'D', k === 0 && !!primD, next));
   if (castle && castle.garrison > 0) {
     const n = Math.max(1, Math.min(4, Math.ceil(castle.garrison / 1500)));
+    const gst = garrisonStats(s, castle);
     let left = castle.garrison;
     for (let k = 0; k < n; k++) {
       const tr = k === n - 1 ? left : Math.round(castle.garrison / n);
       left -= tr;
-      unitsD.push({ id: next(), side: 'D', army: null, general: null, role: 'garrison', clan: castle.owner, name: `城兵${'一二三四'[k]}番`, hq: false, troops: tr, troops0: tr, morale: castle.gMorale, ...R.GARRISON_STATS, ...(castle.tsume ? { rout: R.GARRISON_STATS.rout + R.TSUME_ROUT } : {}), int: 40, tile: -1, mp: 0, moved: false, acted: false, routed: false, confused: 0, out: null });
+      unitsD.push({ id: next(), side: 'D', army: null, general: null, role: 'garrison', clan: castle.owner, name: `城兵${'一二三四'[k]}番`, hq: false, troops: tr, troops0: tr, morale: castle.gMorale, atk: gst.atk, def: gst.def, rout: gst.rout + (castle.tsume ? R.TSUME_ROUT : 0), int: gst.int, /* 城兵の強さは城にいる城主の能力から（第28段の自動の城攻めと同じ） */ tile: -1, mp: 0, moved: false, acted: false, routed: false, confused: 0, out: null });
     }
   }
   t.units = [...unitsA, ...unitsD];
@@ -421,8 +434,11 @@ function deploy(t: Tactical, units: TUnit[], side: Side) {
   if (side === 'D' && t.kind === 'siege') {
     // 城内: 門の内側から本丸へ
     const keep = t.tiles.indexOf('K');
-    slots = t.tiles.map((x, i) => i).filter((i) => ['C', 'G', 'K'].includes(t.tiles[i]))
-      .sort((x, y) => (t.tiles[x] === 'G' ? -1 : 0) - (t.tiles[y] === 'G' ? -1 : 0) || tDist(t, y, keep) - tDist(t, x, keep));
+    // 城兵は門の上に立たず、門の内側の曲輪から塀越しに射る。外の曲輪の、門に近いところから
+    const gs = Object.keys(t.gates).map(Number);
+    const nearGate = (i: number) => Math.min(99, ...gs.map((g) => tDist(t, i, g)));
+    slots = t.tiles.map((x, i) => i).filter((i) => ['C', 'K'].includes(t.tiles[i]))
+      .sort((x, y) => tDist(t, y, keep) - tDist(t, x, keep) || nearGate(x) - nearGate(y));
   } else {
     const cols = side === 'A' ? [1, 0, 2] : [t.w - 2, t.w - 1, t.w - 3];
     const mid = Math.floor(t.h / 2);
@@ -510,6 +526,7 @@ export function unitReach(t: Tactical, u: TUnit): Map<number, number> {
     }
   }
   cost.delete(u.tile);
+  if (t.kind === 'siege' && u.side === 'D') for (const g of Object.keys(t.gates).map(Number)) if ((t.gates[g] ?? 0) > 0) cost.delete(g); /* 閉じた門は通れても、その上には立たない */
   return cost;
 }
 
@@ -549,6 +566,7 @@ export function unitActions(t: Tactical, u: TUnit): TAction[] {
   if (t.kind === 'siege' && u.side === 'A') {
     // 火計: 2ヘックス以内の城門・城内の敵部隊
     for (let i = 0; i < t.tiles.length; i++) {
+      if ((u.fires ?? 0) >= TR.FIRE_MAX) break;
       if (t.fire[i] || tDist(t, u.tile, i) > TR.FIRE_RANGE) continue;
       const e = unitAt(t, i);
       const gate = t.tiles[i] === 'G' && (t.gates[i] ?? 0) > 0;
@@ -579,8 +597,9 @@ export function gunMult(t: Tactical, u: TUnit) {
 export function preview(t: Tactical, u: TUnit, e: TUnit, charge: boolean, ranged: boolean | 'gun' = false, noFlank = false): { dealt: number; taken: number } {
   const gun = ranged === 'gun', bow = !!ranged;
   const atk = attackPower(t, u, e, charge && !bow, noFlank) * (gun ? gunMult(t, u) : 1) * (u.hidden ? TR.AMBUSH_HIDDEN : 1);
-  const k = gun ? TR.GUN : bow ? TR.BOW : TR.DMG;
-  const dealt = Math.round(Math.min(e.troops * TR.CAP, (k * atk) / (tdef(t, e.tile) * e.def)));
+  const wall = ranged && t.kind === 'siege' && u.side === 'D' && ['C', 'K'].includes(t.tiles[u.tile]) && !CASTLE_TILE.has(t.tiles[e.tile]);
+  const k = (gun ? TR.GUN : bow ? TR.BOW : TR.DMG) * (wall ? TR.WALL_BOW : 1);
+  const dealt = Math.round(Math.min(e.troops * TR.CAP, (k * atk) / (tdef(t, e.tile, e.side) * e.def)));
   const taken = bow || e.confused > 0 ? 0 : Math.round(Math.min(u.troops * TR.CAP, (TR.COUNTER * power(t, e) * (charge ? (u.clan && t.horse?.includes(u.clan) ? R.HORSE_CHARGE_SELF : TR.CHARGE_SELF) : 1)) / (u.def * (e.routed ? 3 : 1))));
   return { dealt, taken };
 }
@@ -594,7 +613,8 @@ function attackPower(t: Tactical, u: TUnit, e: TUnit, charge: boolean, noFlank =
   if (t.tiles[u.tile] === 'H' && t.tiles[e.tile] !== 'H' && !CASTLE_TILE.has(t.tiles[e.tile])) p *= TR.HIGH; // 斜面から城を見上げても高所の利はない
   if (t.tiles[u.tile] === 'R') p *= TR.IN_RIVER;
   const flank = tNeighbors(t, e.tile).map((j) => unitAt(t, j)).filter((x) => x && x.side === u.side && x.id !== u.id && !x.routed).length;
-  if (!noFlank) p *= 1 + TR.FLANK * Math.min(3, flank);
+  const masu = t.kind === 'siege' && e.side === 'A' && t.tiles[e.tile] === 'G' && u.side === 'D'; /* 枡形: 門に入った寄せ手を城内から囲む */
+  if (!noFlank) p *= 1 + (masu ? TR.MASU_FLANK : TR.FLANK) * Math.min(3, flank);
   if (e.confused > 0) p *= 1.2;
   return p;
 }
@@ -779,6 +799,7 @@ export function doAction(t: Tactical, s: GameState, u: TUnit, a: TAction, charge
     return msg;
   }
   if (a.kind === 'fire') {
+    u.fires = (u.fires ?? 0) + 1;
     const ok = rand(s) < fireChance(t, u);
     if (!ok) { const m = `${u.name}の火計は不発に終わった。`; t.log.push(m); return m; }
     t.fire[a.tile] = TR.FIRE_TURNS; ev(t, { k: 'fire', side: u.side, u: u.name });

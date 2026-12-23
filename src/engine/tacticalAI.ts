@@ -159,7 +159,7 @@ export function aiUnit(t: Tactical, s: GameState, u: TUnit, forceAuto = false): 
   const myP = power(t, u);
   let best = u.tile, bs = -Infinity;
   for (const tile of [u.tile, ...reach.keys()]) {
-    let sc = -field[tile] * 3 + tdef(t, tile) * 6;
+    let sc = -field[tile] * 3 + tdef(t, tile, u.side) * 6;
     let danger = 0, chance = 0;
     for (const j of tNeighbors(t, tile)) {
       const e = unitAt(t, j);

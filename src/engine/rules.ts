@@ -21,6 +21,8 @@ export const ROUNDS = 5; // 1か月の会戦ラウンド数（v1.29で3→5）
 export const DAMAGE_K = 0.1; // 1ラウンドの損害係数
 export const ROUND_LOSS_CAP = 0.4; // 1ラウンドで失う兵の上限割合
 export const ROUND_LOSS_CAP_CASTLE = 0.25; // 籠城側の上限
+// 城門（第30段）: 自動の城攻めでも、門が破れるまでは城兵は塀越しに射るだけで崩れにくい。破れた門に入れば枡形で討たれる
+export const GATE = { K: 0.1, WALL_LOSS: 0.4, WALL_MORALE: 0.5, ARROW: 1.4, MASU: 1.3 };
 export const CASTLE_MORALE_RESIST = 0.5; // 籠城側の士気低下倍率
 export const DEF_MULT: Record<Terrain | 'C', number> = { P: 1.0, R: 1.0, F: 1.15, M: 1.3, C: 1.6 };
 export const RIVER_ATTACK = 0.85; // 川ヘックスへの攻撃
