@@ -15,6 +15,7 @@ import { opens } from './shikumi';
 export const FAM = {
   WED_REL: 50, WED_RANK: 1, WED_AGE: 35, WED_COST: 500, WED_BASE: 0.4, WED_REL_K: 0.005, WED_FAME_K: 0.003, WED_BOND: 15, // 縁組: 懇意の侍大将以上（35歳以上）に。婚礼500貫
   BIRTH_P: 0.35, MAX_KIDS: 5, FERTILE_AGE: 55, GENPUKU: 15, // 子: 年ごとに35%、5人まで、主人公55歳まで。男子は15で元服
+  KID_MEAN: { lea: 64, bra: 66, int: 64, cha: 60 } as Record<'lea' | 'bra' | 'int' | 'cha', number>, KID_H: 0.5, KID_SPREAD: 20, KID_MAX: 99, // 子の能力（第32段）: 世の武将の平均＋(父−平均)×0.5＋振れ（±20、真ん中に寄る。ばらつきはおよそ±8）
   HEIR_FAVOR: 95, HEIR_LORD_AGE: 50, // 主家の跡継ぎに指名される: 家中第一の臣・主君との親しさ95・主君50歳以上で成人した一門がいない
 };
 export interface Kid { name: string; born: number; son: boolean; gid?: string }
@@ -72,6 +73,11 @@ export function familyYear(s: GameState): string[] {
   }
   return out;
 }
+// 子の能力（第32段）: 父と世の平均のあいだに寄せてから振る。名将の子はおおむね優れるが父には及ばないことが多く、凡将の子にも時に器が出る
+export function kidStat(s: GameState, father: number, k: keyof typeof FAM.KID_MEAN): number {
+  const m = FAM.KID_MEAN[k], d = (rand(s) + rand(s) - 1) * FAM.KID_SPREAD; /* ±20、真ん中ほど出やすい */
+  return Math.max(R.STAT_FLOOR, Math.min(FAM.KID_MAX, Math.round(m + (father - m) * FAM.KID_H + d)));
+}
 function genpuku(s: GameState, k: Kid): General {
   const H = X(s), me = meOf(s);
   const tsuu = givenOf(me.name).slice(0, 1) || '';
@@ -79,8 +85,7 @@ function genpuku(s: GameState, k: Kid): General {
   let name = '';
   for (let i = 0; i < SECOND.length && (!name || used.has(name)); i++) name = `${surnameOf(me.name)}${tsuu}${SECOND[(k.born + i) % SECOND.length]}`;
   const id = `${me.id}_son_${k.born}_${(H.kids ?? []).indexOf(k)}`;
-  const st = (v: number) => Math.max(R.STAT_FLOOR, Math.min(90, Math.round(v * 0.75 + rand(s) * 20)));
-  const g: General = { id, name, father: me.id, clan: me.clan, bra: st(me.bra), int: st(me.int), lea: st(me.lea), cha: st(me.cha), status: me.clan ? 'kashin' : 'ronin', loc: s.hero!.fuchu ?? me.loc, army: null, captor: null, formerClan: null, rank: 2, merit: R.MERIT_AT[2], born: k.born, liege: me.clan ? me.id : undefined };
+  const g: General = { id, name, father: me.id, clan: me.clan, bra: kidStat(s, me.bra, 'bra'), int: kidStat(s, me.int, 'int'), lea: kidStat(s, me.lea, 'lea'), cha: kidStat(s, me.cha, 'cha'), status: me.clan ? 'kashin' : 'ronin', loc: s.hero!.fuchu ?? me.loc, army: null, captor: null, formerClan: null, rank: 2, merit: R.MERIT_AT[2], born: k.born, liege: me.clan ? me.id : undefined };
   s.generals[id] = g;
   if (me.clan) initOn(s, g);
   k.gid = id;
