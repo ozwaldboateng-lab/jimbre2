@@ -1,5 +1,5 @@
 // 外交: 同盟・婚姻・降伏勧告
-import { shisenDip } from './bakufu';
+import { meibun, shisenDip } from './bakufu';
 import { CHAJIN_GIFT, clanHas, GAIKO_DIP, gaikoIn } from './traits';
 import { initOn } from './on';
 import { enfeoffSurrendered } from './fronts';
@@ -91,9 +91,11 @@ function evaluateBase(s: GameState, kind: DipKind, from: string, to: string): Of
     p = 0.45 + prestige + charm + (ratio > 1 ? 0.1 : 0);
   } else {
     if (!neighbors(s, from).has(to)) return no(`城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接している相手だけ`);
-    if (ratio < DIP.SURRENDER_RATIO) return no(`国力が相手の${DIP.SURRENDER_RATIO}倍以上必要（今${ratio.toFixed(1)}倍）`);
+    const mb = meibun(s, from, to).ok; /* 名分があれば降る口実になる */
+    const need = mb ? R.KOSAN_MEIBUN.RATIO : DIP.SURRENDER_RATIO;
+    if (ratio < need) return no(`国力が相手の${need}倍以上必要（今${ratio.toFixed(1)}倍${mb ? '' : '。名分があれば' + R.KOSAN_MEIBUN.RATIO + '倍'}）`);
     const castles = clanCastles(s, to).length;
-    p = 0.1 + (ratio - DIP.SURRENDER_RATIO) * 0.06 + prestige * 1.5 + (cha(s, from) - cha(s, to)) / 200 - (castles > 3 ? 0.1 : 0) + (tr?.kind === 'marriage' ? 0.15 : tr ? 0.05 : 0) - (recentWar ? 0 : 0.05);
+    p = 0.1 + (ratio - DIP.SURRENDER_RATIO) * 0.06 + prestige * 1.5 + (cha(s, from) - cha(s, to)) / 200 - (castles > 3 ? 0.1 : 0) + (tr?.kind === 'marriage' ? 0.15 : tr ? 0.05 : 0) - (recentWar ? 0 : 0.05) + (mb ? R.KOSAN_MEIBUN.P : -R.KOSAN_MEIBUN.SHISEN);
   }
   if (s.clans[from].usurp || s.clans[to].usurp) p -= R.USURP_DIP; // 僭称した家とは結びにくい
   p -= shisenDip(s, from) + shisenDip(s, to); // 私戦を重ねる家とも
@@ -163,7 +165,7 @@ export function propose(s: GameState, kind: DipKind, from: string, to: string, g
   // 応じれば名物は相手の家へ（降伏なら結局こちらに残る）
   const it = gift ? s.items?.[gift] : null;
   if (it && it.clan === from && kind !== 'surrender') { transferItem(s, it, to); addLog(s, `名物「${it.name}」を${clanName(s, to)}家に贈った。`, 'info', mine); }
-  if (kind === 'surrender') { absorb(s, from, to); return 'accepted'; }
+  if (kind === 'surrender') { const mb = meibun(s, from, to); if (mb.ok) addLog(s, `${clanName(s, to)}家は「${mb.reasons[0]}」の名分に服し、面目を保って降った。`, 'info', mine); absorb(s, from, to); return 'accepted'; }
   sign(s, from, to, kind);
   addLog(s, kind === 'marriage' ? `${clanName(s, from)}家と${clanName(s, to)}家が婚姻を結んだ。` : `${clanName(s, from)}家と${clanName(s, to)}家が同盟を結んだ（${DIP.ALLIANCE_MONTHS}か月）。`, 'info', true);
   return 'accepted';
@@ -214,7 +216,7 @@ export async function aiDiplomacy(s: GameState, clan: string) {
     }
   }
   // 1) 弱い隣国への降伏勧告
-  const weak = near.filter((n) => !humanClan(s, n) && !allied(s, clan, n) && clanPower(s, n) * 5 <= myP && clanCastles(s, n).length <= 1);
+  const weak = near.filter((n) => { if (humanClan(s, n) || allied(s, clan, n)) return false; const mb = meibun(s, clan, n).ok; return clanPower(s, n) * (mb ? R.KOSAN_MEIBUN.AI_POWER : 5) <= myP && clanCastles(s, n).length <= (mb ? R.KOSAN_MEIBUN.AI_CASTLES : 1); }); /* 名分があれば大きめの家にも勧める */
   if (s.turn > 12 && weak.length && rand(s) < 0.3) {
     const n = weak[Math.floor(rand(s) * weak.length)];
     const o = evaluate(s, 'surrender', clan, n);

@@ -6,13 +6,15 @@ import { runAIOnlyTurn } from '../src/engine/game';
 import { clanCastles } from '../src/engine/state';
 const W = ['hojo', 'takeda', 'uesugi', 'oda', 'imagawa', 'mori', 'shimazu', 'otomo', 'date', 'asakura', 'saito', 'miyoshi'];
 const seeds = (process.env.SEEDS ?? '1,2,3,4').split(',').map(Number), YEARS = +(process.env.YEARS ?? 10);
+const kosan = [0, 0]; /* 降った家・うち名分に服した家 */
 const sum: Record<string, number[]> = {}; const dead: number[] = []; const top: string[] = [];
 for (const seed of seeds) {
   const s: any = newGame(process.env.PLAYER ?? 'oda', 'normal', seed, '1560');
   const n0 = Object.values(s.clans).filter((c: any) => c.alive).length;
   for (let m = 0; m < YEARS * 12; m++) {
     if (!s.clans[s.player]?.alive) s.player = Object.keys(s.clans).filter((c) => s.clans[c].alive && !W.includes(c)).sort((a, b) => clanCastles(s, b).length - clanCastles(s, a).length)[0] ?? Object.keys(s.clans).find((c) => s.clans[c].alive);
-    await runAIOnlyTurn(s); s.over = null;
+    const t0 = s.turn; await runAIOnlyTurn(s); s.over = null;
+    for (const e of s.log) if (e.turn === t0 && /家に降った。$/.test(e.text)) kosan[0]++; else if (e.turn === t0 && /名分に服し/.test(e.text)) kosan[1]++;
   }
   for (const id of W) (sum[id] ??= []).push(s.clans[id]?.alive ? clanCastles(s, id).length : 0);
   const alive = Object.values(s.clans).filter((c: any) => c.alive).length; dead.push(n0 - alive);
@@ -22,3 +24,4 @@ for (const seed of seeds) {
 }
 console.log(`平均の城: ${W.map((id) => `${id} ${(sum[id].reduce((a, b) => a + b, 0) / seeds.length).toFixed(1)}（滅${sum[id].filter((x) => !x).length}）`).join(' / ')}`);
 console.log(`滅んだ家の平均 ${(dead.reduce((a, b) => a + b, 0) / seeds.length).toFixed(1)}`);
+console.log(`降った家の平均 ${(kosan[0] / seeds.length).toFixed(1)}（うち名分に服した ${(kosan[1] / seeds.length).toFixed(1)}）`);

@@ -459,10 +459,12 @@ export const USURP_PRESTIGE = 10; export const USURP_DIP = 0.15; export const US
 export const TRUST_DEFAULT = 30; // 幕府の信任（書いていない家）。信任は40へ少しずつ戻る
 export const REBEL_MONTHS = 24; export const KYURYO_MONTHS = 60; export const ADAUCHI_MONTHS = 120; export const HANGEKI_MONTHS = 6; export const KYUEN_MONTHS = 3; // 名分の続く月数
 export const TRUST_ATTACK_SHOGUN = 25; export const TRUST_ORDER_DONE = 2; export const TRUST_ALLY = 1;
-export const SHISEN_ON = 2; export const SHISEN_CHIAN = 1; export const SHISEN_PRESTIGE = 1; export const SHISEN_EMBER = 20; export const MEIBUN_EMBER = 10; // 私戦の咎、名分のある戦の残り火の減り
-export const SHISEN_DIP = 0.1; export const SHISEN_DIP_MONTHS = 6; // 私戦を重ねる家とは結びにくい
+export const SHISEN_ON = 4; export const SHISEN_CHIAN = 3; export const SHISEN_PRESTIGE = 3; export const SHISEN_EMBER = 20; export const MEIBUN_EMBER = 10; // 私戦の咎、名分のある戦の残り火の減り
+export const SHISEN_DIP = 0.15; export const SHISEN_DIP_MONTHS = 12; // 私戦を重ねる家とは結びにくい
 export const SHOGUN_AI = 0.15; // AI: 将軍家を攻める線
-export const MEIBUN_AI = 0.06; // AI: 名分がなければ攻める見込みの線がこれだけ上がる
+export const MEIBUN_AI = 0.3; // AI: 名分がなければ攻める見込みの線がこれだけ上がる
+// 降る口実: 名分のある相手には面目を保って降れる。私戦の相手には意地でも降らない
+export const KOSAN_MEIBUN = { RATIO: 2, P: 0.15, SHISEN: 0.1, AI_POWER: 3, AI_CASTLES: 3 };
 export const DONATE_GOLD = 1000; export const DONATE_TRUST = 4;
 export const ORDER_TRUST = 50; export const ORDER_GOLD = 3000; export const ORDER_MONTHS = 24; export const ORDER_TRUST_COST = 5; // 御内書
 export const POST_TRUST = 60; export const SHUGO_GOLD = 5000; export const SHOBAN_GOLD = 8000; // 職・守護職・御相伴衆の願い出

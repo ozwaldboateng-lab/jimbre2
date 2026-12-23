@@ -2954,7 +2954,7 @@ let dipAll = false; // 諸大名: 遠方の家も並べる
 function dipButton(st: GameState, kind: DipKind, c: string, big = false) {
   const o = evaluate(st, kind, st.player, c, big ? dipGift : null); // 名物を添えるのは家の札（big）からの申し入れだけ
   const label = `${DIP_NAME[kind]}${o.ok ? ` ${Math.round(o.p * 100)}%` : ''}`;
-  return `<button class="${big ? 'act' : 'mini'}" data-act="dip" data-kind="${kind}" data-id="${c}"${big ? ' data-gift="1"' : ''} ${o.ok ? '' : 'disabled'} title="${esc(o.ok ? `金${fmt(o.cost)}貫` : o.reason)}">${label}</button>`;
+  return `<button class="${big ? 'act' : 'mini'}" data-act="dip" data-kind="${kind}" data-id="${c}"${big ? ' data-gift="1"' : ''} ${o.ok ? '' : 'disabled'} title="${esc((o.ok ? `金${fmt(o.cost)}貫` : o.reason) + (kind === 'surrender' ? `\n${(() => { const m = meibun(st, st.player, c); return m.ok ? `名分（${m.reasons.join('・')}）があり、相手は面目を保って降れる` : '名分がない。私戦の相手には降りにくい'; })()}` : ''))}">${label}</button>`;
 }
 
 let askResolve: ((v: boolean) => void) | null = null;
