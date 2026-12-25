@@ -1,5 +1,6 @@
 import { MINES, MINE_KIND_NAME } from '../data/economy';
 // キャンバス地図の描画と操作（パン・ズーム・ヘックス選択）
+import { topShu, type ShuKey } from '../engine/shushi';
 import { BASE_LAKES, BASE_LAND, BASE_RIVERS } from '../data/basemap';
 import { bk, meibun } from '../engine/bakufu';
 import { supplyNet } from '../engine/supply';
@@ -50,8 +51,10 @@ function shade(a: string, f: number): string {
 // 鉱山のある城 → 印（金・銀・銅。二つあれば並べる）
 const MINE_MARK = new Map<string, string>();
 for (const [id, , k] of MINES) MINE_MARK.set(id, (MINE_MARK.get(id) ?? '') + MINE_KIND_NAME[k]);
-export type MapMode = 'power' | 'meibun' | 'chian' | 'ember' | 'front' | 'shugo' | 'supply';
-export const MAP_MODES: [MapMode, string][] = [['power', '勢力'], ['meibun', '名分'], ['chian', '治安'], ['ember', '残り火'], ['front', '知行'], ['shugo', '守護'], ['supply', '補給']];
+export type MapMode = 'power' | 'meibun' | 'chian' | 'ember' | 'front' | 'shugo' | 'supply' | 'shushi';
+export const MAP_MODES: [MapMode, string][] = [['power', '勢力'], ['meibun', '名分'], ['chian', '治安'], ['ember', '残り火'], ['front', '知行'], ['shugo', '守護'], ['supply', '補給'], ['shushi', '宗旨']];
+// 宗旨の色（第34段）。濃いほど色が強い
+export const SHU_COLORS: Record<ShuKey, string> = { ikko: '#d08a2e', hokke: '#c24f4f', tendai: '#4f7fc2', shingon: '#8e5fb0', zen: '#5d6576', shoshu: '#a39c90', kiri: '#3fb3b0' };
 export const FRONT_COLORS = ['#d9a441', '#5f9fc4', '#b36fb0', '#6fae6a', '#d07650', '#8a86d0', '#c4b25a', '#4fb3a6'];
 export const MB = { own: '#ead9a0', ally: '#8fb0c8', ok: '#de7a5a', no: '#a39c90', kokujin: '#d8b98e' };
 const ramp = (stops: string[], v: number) => {
@@ -365,6 +368,7 @@ export class MapView {
           if (!mbCache.has(k)) mbCache.set(k, meibun(s, P, c.owner, c.hex).ok ? MB.ok : MB.no);
           return mbCache.get(k)!;
         }
+        case 'shushi': { const [k, v] = topShu(c); return k === 'shoshu' ? '#b3ab98' : mix(C.washi, SHU_COLORS[k], Math.min(0.9, 0.25 + v / 80)); }
         case 'chian': return ramp(CHIAN_RAMP, c.chian / 100);
         case 'ember': return ramp(EMBER_RAMP, (c.ember ?? 0) / 60);
         case 'front': {

@@ -59,7 +59,9 @@ import { fillNames, fireAnecdote } from '../engine/anecdote';
 import { temperOf } from '../engine/lines';
 import type { OpeningBeat } from '../data/openings';
 import { armySupply, carryOf, castleSupply, hyoroBugyo, initStores, storeOf, supplyRange } from '../engine/supply';
-import { centerOf, CHIAN_RAMP, EMBER_RAMP, FRONT_COLORS, HEX_ALPHA, MAP_MODES, MB, MapView, SUP, type MapMode } from './render';
+import { centerOf, CHIAN_RAMP, EMBER_RAMP, FRONT_COLORS, HEX_ALPHA, MAP_MODES, MB, MapView, SHU_COLORS, SUP, type MapMode } from './render';
+import { castleShu, shuRank, type ShuKey } from '../engine/shushi';
+import { SHU_BLURB, SHU_NAME } from '../data/shushi';
 import { cancelOrder, orderAttack, orderFor, ordersAt } from '../engine/orders';
 import { breakTreaty, clanPower, DIP, DIP_NAME, evaluate, neighbors, propose, setProposalHook, type DipKind } from '../engine/diplomacy';
 import { getBattleStyle, openBattle, setBattleStyle, setBattleTheater, UNIT_STYLE_NAME, type UnitStyle } from './battle';
@@ -595,6 +597,7 @@ function renderLegend() {
   }
   if (view.mode === 'meibun') el.innerHTML = sw(MB.own, '自家') + sw(MB.ally, '盟友') + sw(MB.ok, '名分あり') + sw(MB.no, '私戦になる') + sw(MB.kokujin, '国人（問わない）');
   else if (view.mode === 'chian') el.innerHTML = rampBar(CHIAN_RAMP, '0', '100', '治安');
+  else if (view.mode === 'shushi') el.innerHTML = '<span>城でいちばん濃い宗旨（濃いほど色が強い）</span>' + (['ikko', 'hokke', 'tendai', 'shingon', 'zen', 'kiri'] as ShuKey[]).map((k) => `<span title="${esc(SHU_BLURB[k])}"><i class="lg" style="background:${SHU_COLORS[k]}"></i>${SHU_NAME[k]}</span>`).join('') + sw('#b3ab98', '諸宗');
   else if (view.mode === 'ember') el.innerHTML = rampBar(EMBER_RAMP, '0', '60+', '残り火') + '<span>強いと蜂起しやすい</span>';
   else if (view.mode === 'front') {
     const fs = (st.fronts ?? []).filter((f) => st.generals[f.leader]);
@@ -885,6 +888,7 @@ function castleCard(c: Castle) {
   if (isPort(st, c)) pills.push(`<span class="pill">南蛮港${(st.ships ?? []).some((x) => x.port === c.id) ? '・来航中' : ''}</span>`);
   if (isKaraPort(c)) pills.push(`<span class="pill">唐船の港${karasenAt(st, c.id) ? '・来航中' : ''}</span>`);
   if (known && c.kiri && c.kiri >= 0.5) pills.push(`<span class="pill">信者 ${Math.round(c.kiri)}%</span>`);
+  { const sr = shuRank(castleShu(c)).filter(([k, v]) => k !== 'shoshu' && v >= 10).slice(0, 2); if (sr.length) pills.push(`<span class="pill" title="${esc(sr.map(([k]) => `${SHU_NAME[k]}: ${SHU_BLURB[k]}`).join('\n'))}">宗旨 ${sr.map(([k, v]) => `${SHU_NAME[k]}${Math.round(v)}%`).join('・')}</span>`); } /* 第34段 */
   // 見通し
   const NEAR = R.hx(3);
   const harvest = mine ? `見込 ${fmt(Math.round(castleKoku(c) * R.harvestMult(c.chisui) * R.HARVEST_RATE * TAX[taxOf(st, st.player)].income))}石` : NA;
