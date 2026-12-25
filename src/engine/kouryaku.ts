@@ -25,17 +25,23 @@ export const nearFoe = (s: GameState, clan: string, c: Castle) => Object.values(
 // 余裕 = (率いる兵＋近くの味方) ÷ (城兵×守り＋近くの敵の軍勢×0.6)。余裕が1.2に満たない城は選ばない（届く城がなければ攻略の主命は出さない）
 // 点 = 余裕（3まで）× 家の狙う家の城なら1.3 × 家の軍勢が迫っていれば1.3 ÷ (1 + 道のり/3里)
 export function marginOf(s: GameState, clan: string, c: Castle, power: number) { return (power + nearOwn(s, clan, c)) / Math.max(1, resistOf(c) + nearFoe(s, clan, c) * KOURYAKU.FOE); }
-// 隣の城（第33段）: 自分の城から道のりで行けて、間に他家の城を挟まない敵の城と、その道のり（ヘックス数）。
-// 自家の城のマスは通り抜けられる。ほかの家（敵・国衆・同盟・中立）の城に着いたら、その先へは数えない。険山は通れない（NEIGHBORS）
+// 隣の城（第33段）: 自家の領（城の受け持つマス）と境を接する他家の城と、出す城からの道のり（マス数）。
+// 自家の領の中は自由に通れる。他家の領に入ったら、その城の領の中だけを進める（その先の三つ目の家の領へは抜けない）。
+// 城は一マスなので、回り込めば奥まで行けてしまう。領で数えるのは、間に他家の領を挟む城を「隣」にしないため。険山は通れない（NEIGHBORS）
 export function frontSteps(s: GameState, clan: string, from: Castle[], max = KOURYAKU.RANGE * 2): Map<number, number> {
+  const dom = (h: number) => HEXES[h].d, own = (h: number) => { const d = dom(h); return d !== undefined && s.castles[d]?.owner === clan; };
   const d = new Map<number, number>(), out = new Map<number, number>(), q: number[] = [];
   for (const c of from) { d.set(c.hex, 0); q.push(c.hex); }
   for (let k = 0; k < q.length; k++) {
     const i = q[k], di = d.get(i)!;
     const ci = HEXES[i].c, c = ci !== undefined ? s.castles[ci] : null;
-    if (c && di > 0 && c.owner !== clan) { if (!(c.owner && allied(s, clan, c.owner)) && !out.has(c.i)) out.set(c.i, di); continue; } /* 他家の城: ここで止まる（同盟の城は軍勢が入れないので通れない。move.reachable と同じ） */
+    if (c && di > 0 && c.owner !== clan) { if (!(c.owner && allied(s, clan, c.owner)) && !out.has(c.i)) out.set(c.i, di); continue; } /* 他家の城に着いた */
     if (di >= max) continue;
-    for (const j of NEIGHBORS[i]) if (!d.has(j)) { d.set(j, di + 1); q.push(j); }
+    for (const j of NEIGHBORS[i]) {
+      if (d.has(j)) continue;
+      if (!own(i) && !own(j) && dom(j) !== dom(i)) continue; /* 他家の領から、さらに別の家の領へは抜けない */
+      d.set(j, di + 1); q.push(j);
+    }
   }
   return out;
 }
