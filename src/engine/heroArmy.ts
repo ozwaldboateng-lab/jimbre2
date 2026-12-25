@@ -9,7 +9,7 @@ import { orderAttack } from './orders';
 import * as R from './rules';
 import { castleAt, garrisonMax, hexOwner, hostile, occupancy, rand } from './state';
 import { tierOf } from './ladder';
-import { kaseiOf, kouryakuUntil } from './kouryaku';
+import { frontSteps, kaseiOf, kouryakuUntil } from './kouryaku';
 import { allowedClan } from './homenshin';
 import { ashiRoom, hireAshi } from './money';
 import { homeOf, wari, wariBlock, wariRoom } from './doin';
@@ -233,7 +233,8 @@ export const NEGAI = { RANGE: 6, MONTHS: 6 };
 export function negaiTargets(s: GameState): Castle[] {
   const me = s.generals[s.hero!.id], clan = me.clan; if (!clan || tierOf(s) < 4) return [];
   const mine = domainIds(s).map((i) => s.castles[i]).filter((c) => c.owner === clan);
-  return s.castles.filter((c) => c.owner && hostile(s, clan, c.owner) && mine.some((m) => hexDist(m.hex, c.hex) <= R.hx(NEGAI.RANGE))).sort((a, b) => Math.min(...mine.map((m) => hexDist(m.hex, a.hex))) - Math.min(...mine.map((m) => hexDist(m.hex, b.hex))));
+  const front = frontSteps(s, clan, mine); /* 間に他家の城を挟まず、道のりで行ける城だけ（第33段） */
+  return s.castles.filter((c) => c.owner && hostile(s, clan, c.owner) && (front.get(c.i) ?? Infinity) <= R.hx(NEGAI.RANGE)).sort((a, b) => Math.min(...mine.map((m) => hexDist(m.hex, a.hex))) - Math.min(...mine.map((m) => hexDist(m.hex, b.hex))));
 }
 export function negaiChance(s: GameState, c: Castle): number {
   const H = s.hero!, me = s.generals[H.id], C = s.clans[me.clan!];

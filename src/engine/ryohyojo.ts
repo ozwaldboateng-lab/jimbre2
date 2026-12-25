@@ -6,6 +6,7 @@ import { shikiru } from './hitto';
 import { TRAITS } from '../data/traits';
 import { fortOf } from './invest';
 import { hexDist } from './map';
+import { frontSteps } from './kouryaku';
 import { ryoshuOf } from './ryoshu';
 import * as R from './rules';
 import { lv } from './skill';
@@ -39,8 +40,9 @@ export function orderText(s: GameState, o: RyoOrder, due = true): string {
 function orderCands(s: GameState): RyoOrder[] {
   const f = ryoshuOf(s)!, C = s.clans[s.player], out: RyoOrder[] = [], cs = fiefCs(s), t = s.turn;
   if (C.target && s.clans[C.target]?.alive) {
-    const tc = clanCastles(s, C.target).sort((a, b) => Math.min(...cs.map((c) => hexDist(c.hex, a.hex))) - Math.min(...cs.map((c) => hexDist(c.hex, b.hex))))[0];
-    if (tc && cs.some((c) => hexDist(c.hex, tc.hex) <= R.hx(8))) out.push({ kind: 'kouryaku', castle: tc.i, need: 1, until: t + 6 });
+    const front = frontSteps(s, s.player, cs); /* 領の城から、間に他家の城を挟まず行ける城だけ（第33段） */
+    const tc = clanCastles(s, C.target).filter((c) => (front.get(c.i) ?? Infinity) <= R.hx(8)).sort((a, b) => front.get(a.i)! - front.get(b.i)!)[0];
+    if (tc) out.push({ kind: 'kouryaku', castle: tc.i, need: 1, until: t + 6 });
   }
   const ch = avgChian(s); if (ch < 75) out.push({ kind: 'chian', need: Math.min(90, Math.round(ch + 12)), until: t + 6 });
   const low = cs.filter((c) => fortOf(c) < 2 && !c.fortBuild).sort((a, b) => b.garrison - a.garrison)[0]; if (low) out.push({ kind: 'fushin', castle: low.i, need: fortOf(low) + 1, until: t + 9 });

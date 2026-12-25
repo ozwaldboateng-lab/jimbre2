@@ -5,8 +5,8 @@
 // ・期日: 6か月＋道のりの月数。兵糧攻めで囲んでいる最中に期日が来たら、一度だけ3か月延びる
 // このファイルは state・rules・map だけを読む（ai.ts からも読むので、hero.ts を読まない）
 import * as R from './rules';
-import { hexDist } from './map';
-import { castleDef, clanTroops, hostile, mobilizeCap } from './state';
+import { HEXES, NEIGHBORS, hexDist } from './map';
+import { allied, castleDef, clanTroops, hostile, mobilizeCap } from './state';
 import type { Castle, GameState } from './types';
 
 export const KOURYAKU = { KASEI: 0.6, REACH: 1.2, FOCUS: 1.3, RANGE: R.hx(8), NEAR: R.hx(2), FOE: 0.6, FAR: R.hx(3), AID_NEAR: R.hx(3), AID_RANGE: R.hx(8), BASE: 6, TRAVEL_MAX: 3, EXT: 3 };
@@ -25,8 +25,23 @@ export const nearFoe = (s: GameState, clan: string, c: Castle) => Object.values(
 // 余裕 = (率いる兵＋近くの味方) ÷ (城兵×守り＋近くの敵の軍勢×0.6)。余裕が1.2に満たない城は選ばない（届く城がなければ攻略の主命は出さない）
 // 点 = 余裕（3まで）× 家の狙う家の城なら1.3 × 家の軍勢が迫っていれば1.3 ÷ (1 + 道のり/3里)
 export function marginOf(s: GameState, clan: string, c: Castle, power: number) { return (power + nearOwn(s, clan, c)) / Math.max(1, resistOf(c) + nearFoe(s, clan, c) * KOURYAKU.FOE); }
+// 隣の城（第33段）: 自分の城から道のりで行けて、間に他家の城を挟まない敵の城と、その道のり（ヘックス数）。
+// 自家の城のマスは通り抜けられる。ほかの家（敵・国衆・同盟・中立）の城に着いたら、その先へは数えない。険山は通れない（NEIGHBORS）
+export function frontSteps(s: GameState, clan: string, from: Castle[], max = KOURYAKU.RANGE * 2): Map<number, number> {
+  const d = new Map<number, number>(), out = new Map<number, number>(), q: number[] = [];
+  for (const c of from) { d.set(c.hex, 0); q.push(c.hex); }
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k], di = d.get(i)!;
+    const ci = HEXES[i].c, c = ci !== undefined ? s.castles[ci] : null;
+    if (c && di > 0 && c.owner !== clan) { if (!(c.owner && allied(s, clan, c.owner)) && !out.has(c.i)) out.set(c.i, di); continue; } /* 他家の城: ここで止まる（同盟の城は軍勢が入れないので通れない。move.reachable と同じ） */
+    if (di >= max) continue;
+    for (const j of NEIGHBORS[i]) if (!d.has(j)) { d.set(j, di + 1); q.push(j); }
+  }
+  return out;
+}
 export function pickKouryaku(s: GameState, clan: string, foes: Castle[], power: number, from: Castle[]): Castle | null {
-  const dist = (c: Castle) => from.length ? Math.min(...from.map((m) => hexDist(m.hex, c.hex))) : 0;
+  const front = frontSteps(s, clan, from); /* 間に他家の城を挟まず、道のりで行ける城だけ（第33段） */
+  const dist = (c: Castle) => front.get(c.i) ?? Infinity;
   const tg = s.clans[clan].target;
   let best: Castle | null = null, bs = 0;
   for (const c of foes) {
@@ -40,7 +55,8 @@ export function pickKouryaku(s: GameState, clan: string, foes: Castle[], power: 
 // 期日: 6か月＋道のり（一月に進める距離で割った月数、3か月まで）
 export function kouryakuUntil(s: GameState, c: Castle, from: Castle[], base: number = KOURYAKU.BASE): number {
   const d = from.length ? Math.min(...from.map((m) => hexDist(m.hex, c.hex))) : 0;
-  return s.turn + base + Math.min(KOURYAKU.TRAVEL_MAX, Math.ceil(d / R.MOVE_POINTS));
+  const owner = from[0]?.owner, path = owner ? frontSteps(s, owner, from).get(c.i) : undefined; /* 道のりが分かればそれで */
+  return s.turn + base + Math.min(KOURYAKU.TRAVEL_MAX, Math.ceil((path ?? d) / R.MOVE_POINTS));
 }
 // 家の軍勢との合同: 主人公が攻略の命で率いる軍勢が命の城の近くにいれば、その城（家のAIが的にする）
 export function aidCastle(s: GameState, clan: string): Castle | null {

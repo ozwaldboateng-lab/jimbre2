@@ -8,7 +8,7 @@ import { netami, netamiText } from './kachu';
 import { homenOf, setHomenPolicy } from './career';
 import { frontArmies } from './fronts';
 import { allowedClan, goalOf } from './homenshin';
-import { hexDist } from './map';
+import { frontSteps } from './kouryaku';
 import * as R from './rules';
 import { shinMoveBlock, shinOf } from './shinpuku';
 import { onOf } from './on';
@@ -25,7 +25,8 @@ export function jinArmies(s: GameState): Army[] { const f = homenOf(s); return f
 export function jinCastles(s: GameState): Castle[] {
   const f = homenOf(s), clan = meClan(s); if (!f || !clan) return [];
   const mine = f.castles.map((i) => s.castles[i]).filter((c) => c.owner === clan);
-  const d = (c: Castle) => Math.min(...mine.map((m) => hexDist(m.hex, c.hex)));
+  const front = frontSteps(s, clan, mine); /* 間に他家の城を挟まず、道のりで行ける城だけ（第33段） */
+  const d = (c: Castle) => front.get(c.i) ?? Infinity;
   return s.castles.filter((c) => c.owner && hostile(s, clan, c.owner) && mine.length && d(c) <= JIN.RANGE).sort((x, y) => d(x) - d(y)).slice(0, JIN.MAX);
 }
 // 攻略目標にできる家（下知できる城の家と、方面の目標の家）

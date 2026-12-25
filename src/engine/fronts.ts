@@ -1,4 +1,5 @@
 // 方面軍団（プレイヤー）: 軍団長に担当の城と部隊を任せ、方針（攻略・防衛・軍備増強）に従ってAIが動かす。
+import { frontSteps } from './kouryaku';
 // 「軍事」を委任すると、方面に入れていない直轄の部隊と城も、家全体の方針でAIが動かす。
 import { afterCampEdit, autoJinbure, campsAt, campsOf, formCamp } from './jinbure';
 import { decideStance, enemyNear, groupAssault, localPower, moveToward, tryAttack, type AttackOpts } from './ai';
@@ -215,10 +216,11 @@ export function setFrontBoss(s: GameState, f: Front, boss: Front | null) {
 }
 // 攻略目標の候補: 担当の城から近い敵の家と城
 export function targetCands(s: GameState, f: Front) {
-  const from = f.castles.map((i) => s.castles[i].hex);
+  const from = f.castles.map((i) => s.castles[i]);
   if (!from.length) return { clans: [] as string[], castles: [] as Castle[] };
-  const d = graphDistances(from);
-  const castles = s.castles.filter((c) => c.owner !== s.player && hostile(s, s.player, c.owner) && d[c.hex] <= R.hx(12)).sort((x, y) => d[x.hex] - d[y.hex]).slice(0, 12);
+  const front = frontSteps(s, s.player, from, R.hx(12)); /* 間に他家の城を挟まず、道のりで行ける城だけ（第33段） */
+  const d = (c: Castle) => front.get(c.i) ?? Infinity;
+  const castles = s.castles.filter((c) => c.owner !== s.player && hostile(s, s.player, c.owner) && d(c) <= R.hx(12)).sort((x, y) => d(x) - d(y)).slice(0, 12);
   const clans = [...new Set(castles.map((c) => c.owner).filter((x): x is string => !!x))];
   return { clans, castles };
 }
