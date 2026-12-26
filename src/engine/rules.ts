@@ -236,10 +236,11 @@ export const KIRI_GROW = 0.15; // 許した家の城で毎月（%）。上限に
 export const KIRI_GROW_MIS = 0.15; // 宣教師が身を寄せている家ならさらに
 export const KIRI_GROW_GOV = 0.15; // 城主が洗礼を受けていればさらに
 export const KIRI_GROW_PORT = 0.2; // 南蛮港ならさらに
-export const KIRI_MAX = 40;
+export const KIRI_MAX = 40; // ×根づきやすさ（第36段。shushi.kiriCap）
+export const KIRI_SOIL_MIN = 0.2; // 一向・法華・天台の強い国でも、根づきやすさはこれより下がらない
+export const KIRI_FEUD_DIV = 60; // 宗旨の揉めごと（切支丹と寺社）: Σ 敵対の重さ×濃さの小さいほう ÷ 60 だけ治安が毎月下がる
 export const KIRI_DECAY = 3; // 禁教の家・許していない家の城で毎月
 export const KIRI_COM = 0.003; // 信者1%ごとの商業の伸び
-export const KIRI_CHIAN = 1 / 60; // 許した家: 寺社の反発で治安が毎月 信者%×これ だけ下がる
 export const BAN_CHIAN = -1; // 禁教: 信者が残る城の治安（毎月）
 export const BAN_LEAVE = 0.02; // 禁教: 洗礼を受けた家臣が毎月出奔する確率
 export const MISSION_COOLDOWN = 6; // 許し・禁教を改めるまでのか月
@@ -247,7 +248,7 @@ export const MISSION_VISIT = [4, 9]; // 宣教師が次に動くまでのか月�
 export const MISSION_NEAR = 8; // 宣教師が訪ねる家（身を寄せる家・港から近い順に）
 export const MISSION_REVISIT = 12; // 同じ家を再び訪ねるまでのか月
 export const MISSION_REVISIT_BAN = 24; // 禁じた家を再び訪ねるまでのか月
-export const IKKI_KIRI = 2; // 本願寺は布教を許した家の城を狙いやすい
+export const IKKI_KIRI_PER = 20; // 本願寺は切支丹の多い城を狙いやすい（狙いの重み ×(1 + 信者%/20)。第36段）
 
 // 治水（収穫）と治安（動員上限・開発の上限）。どちらも城ごとに0〜100
 export const CHISUI_START = 50;

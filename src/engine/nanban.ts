@@ -1,4 +1,5 @@
 // 南蛮貿易と布教: 南蛮船・南蛮市・大筒・宣教師・切支丹
+import { kiriCap, kiriSoil } from './shushi';
 import { BAPTISM, KARA_PORTS, MISSION_BIAS, MISSIONARIES, NANBAN_ITEMS, NANBAN_PORTS } from '../data/nanban';
 import { MINES } from '../data/economy';
 import { graphDistances, NEIGHBORS } from './map';
@@ -168,8 +169,9 @@ function aiMission(s: GameState, clan: string): 'allow' | 'ban' | null {
   const lead = C.leader ? s.generals[C.leader] : null;
   if (lead?.kiri) return 'allow';
   const p = 0.2 + (MISSION_BIAS[clan] ?? 0) + (clanPorts(s, clan).length ? 0.2 : 0) + 0.1 * Math.min(3, baptized(s, clan).length);
-  if (rand(s) < p) return 'allow';
-  return rand(s) < 0.4 ? 'ban' : null;
+  const cs = clanCastles(s, clan), soil = cs.length ? cs.reduce((x, c) => x + kiriSoil(c), 0) / cs.length : 0.6; /* 寺社の強い国の家ほど許しにくく、禁じやすい（第36段） */
+  if (rand(s) < p * Math.min(1.3, soil / 0.6)) return 'allow';
+  return rand(s) < 0.4 * Math.min(1.5, 0.6 / Math.max(0.3, soil)) ? 'ban' : null;
 }
 
 // 宣教師の動き: 来日・離日、許していない家を訪ねて布教の許しを願い出る
@@ -238,7 +240,8 @@ function monthKiri(s: GameState) {
     if (C?.mission === 'allow') {
       const gov = c.governor ? s.generals[c.governor] : null;
       const grow = R.KIRI_GROW + (homes.has(C.id) ? R.KIRI_GROW_MIS : 0) + (gov?.kiri ? R.KIRI_GROW_GOV : 0) + (isPort(s, c) ? R.KIRI_GROW_PORT : 0);
-      c.kiri = Math.min(R.KIRI_MAX, (c.kiri ?? 0) + grow * Math.max(0.2, 1 - (c.kiri ?? 0) / R.KIRI_MAX));
+      const cap = kiriCap(c); /* 寺社の強い国では広まりにくく、上限も低い（第36段） */
+      if ((c.kiri ?? 0) < cap) c.kiri = Math.min(cap, (c.kiri ?? 0) + grow * kiriSoil(c) * Math.max(0.2, 1 - (c.kiri ?? 0) / cap));
     } else if (c.kiri) {
       c.kiri = Math.max(0, c.kiri - (C?.mission === 'ban' ? R.KIRI_DECAY : 0.5));
     }

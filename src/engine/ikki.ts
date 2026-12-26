@@ -109,7 +109,7 @@ export function aiIkki(s: GameState, clan: string) {
   if (!hoshuLeft(s)) { const foe = Object.keys(s.clans).filter((k) => s.clans[k].alive && isButteki(s, k) && hoshuCands(s, clan, k).length).sort((a, b) => (s.butteki![b] ?? 0) - (s.butteki![a] ?? 0))[0]; if (foe && hoshuGeki(s, clan, foe)) return; }
   // 近い城ほど狙う（本願寺の城からの距離）
   const d = graphDistances(s.castles.filter((c) => c.owner === clan).map((c) => c.hex));
-  const cands = s.castles.filter((c) => !ikkiBlock(s, clan, c)).map((c) => ({ c, v: (ikkiSize(c) / R.IKKI_PER_KOKU * (isButteki(s, c.owner) ? 2 : 1) * (c.owner === C.target ? 2 : 1) * (c.kind === 'yakata' || c.kind === 'toride' ? 1.5 : 1) * (c.owner && s.clans[c.owner].mission === 'allow' ? R.IKKI_KIRI : 1)) / (1 + d[c.hex] / (6 * R.HK)) }));
+  const cands = s.castles.filter((c) => !ikkiBlock(s, clan, c)).map((c) => ({ c, v: (ikkiSize(c) / R.IKKI_PER_KOKU * (isButteki(s, c.owner) ? 2 : 1) * (c.owner === C.target ? 2 : 1) * (c.kind === 'yakata' || c.kind === 'toride' ? 1.5 : 1) * (1 + (c.kiri ?? 0) / R.IKKI_KIRI_PER)) / (1 + d[c.hex] / (6 * R.HK)) }));
   if (!cands.length) return;
   const best = cands.sort((x, y) => y.v - x.v)[0];
   raiseIkki(s, clan, best.c);

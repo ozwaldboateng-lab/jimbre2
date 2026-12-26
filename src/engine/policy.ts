@@ -1,4 +1,5 @@
 // 治水・治安と、その予算（家単位。城への配分は自動）
+import { kiriFeud } from './shushi';
 import { buttekiChian } from './monto';
 import { frontChianOf } from './fronts';
 import { shugodaiChian } from './kan';
@@ -21,7 +22,7 @@ export function chianDelta(s: GameState, clan: Clan, c: Castle, sieged: boolean,
   if (c.rakuichi !== undefined && s.turn - c.rakuichi < R.RAKUICHI_MONTHS) parts.push(['楽市楽座への反発', R.RAKUICHI_CHIAN]);
   const sd = shugodaiChian(s, c);
   if (sd > 0) parts.push(['守護代', sd]);
-  if (clan.mission === 'allow' && (c.kiri ?? 0) >= 2) parts.push(['寺社の反発', -Math.round((c.kiri ?? 0) * R.KIRI_CHIAN * 10) / 10]);
+  if (clan.mission !== 'ban') { const fd = kiriFeud(c); if (fd) parts.push(['宗旨の揉めごと（切支丹と寺社）', -fd]); } /* 第36段: 寺社の反発を宗旨の濃さで */
   if (clan.mission === 'ban' && (c.kiri ?? 0) > 5) parts.push(['禁教', R.BAN_CHIAN]);
   const bt = buttekiChian(s, c); if (bt) parts.push(['仏敵（門徒が騒ぐ）', bt]); /* 第35段 */
   const m = mobilizeDrop(s, clan.id);
