@@ -1,4 +1,6 @@
 // 画面の組み立てと操作
+import * as TE from '../engine/tera';
+import { TERA, TERA_IDS } from '../data/tera';
 import { bgStyle, faceOf } from '../data/silhouette';
 import { heroSaveLabel, openHero, openHeroAt, openHeroWith, resumeHero, setDaimyo, setRyoshu, setStoryLink } from './hero';
 import * as RY from '../engine/ryoshu';
@@ -889,6 +891,8 @@ function castleCard(c: Castle) {
   if (isPort(st, c)) pills.push(`<span class="pill">南蛮港${(st.ships ?? []).some((x) => x.port === c.id) ? '・来航中' : ''}</span>`);
   if (isKaraPort(c)) pills.push(`<span class="pill">唐船の港${karasenAt(st, c.id) ? '・来航中' : ''}</span>`);
   if (known && c.kiri && c.kiri >= 0.5) pills.push(`<span class="pill">信者 ${Math.round(c.kiri)}%</span>`);
+  if (c.tera) pills.push(`<span class="pill warn" title="${esc(TERA[c.tera as keyof typeof TERA].blurb)}　落とすと焼き討ち（「外交」の寺社）">大寺 ${esc(TERA[c.tera as keyof typeof TERA].name)}（当家への好み${TE.favorOf(st, c.tera, st.player)}）</span>`); /* 第37段 */
+  if (c.owner && TE.isHoteki(st, c.owner)) pills.push(`<span class="pill bad" title="寺を焼いた家。どの家にも攻める名分がある">仏法の敵</span>`);
   if (c.owner && isButteki(st, c.owner)) pills.push(`<span class="pill bad" title="本願寺の城を攻めた家。門徒の多い城の治安が下がり、本願寺は檄を飛ばせる。本願寺と盟を結ぶ家には攻める名分がある">仏敵（あと${buttekiLeft(st, c.owner)}か月）</span>`);
   { const sr = shuRank(castleShu(c)).filter(([k, v]) => k !== 'shoshu' && v >= 10).slice(0, 2); if (sr.length) pills.push(`<span class="pill" title="${esc(sr.map(([k]) => `${SHU_NAME[k]}: ${SHU_BLURB[k]}`).join('\n'))}">宗旨 ${sr.map(([k, v]) => `${SHU_NAME[k]}${Math.round(v)}%`).join('・')}</span>`); } /* 第34段 */
   // 見通し
@@ -910,7 +914,7 @@ function castleCard(c: Castle) {
   const shioki = mine && !st.over && shiokiPending(st).some((p) => p.castle === c.i) ? `<div class="est" style="margin-top:6px">仕置を決める（次の評定終了まで）</div><div class="actions">${shiokiButtons(st, c)}</div>` : '';
   const links = mine && !st.over ? `<div class="actions clinks"><button class="mini" data-act="open-tab" data-id="naisei:shiro">領内で</button><button class="mini" data-act="open-jindate" data-id="${c.i}">陣立て</button><button class="mini" data-act="open-fiefs">知行</button><button class="mini" data-act="open-tab" data-id="jinji:governors">城主</button>${ronin.length ? '<button class="mini" data-act="open-tab" data-id="jinji:jinzai">人材</button>' : ''}</div>` : '';
   const color = owner ? owner.color : '#7d735c';
-  const ownerLine = mine ? (f ? esc(frontName(st, f)) : '直轄') : `${esc(clanName(st, c.owner))}${c.owner ? '家' : '（国人衆）'}`;
+  const ownerLine = mine ? (f ? esc(frontName(st, f)) : '直轄') : c.tera ? '寺（僧兵が籠もる）' : `${esc(clanName(st, c.owner))}${c.owner ? '家' : '（国人衆）'}`;
   const shugo = (() => { const h = bk(st).shugo[provName(c.hex)]; return h ? `${esc(clanName(st, h))}家が守護` : '守護は空き'; })();
   return `<div class="ph">${mon(c.name.replace(/城$|館$|御所$|御堂$/, ''), color)}<div><h2>${esc(c.name)}</h2><div class="sub">${kd.name}・${esc(FORT_NAME[fortOf(c)])}　${esc(PROVINCES[HEXES[c.hex].p].name)}　${ownerLine}</div></div></div>
     <div class="cgov">${gov ? `${face(gov.id, 32, 'face face-sm')}城主 ${mine ? nameLink(gov) : esc(gov.name)}` : mine ? '<span class="warn">城主不在（開発が半分）</span>' : `城主 ${NA}`}<span class="hint" style="margin:0 0 0 auto">${shugo}・守り×${castleDef(c).toFixed(1)}</span></div>
@@ -920,7 +924,7 @@ function castleCard(c: Castle) {
 // 傭兵（第17段・doin.ts）: 自分の城で雇う
 function yoheiHtml(c: Castle) {
   const st = s!; if (st.over || RY.isRyoshu(st)) return '';
-  const bs = (['saika', 'ronin'] as DO.Band[]).map((b) => { const B = DO.BAND[b], why = DO.yoheiBlock(st, st.player, c, b); return `<button class="act" data-act="yohei" data-id="${b}" ${why ? `disabled title="${esc(why)}"` : ''}>${B.name}を雇う（${fmt(B.troops)}人${B.guns ? `・鉄砲${fmt(B.guns)}` : ''}・${fmt(DO.yoheiCost(b))}貫）</button>`; }).join('');
+  const bs = (['saika', 'negoro', 'ronin'] as DO.Band[]).filter((b) => b !== 'negoro' || DO.bandOk(st, st.player, b)).map((b) => { const B = DO.BAND[b], why = DO.yoheiBlock(st, st.player, c, b); return `<button class="act" data-act="yohei" data-id="${b}" ${why ? `disabled title="${esc(why)}"` : ''}>${B.name}を雇う（${fmt(B.troops)}人${B.guns ? `・鉄砲${fmt(B.guns)}` : ''}・${fmt(DO.yoheiCost(b))}貫）</button>`; }).join('');
   return `<div class="est" style="margin-top:6px">傭兵</div><div class="actions">${bs}</div><p class="hint">${DO.DOIN.YOHEI_MONTHS}か月の約束で雇う（${DO.DOIN.YOHEI_MAX}組まで）。動員上限は使わない。給金は毎月 雑賀衆1人${DO.BAND.saika.wage}貫・牢人衆${DO.BAND.ronin.wage}貫。払えなければ去る。いま${DO.yoheiArmies(st, st.player).length}組。</p>`;
 }
 function castlePanel(c: Castle) {
@@ -1557,7 +1561,7 @@ const MENUS: { key: MenuKey; name: string; tabs: [string, string][] }[] = [
   { key: 'naisei', name: '内政', tabs: [['shiro', '領内'], ['yosan', '予算と動員'], ['deleg', '委任']] },
   { key: 'gunji', name: '軍事', tabs: [['jindate', '陣立て'], ['butai', '部隊'], ['rihan', '調略']] },
   { key: 'jinji', name: '人事', tabs: [['vassals', '家臣団'], ['rewards', '恩賞'], ['fronts', '知行'], ['governors', '城主'], ['yaku', '奉行と使番'], ['katoku', '家督'], ['jinzai', '人材'], ['shoyaku', '小役'], ['fukushin', '腹心'], ['yakume', '役目']] },
-  { key: 'gaiko', name: '外交', tabs: [['gaike', '諸大名'], ['rengo', '連合'], ['shinobi', '忍び'], ['bakufu', '幕府'], ['court', '朝廷'], ['mission', '布教']] },
+  { key: 'gaiko', name: '外交', tabs: [['gaike', '諸大名'], ['rengo', '連合'], ['shinobi', '忍び'], ['bakufu', '幕府'], ['court', '朝廷'], ['mission', '布教'], ['tera', '寺社']] },
   { key: 'akinai', name: '商い', tabs: [['ichiba', '市場']] },
   { key: 'kiroku', name: '記録', tabs: [['log', '全記録'], ['save', '保存と設定'], ['help', '遊び方']] },
 ];
@@ -2549,6 +2553,25 @@ const TABS: Record<string, (st: GameState) => string> = {
         `大筒（維持費 月${R.CANNON_UPKEEP}貫/門）は部隊に${R.CANNON_MAX}門まで持たせる。攻城の初めに城門を1門ごとに${R.CANNON_GATE * 100}%削り、城兵を怯ませ、その後も攻め手の手番ごとに城門を撃つ。自動の決着では城の守りを弱める。部隊が壊滅すると失う。`,
       ])}`;
   },
+  tera: (st) => { /* 大寺（第37段） */
+    const T = R.TERA_R;
+    const rows = TERA_IDS.map((id) => {
+      const D = TERA[id], c = TE.teraCastle(st, id), ts = st.tera?.[id], alive = TE.teraAlive(st, id), fav = TE.favorOf(st, id, st.player), why = TE.kishinBlock(st, st.player, id);
+      const state = alive ? `僧兵 ${fmt(c!.garrison)}` : `焼け跡（${ts?.year ?? '?'}年、${esc(ts?.byName ?? '?')}家）`;
+      const prov = c ? provName(c.hex) : '';
+      return `<tr><td class="gname" title="${esc(D.blurb)}">${esc(D.name)}</td><td>${SHU_NAME[D.sect]}</td><td>${esc(prov)}</td><td>${state}</td><td>${alive ? `${fav}${TE.isDanotsu(st, id, st.player) ? '（檀越）' : ''}` : '—'}</td><td class="hint" style="margin:0">${esc(D.boon)}</td>
+        <td>${alive ? `<button class="mini" data-act="kishin" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>寄進（${fmt(T.KISHIN)}貫）</button>` : ''}</td></tr>`;
+    }).join('');
+    const ho = TE.isHoteki(st, st.player);
+    return `<p class="lede">大寺は大名ではなく、城を持つ寺。自ら攻めはしないが、僧兵が籠もる。${ho ? '<b>当家は寺を焼き、仏法の敵と謗られている。</b>' : ''}</p>
+      <div class="tbl-wrap"><table><thead><tr><th>寺</th><th>宗旨</th><th>国</th><th>いま</th><th>当家への好み</th><th>檀越の恵み</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${hints([
+        `寄進（金${fmt(T.KISHIN)}貫）で寺の好みが${T.KISHIN_UP}上がる（同じ寺へは${T.KISHIN_MONTHS}か月に一度）。好みは毎月${T.DECAY}ずつ並（${T.FAVOR0}）へ戻る。`,
+        `好み${T.DANOTSU}以上で檀越になり、その寺の宗旨が${T.DANOTSU_MIN}%以上の当家の城の治安が毎月+${T.DANOTSU_CHIAN}。根来寺の好みが${T.NEGORO}以上なら、城の欄から根来衆（鉄砲の僧兵）を雇える。`,
+        `寺の城を攻めると、その寺の好みは0、ほかの寺は−${T.ATTACK_FAVOR}。調略では寝返らない。名分は問わない。`,
+        `寺の城を落とすと焼き討ち: 寺領と金蔵を取り上げる（延暦寺${fmt(TERA.hieizan.gold)}貫・高野山${fmt(TERA.koyasan.gold)}貫・根来寺${fmt(TERA.negoro.gold)}貫）が、威信−${T.PRESTIGE}、その宗旨の濃い当家の城の治安−${T.HOTEKI_CHIAN}、寺のある国の宗旨は半分に。${T.HOTEKI_MONTHS}か月は仏法の敵と謗られ、どの家にも当家を攻める名分がある。寺はもう寄進を受けない。`,
+      ])}`;
+  },
   mission: (st) => {
     const me = st.clans[st.player];
     const mis = Object.keys(st.missions ?? {}).filter((id) => missionaryActive(st, id));
@@ -3340,6 +3363,7 @@ function onModalClick(e: Event) {
     reopen();
     return;
   }
+  if (act === 'kishin') { if (TE.kishin(st, st.player, id)) toast(`${TERA[id as keyof typeof TERA].name}に寄進した`); refresh(); openMenu(); return; }
   if (act === 'mission-set') { const p = id as 'allow' | 'ban'; if (!missionBlock(st, st.player, p)) { const m = missionaryFor(st); setMission(st, st.player, p); toast(p === 'allow' ? '領内での布教を許した' : '切支丹を禁じた'); if (m) cutinLine(st, envoyLine(st, p === 'allow' ? 'misAllow' : 'misBan', m)); } refresh(); openMenu(); return; }
   const capitan = (scene: EnvoyScene, vars: Record<string, string>) => { if (shipTalk === st.turn && scene !== 'shipItem') return; shipTalk = st.turn; cutinLine(st, envoyLine(st, scene, { id: 'capitan', name: '南蛮船のカピタン' }, vars)); };
   if (act === 'ship-guns') { const n = buyShipGuns(st, st.player, +id); if (n) { toast(`南蛮の鉄砲${fmt(n)}丁を買った`); capitan('shipGuns', { n: fmt(n) }); } refresh(); openMenu(); return; }

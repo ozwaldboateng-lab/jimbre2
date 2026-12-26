@@ -16,7 +16,7 @@ export function provShu(p: number): Record<ShuKey, number> {
 export function castleShu(c: Castle): Record<ShuKey, number> {
   const base = provShu(HEXES[c.hex].p), k = Math.max(0, Math.min(100, c.kiri ?? 0)), f = (100 - k) / 100;
   const out = {} as Record<ShuKey, number>;
-  for (const key of Object.keys(base) as ShuKey[]) out[key] = base[key] * f;
+  for (const key of Object.keys(base) as ShuKey[]) out[key] = base[key] * f * (c.shuCut?.[key] ?? 1); /* 寺を焼かれた国（第37段） */
   out.kiri = k;
   return out;
 }

@@ -1,5 +1,6 @@
 // 状態の参照・小さな操作
 import { castleShu } from './shushi';
+import { TERA, type TeraId } from '../data/tera';
 const castleIkko = (c: Castle) => castleShu(c).ikko;
 import { ichidaiPush } from './ichidai';
 import { HEXES, NEIGHBORS } from './map';
@@ -68,9 +69,9 @@ export const mobilizeCap = (s: GameState, clan: string) => { const sou = (s.clan
 // 動員上限: 城ごとに 石高 × 治安で決まる人数
 export const clanCapacity = (s: GameState, clan: string) => Math.round(clanCastles(s, clan).reduce((t, c) => t + castleKoku(c) * R.manpowerPer(c.chian ?? R.CHIAN_START), 0) * TAX_CAP[s.clans[clan]?.tax ?? 'mid']);
 const TAX_CAP = { low: 1.1, mid: 1, high: 0.95 } as const; // 年貢の率と動員上限（invest.ts の TAX と揃える）
-export const garrisonMax = (c: Castle) => Math.round((R.GARRISON_BASE + castleKoku(c) * R.GARRISON_PER_KOKU) * R.CASTLE_KIND[c.kind ?? 'hira'].garrison * (1 + (c.fort ?? 0) * R.FORT_GARRISON) * (c.owner === R.IKKI_CLAN ? 1 + castleIkko(c) / R.MONTO.GARRISON : 1)); /* 本願寺の城には門徒が籠もる（第35段） */
+export const garrisonMax = (c: Castle) => Math.round((R.GARRISON_BASE + castleKoku(c) * R.GARRISON_PER_KOKU) * R.CASTLE_KIND[c.kind ?? 'hira'].garrison * (1 + (c.fort ?? 0) * R.FORT_GARRISON) * (c.owner === R.IKKI_CLAN ? 1 + castleIkko(c) / R.MONTO.GARRISON : 1)) + (c.tera ? TERA[c.tera as TeraId]?.sohei ?? 0 : 0); /* 本願寺の城には門徒が籠もる（第35段）。大寺には僧兵（第37段） */
 // 城の守りの倍率（自動決着）。詰城のある館は上乗せ
-export const castleDef = (c: Castle) => R.CASTLE_KIND[c.kind ?? 'hira'].def + (c.tsume ? R.TSUME_DEF : 0) + (c.fort ?? 0) * R.FORT_DEF;
+export const castleDef = (c: Castle) => R.CASTLE_KIND[c.kind ?? 'hira'].def + (c.tsume ? R.TSUME_DEF : 0) + (c.fort ?? 0) * R.FORT_DEF + (c.tera ? R.TERA_R.DEF : 0);
 export const clanUpkeep = (s: GameState, clan: string) => Math.round(fieldTroops(s, clan) * R.FOOD_PER_SOLDIER);
 
 export const gen = (s: GameState, id: string | null): General | null => (id ? s.generals[id] ?? null : null);

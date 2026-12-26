@@ -1,4 +1,5 @@
 import { besieger } from './bakufu';
+import { monthTera } from './tera';
 import { driftAmity } from './diplomacy';
 // 月末処理: 兵站・士気・補充・城兵・内政・収穫
 import { kyoExtraFood } from './bushi';
@@ -154,6 +155,7 @@ export function monthEnd(s: GameState) {
     }
   }
   monthIkki(s, (a) => removeArmy(s, a));
+  monthTera(s); /* 大寺の好み（第37段） */
   // 国人衆の城兵回復
   for (const c of s.castles) if (!c.owner && !besieged(s, c)) { c.garrison = Math.min(garrisonMax(c), Math.round(c.garrison + garrisonMax(c) * R.GARRISON_REGEN)); c.gMorale = 1; }
 }

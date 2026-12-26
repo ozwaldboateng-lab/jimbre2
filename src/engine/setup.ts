@@ -1,4 +1,5 @@
 import { initBakufu } from './bakufu';
+import { initTera } from './tera';
 import { initBonds } from './bushi';
 import { initOn } from './on';
 import { BUGYO_INIT, GENPUKU, INITIAL_RANK, KIN_EXCLUDE, KIN_EXTRA, TSUKAI_INIT } from '../data/ranks';
@@ -34,6 +35,7 @@ export function makeCastle(i: number, owner: string | null): Castle {
 // 旧いセーブ: 地図に足した城（対馬・壱岐）を加える
 export function migrateMap(s: GameState) {
   for (let i = s.castles.length; i < CASTLE_DEFS.length; i++) { const c = makeCastle(i, CASTLE_DEFS[i].owner); c.garrison = garrisonMax(c); s.castles.push(c); }
+  initTera(s, garrisonMax); /* 大寺（第37段）: 古いセーブにも */
 }
 
 export function newGame(player: string, difficulty: R.Difficulty, seed = (Date.now() & 0x7fffffff), scenario = '1560', camp = true): GameState {
@@ -183,6 +185,7 @@ export function newGame(player: string, difficulty: R.Difficulty, seed = (Date.n
   // 平時から始まる: 全家の軍団は陣払いの名簿（本能寺の変の直後のような、戦の最中のシナリオは地図に出たまま）
   if (camp && sc.id !== '1582' && !sc.noCamp) campAll(s);
   fillGovernors(s); // 城主のいない城は作らない
+  initTera(s, garrisonMax); /* 大寺（第37段） */
   s.log.push({ turn: 1, text: `${clans[player].name}家、${year}年${month}月に起つ。`, kind: 'info', mine: true });
   s.chronicle = [{ turn: s.turn, text: `${s.clans[s.player].name}家、起つ` }];
   return s;

@@ -3,6 +3,7 @@
 // ・総動員: 家の動員を6か月だけ動員上限の120%まで上げ、補充も1.5倍。出陣中の農兵が増えるので、治安の減り（動員率）と農繁期の収穫の減りはそのまま重くかかる。終われば12か月は出せない
 // ・城兵を割く: 自分の城（か隣）にいる部隊に、城兵の半分を残して残りを加える。城ごとに3か月に一度・その城の治安−2
 // ・傭兵: 雑賀衆（鉄砲。雑賀の家が健在で、互いに狙い合っておらず、親しさ25から）・牢人衆を金で雇う。6か月の約束で、動員上限を使わない（足軽と同じく給金で抱える）。約束が切れれば去る
+import { favorOf, isHoteki, teraAlive } from './tera';
 import { NEIGHBORS, hexDist } from './map';
 import { formArmy, removeArmy } from './ops';
 import { spotFor } from './jinbure';
@@ -19,10 +20,11 @@ export const DOIN = {
   YOHEI_MONTHS: 6, YOHEI_MAX: 2, YOHEI_AI_MAX: 1, YOHEI_AI_GOLD: 20000,
   SAIKA_AMITY: 25, AI_SOU: 0.12, AI_YOHEI: 0.15, AI_WARI: 1,
 };
-export type Band = 'saika' | 'ronin';
+export type Band = 'saika' | 'ronin' | 'negoro';
 export const BAND: Record<Band, { name: string; troops: number; guns: number; hire: number; wage: number; drill: number }> = {
   saika: { name: '雑賀衆', troops: 1500, guns: 900, hire: 6, wage: 1.0, drill: 75 }, // 鉄砲撃ちの傭兵
   ronin: { name: '牢人衆', troops: 2000, guns: 0, hire: 4, wage: 0.8, drill: 60 },
+  negoro: { name: '根来衆', troops: 1200, guns: 600, hire: 6, wage: 1.0, drill: 72 }, // 根来寺の僧兵の鉄砲衆（第37段）: 寺が健在で、好み60から
 };
 type AX = Army & { teoi?: number; teoiAt?: number; yohei?: { band: Band; until: number } };
 type CX = { soudoin?: { until: number; rest: number } };
@@ -94,11 +96,11 @@ export function wari(s: GameState, a: Army, at?: Castle): number {
 // ───────── 傭兵 ─────────
 export const yoheiOf = (a: Army) => A(a).yohei;
 export const yoheiArmies = (s: GameState, clan: string) => clanArmies(s, clan).filter((a) => A(a).yohei);
-export const bandOk = (s: GameState, clan: string, b: Band) => b !== 'saika' || (clan !== 'saika' && !!s.clans.saika?.alive && s.clans.saika.target !== clan && s.clans[clan].target !== 'saika' && amityOf(s, clan, 'saika') >= DOIN.SAIKA_AMITY);
+export const bandOk = (s: GameState, clan: string, b: Band) => b === 'negoro' ? teraAlive(s, 'negoro') && favorOf(s, 'negoro', clan) >= R.TERA_R.NEGORO && !isHoteki(s, clan) : b !== 'saika' || (clan !== 'saika' && !!s.clans.saika?.alive && s.clans.saika.target !== clan && s.clans[clan].target !== 'saika' && amityOf(s, clan, 'saika') >= DOIN.SAIKA_AMITY);
 export const yoheiCost = (b: Band) => BAND[b].troops * BAND[b].hire;
 export function yoheiBlock(s: GameState, clan: string, c: Castle, b: Band): string | null {
   if (c.owner !== clan) return '自分の城でだけ';
-  if (!bandOk(s, clan, b)) return `雑賀の衆は、雑賀の家が健在で、互いに狙い合っておらず、親しさ${DOIN.SAIKA_AMITY}から雇える`;
+  if (!bandOk(s, clan, b)) return b === 'negoro' ? `根来衆は、根来寺が健在で、寺の好み${R.TERA_R.NEGORO}から（寄進で上がる。「外交」の寺社）` : `雑賀の衆は、雑賀の家が健在で、互いに狙い合っておらず、親しさ${DOIN.SAIKA_AMITY}から雇える`;
   if (yoheiArmies(s, clan).length >= DOIN.YOHEI_MAX) return `傭兵は${DOIN.YOHEI_MAX}組まで`;
   if (besieged(s, c)) return `${c.name}は囲まれている`;
   if (s.clans[clan].gold < yoheiCost(b)) return `金が足りない（${yoheiCost(b).toLocaleString()}貫）`;

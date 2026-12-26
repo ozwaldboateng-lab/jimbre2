@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { feature } from 'topojson-client';
-import { PROVINCES, CASTLES, RIVERS, STRAITS, CASTLE_PROVINCE, EXTRA_PROVINCES, EXTRA_CASTLES, RANGE_CELL_SIZE, RANGE_CELLS, PASSES } from '../data/geo.mjs';
+import { PROVINCES, CASTLES, RIVERS, STRAITS, CASTLE_PROVINCE, EXTRA_PROVINCES, EXTRA_CASTLES, TEMPLE_CASTLES, RANGE_CELL_SIZE, RANGE_CELLS, PASSES } from '../data/geo.mjs';
 
 const require = createRequire(import.meta.url);
 const topo = require('world-atlas/countries-10m.json');
@@ -327,6 +327,14 @@ for (const [id, name, lat, lon, ow, prov] of EXTRA_CASTLES) {
     const tw = list.reduce((s, h) => s + W[h.t], 0); list.forEach((h) => (h.k = Math.round(((pv[4] * W[h.t]) / tw) * 100) / 100));
   });
   for (const ci of exCastles) castleOut[ci].koku = Math.round(exIdx.filter((i) => hexes[i].d === ci).reduce((s, i) => s + hexes[i].k, 0) * 10) / 10;
+}
+// 大寺（第37段）: 本土の国の、城のないマスに置く。支配域は寺のマスだけ（もとの城の石高は変えない）
+for (const [id, name, lat, lon, ow, prov] of TEMPLE_CASTLES) {
+  const pi = PROVINCES.findIndex((x) => x[0] === prov);
+  const hi = nearIn(lat, lon, (h) => h.c === undefined && h.p === pi && h.isl !== 'T' && h.isl !== 'I');
+  const ci = castleOut.length;
+  hexes[hi].c = ci; hexes[hi].d = ci;
+  castleOut.push({ id, name, owner: ow, hex: hi, lat, lon, p: pi, koku: Math.max(1, Math.round((hexes[hi].k ?? 1) * 10) / 10) });
 }
 const allProv = [...PROVINCES.map((p) => ({ id: p[0], name: p[1] })), ...EXTRA_PROVINCES.map((p) => ({ id: p[0], name: p[1] }))];
 // ───────── 険山と峠 ─────────

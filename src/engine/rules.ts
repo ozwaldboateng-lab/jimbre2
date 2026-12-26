@@ -489,3 +489,18 @@ export const POST_TRUST = 60; export const SHUGO_GOLD = 5000; export const SHOBA
 export const SHUSSI_MONTHS = 36; // 出仕の同盟
 export const SPONSOR_GOLD = 10000; // 擁立
 export const BETRAY_KOKU = 250; export const BETRAY_CASTLES = 30; export const BETRAY_TRUST = 50; export const BETRAY_CHANCE = 0.01; // 擁立された将軍の離反
+
+// 大寺（第37段。data/tera.ts）
+export const TERA_R = {
+  DEF: 0.4, // 寺の城の守りの倍率に足す（山門・坊舎）
+  PRESTIGE: 15, // 寺を焼いた家の威信
+  HOTEKI_MONTHS: 36, // 仏法の敵と謗られる月数（誰にでも攻める名分がある）
+  HOTEKI_CHIAN: 10, HOTEKI_MIN: 10, // 焼いたとき、その宗旨が10%以上の自家の城の治安−10
+  SHU_CUT: 0.5, // 寺のある国の、その宗旨の濃さ（倍率）
+  FAVOR0: 50, KISHIN: 1000, KISHIN_UP: 15, KISHIN_MONTHS: 3, // 寄進: 金1,000貫で好み+15、同じ寺へは3か月に一度
+  DANOTSU: 70, DANOTSU_MIN: 15, DANOTSU_CHIAN: 0.5, // 好み70以上（檀越）: その宗旨が15%以上の城の治安が毎月+0.5
+  NEGORO: 60, // 根来衆を雇える好み
+  ATTACK_FAVOR: 20, // 寺の城を攻めると、その寺の好みは0、ほかの寺は−20
+  AI_CASTLES: 35, // AIは城をこれだけ持つまで寺を攻めない（天下人ほどの家だけ）。高野山はAIは攻めない（聖域）
+  DECAY: 1, // 好みは毎月 並（50）へ1ずつ戻る
+};

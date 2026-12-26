@@ -12,6 +12,7 @@ export const CASTLE_TYPE: Record<string, CastleType> = {
   tsutsujigasaki: 'yakata', iwadono: 'yama', fukashi: 'hira', takato: 'hirayama', kaizu: 'hira', komoro: 'hirayama', kisofukushima: 'toride', iida: 'hirayama',
   // 越後・北陸
   kasugayama: 'yama', sakado: 'yama', tochio: 'yama', honjo: 'yama', iiyama: 'hirayama', toyama_c: 'hira', matsukura: 'yama', nanao: 'yama',
+  hieizan: 'yama', koyasan: 'yama', // 大寺（第37段）
   kanazawa: 'hira', ichijodani: 'yakata', kanegasaki: 'toride', ono: 'yama', nochiseyama: 'yama',
   // 関東
   odawara: 'hirayama', nirayama: 'hirayama', tamanawa: 'hirayama', edo: 'hirayama', kawagoe: 'hira', takiyama: 'hirayama', hachigata: 'hirayama',

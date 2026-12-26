@@ -1,4 +1,5 @@
 // 城の占領・勢力滅亡・武将の処遇など、状態を変える操作
+import { onTeraTaken } from './tera';
 import { brothersOf, lineOf } from './oyako';
 import { storyProtected } from './story_guard';
 import { dropFromCoalitions } from './coalition';
@@ -146,6 +147,7 @@ export function eliminateClan(s: GameState, clanId: string, by: string | null) {
 export function captureCastle(s: GameState, c: Castle, clan: string) {
   const old = c.owner;
   c.owner = clan;
+  onTeraTaken(s, c, clan); /* 大寺の焼き討ち（第37段） */
   if (c.governor) {
     const g = s.generals[c.governor];
     c.governor = null;
@@ -297,7 +299,7 @@ export function recruitRonin(s: GameState, g: General, clan: string): boolean {
 
 // ───────── 調略 ─────────
 export function canPlot(s: GameState, clan: string, c: Castle): boolean {
-  if (!hostile(s, clan, c.owner)) return false;
+  if (!hostile(s, clan, c.owner) || c.tera) return false; /* 大寺は調略で寝返らない（第37段） */
   const from = [...clanCastles(s, clan).map((k) => k.hex), ...Object.values(s.armies).filter((a) => a.clan === clan).map((a) => a.hex)];
   return graphDistances(from)[c.hex] <= R.PLOT_RANGE;
 }

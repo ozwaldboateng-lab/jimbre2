@@ -18,6 +18,7 @@ export interface Castle {
   chisui: number; chian: number; // 治水（収穫）と治安（動員上限・開発の上限）
   kind: 'yakata' | 'toride' | 'hira' | 'hirayama' | 'yama'; tsume?: string; // 城の種類と詰城
   kiri?: number; // 切支丹の信者の割合（%）
+  tera?: string; shuCut?: Record<string, number>; // 大寺の城（健在なら寺のid。第37段）と、寺を焼かれた国の宗旨の残り（倍率）
   prevOwner?: string; prevTurn?: number; // 落とされる前の持ち主とそのターン（旧領の回復の名分）
   ember?: number; oldOwner?: string | null; // 残り火（旧主の残党・門徒の火種 0〜100）と、落とす前の持ち主
   rakuichi?: number; // 楽市楽座を布いたターン
@@ -157,7 +158,9 @@ export interface GameState {
   version: 1;
   year: number; month: number; turn: number;
   scenario?: string; startYear?: number; startMonth?: number; // 開始のシナリオと年月
-  butteki?: Record<string, number>; hoshuAt?: number; // 仏敵（本願寺の城を攻めた家と、最後に攻めたターン）と、法主の檄を最後に飛ばしたターン（第35段）
+  butteki?: Record<string, number>; hoshuAt?: number;
+  tera?: Record<string, { burnedAt?: number; by?: string; byName?: string; year?: number; favor: Record<string, number>; kishinAt?: Record<string, number> }>; hoteki?: Record<string, number>; // 大寺（第37段）: 焼かれたか・寺の家々への好み・寄進のターン。仏法の敵（寺を焼いた家と、そのターン）
+  // 仏敵（本願寺の城を攻めた家と、最後に攻めたターン）と、法主の檄を最後に飛ばしたターン（第35段）
   player: string; difficulty: Difficulty; seed: number;
   clans: Record<string, Clan>;
   generals: Record<string, General>;

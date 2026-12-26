@@ -1,5 +1,6 @@
 // 将軍と大義名分: 武士の名分は将軍（幕府）から発する。御内書・幕府の職・守護職と、旧領・仇討ち・反撃・救援などの自前の名分。
 // 名分のない戦（私戦）は禁じないが、家臣・民・諸家に支持されず高くつく。
+import { isHoteki, onTeraAttacked } from './tera';
 import { isButteki, markButteki } from './monto';
 import { OFFICE_START, OFFICES, SHOBAN_START, SHOGUN_CANDIDATES, SHUGO_START, TRUST_START, type OfficeId } from '../data/bakufu';
 import { holderOf } from './court';
@@ -49,7 +50,7 @@ export function migrateBakufu(s: GameState) { if (!s.bakufu) initBakufu(s); }
 export interface Meibun { ok: boolean; reasons: string[] }
 // att が def（の hex にある城・部隊）を攻める名分。def が国人（null）なら問わない
 export function meibun(s: GameState, att: string, def: string | null, hex?: number): Meibun {
-  if (!def) return { ok: true, reasons: ['国人衆'] };
+  if (!def) return { ok: true, reasons: [hex !== undefined && castleAt(s, hex)?.tera ? '寺（名分を問わない）' : '国人衆'] };
   const B = bk(s), r: string[] = [];
   const prov = hex !== undefined ? provName(hex) : capitalHex(s, def) !== undefined ? provName(capitalHex(s, def)!) : '';
   const recent = (k: string, n: number) => B.aggr[k] !== undefined && s.turn - B.aggr[k] <= n;
@@ -70,6 +71,7 @@ export function meibun(s: GameState, att: string, def: string | null, hex?: numb
     if (ally && recent(`${def}|${ally}`, R.KYUEN_MONTHS)) { r.push(`${clanName(s, ally)}家の救援`); break; }
   }
   if (s.clans[def].splitFrom === att) r.push('逆臣の討伐');
+  if (isHoteki(s, def)) r.push('仏法の敵'); /* 寺を焼いた家（第37段） */
   if (isButteki(s, def) && (att === R.IKKI_CLAN || (s.treaties ?? []).some((t) => (t.a === att && t.b === R.IKKI_CLAN) || (t.b === att && t.a === R.IKKI_CLAN)))) r.push('仏敵の討伐'); /* 本願寺と、本願寺と盟を結ぶ家（第35段） */
   return { ok: r.length > 0, reasons: r };
 }
@@ -81,6 +83,7 @@ export const meibunLabel = (m: Meibun) => (m.ok ? `名分: ${m.reasons.join('・
 export const MEIBUN_COUNT = { on: false, ok: 0, no: 0, why: {} as Record<string, number> };
 // 出陣のとき（orders.resolveOrders から）: 攻めた記録、私戦の咎、将軍の味方を攻めた咎
 export function onAttack(s: GameState, att: string, def: string | null, hex: number, armies: Army[]) {
+  onTeraAttacked(s, att, castleAt(s, hex)); /* 大寺を攻めた（第37段） */
   if (!def || att === def) return;
   const B = bk(s);
   const m = meibun(s, att, def, hex);

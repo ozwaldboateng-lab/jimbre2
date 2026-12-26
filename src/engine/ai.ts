@@ -1,4 +1,5 @@
 // 勢力AI（SPEC: 攻勢/均衡/守勢、包囲・側面・城確保の評価、不利戦闘の回避、70%ローテーション）
+import { aiTeraOk } from './tera';
 import { aiRihan } from './rihan';
 import { atWar, coalitionFoes, coalitionTarget } from './coalition';
 import { meibun, shogunClan } from './bakufu';
@@ -147,7 +148,7 @@ export function decideStance(s: GameState, clan: string) {
 export interface AttackOpts { allow?: (t: Target) => boolean; noise?: number }
 export async function tryAttack(s: GameState, a: Army, o: AttackOpts = {}): Promise<boolean> {
   const d = R.DIFFICULTY[s.difficulty];
-  const opts = attackTargets(s, a).filter((t) => !o.allow || o.allow(t));
+  const opts = attackTargets(s, a).filter((t) => (!o.allow || o.allow(t)) && (t.kind !== 'castle' || aiTeraOk(s, a.clan, s.castles[t.castle])));
   let best: { t: Target; est: number; score: number } | null = null;
   for (const t of opts) {
     const est = estimate(s, a, t, false, d.estimateBias) + (o.noise ? (rand(s) - 0.5) * 2 * o.noise : 0);
@@ -182,7 +183,7 @@ export function groupAssault(s: GameState, clan: string, only?: Army[], o: Attac
   const C = s.clans[clan];
   const ready = (only ?? clanArmies(s, clan)).filter((a) => s.armies[a.id] && !a.heroLed && !a.acted && !a.routed && a.troops >= d.rotation * a.departTroops && a.morale >= 0.8);
   const byTarget = new Map<number, { t: Target; armies: Army[] }>();
-  for (const a of ready) for (const t of attackTargets(s, a).filter((x) => !o.allow || o.allow(x))) {
+  for (const a of ready) for (const t of attackTargets(s, a).filter((x) => (!o.allow || o.allow(x)) && (x.kind !== 'castle' || aiTeraOk(s, clan, s.castles[x.castle])))) {
     const e = byTarget.get(t.hex) ?? { t, armies: [] };
     e.armies.push(a); byTarget.set(t.hex, e);
   }
