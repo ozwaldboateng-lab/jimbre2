@@ -55,6 +55,7 @@ export function rihanChance(s: GameState, w: General, t: General, how: RihanHow,
   const kyuen = how === 'kyuen' && !bond && !(t.formerClan && t.formerClan === w.formerClan) ? -0.2 : 0; // 旧縁は、縁か同じ旧主がないと効きにくい
   const mt = t.clan ? metsukeOf(s, t.clan) : null, guard = mt ? Math.max(0, (mt.int - 50) / RIHAN.METSUKE) : 0;
   const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + (presOf(s, clan) - presOf(s, t.clan)) / 200 + kyuen - guard + kunishuRihan(t) + (s.hero && (w.id === s.hero.id || w.liege === s.hero.id) && hasNa(s, 'cho') ? IKI.RIHAN : 0); // 調略家
+  if (t.clan === R.IKKI_CLAN) return R.MONTO.RIHAN; /* 本願寺の坊官・門徒の将は法主を見限らない（第35段） */
   return Math.max(RIHAN.LO, Math.min(RIHAN.HI, p));
 }
 export const ripe = (t: General, clan: string) => onOf(t) < RIHAN.RIPE_ON && yoshimiOf(t, clan) >= RIHAN.RIPE_YO;

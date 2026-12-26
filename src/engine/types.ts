@@ -157,6 +157,7 @@ export interface GameState {
   version: 1;
   year: number; month: number; turn: number;
   scenario?: string; startYear?: number; startMonth?: number; // 開始のシナリオと年月
+  butteki?: Record<string, number>; hoshuAt?: number; // 仏敵（本願寺の城を攻めた家と、最後に攻めたターン）と、法主の檄を最後に飛ばしたターン（第35段）
   player: string; difficulty: Difficulty; seed: number;
   clans: Record<string, Clan>;
   generals: Record<string, General>;

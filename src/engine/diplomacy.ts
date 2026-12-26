@@ -61,6 +61,7 @@ function evaluateBase(s: GameState, kind: DipKind, from: string, to: string): Of
   const F = s.clans[from], T = s.clans[to];
   const no = (reason: string): Offer => ({ p: 0, ok: false, reason, cost });
   if (!T?.alive || from === to) return no('相手がいない');
+  if (kind === 'surrender' && (to === R.IKKI_CLAN || from === R.IKKI_CLAN)) return no(to === R.IKKI_CLAN ? '本願寺は武家に降らない（門徒が許さない）' : '本願寺は武家を従えない'); /* 第35段 */
   if (F.gold < cost) return no(`金${cost.toLocaleString()}貫が要る`);
   const tried = s.dipTried?.[`${from}|${to}`];
   if (tried !== undefined && s.turn - tried < DIP.COOLDOWN) return no(`交渉は${tried + DIP.COOLDOWN - s.turn}か月後から`);

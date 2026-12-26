@@ -1,5 +1,6 @@
 // 将軍と大義名分: 武士の名分は将軍（幕府）から発する。御内書・幕府の職・守護職と、旧領・仇討ち・反撃・救援などの自前の名分。
 // 名分のない戦（私戦）は禁じないが、家臣・民・諸家に支持されず高くつく。
+import { isButteki, markButteki } from './monto';
 import { OFFICE_START, OFFICES, SHOBAN_START, SHOGUN_CANDIDATES, SHUGO_START, TRUST_START, type OfficeId } from '../data/bakufu';
 import { holderOf } from './court';
 import { HEXES, PROVINCES } from './map';
@@ -69,6 +70,7 @@ export function meibun(s: GameState, att: string, def: string | null, hex?: numb
     if (ally && recent(`${def}|${ally}`, R.KYUEN_MONTHS)) { r.push(`${clanName(s, ally)}家の救援`); break; }
   }
   if (s.clans[def].splitFrom === att) r.push('逆臣の討伐');
+  if (isButteki(s, def) && (att === R.IKKI_CLAN || (s.treaties ?? []).some((t) => (t.a === att && t.b === R.IKKI_CLAN) || (t.b === att && t.a === R.IKKI_CLAN)))) r.push('仏敵の討伐'); /* 本願寺と、本願寺と盟を結ぶ家（第35段） */
   return { ok: r.length > 0, reasons: r };
 }
 // この軍勢が隣の城を囲んでいるとみなすか（城の開発・商業・鉱山が止まる「包囲」）: 城の持ち主を攻める名分のある家・その城を攻めている家（城攻めが月をまたいで続いている）・一揆勢・国人衆の城なら同盟していない家。名分のない隣国の軍勢が隣にいるだけでは包囲としない
@@ -84,6 +86,7 @@ export function onAttack(s: GameState, att: string, def: string | null, hex: num
   const m = meibun(s, att, def, hex);
   if (MEIBUN_COUNT.on) { MEIBUN_COUNT[m.ok ? 'ok' : 'no']++; for (const r of m.reasons) MEIBUN_COUNT.why[r.replace(/^.+家の救援$/, '救援').replace(/^.+守護$/, '守護').replace(/^.+の管内$/, '幕府の職の管内')] = (MEIBUN_COUNT.why[r.replace(/^.+家の救援$/, '救援').replace(/^.+守護$/, '守護').replace(/^.+の管内$/, '幕府の職の管内')] ?? 0) + 1; }
   B.aggr[`${att}|${def}`] = s.turn;
+  markButteki(s, att, castleAt(s, hex)); /* 本願寺の城を攻めれば仏敵（第35段） */
   const sh = shogunClan(s);
   if (def === sh || (sh && (s.treaties ?? []).some((t) => (t.a === sh && t.b === def) || (t.b === sh && t.a === def)))) bumpTrust(s, att, -R.TRUST_ATTACK_SHOGUN);
   if (m.reasons.includes('将軍の御内書')) bumpTrust(s, att, R.TRUST_ORDER_DONE);

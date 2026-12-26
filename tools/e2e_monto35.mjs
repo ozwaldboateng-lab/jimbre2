@@ -1,0 +1,35 @@
+// 第35段: 本願寺で遊ぶ。三好家を仏敵にして、三好の城の欄に「仏敵」の札・法主の檄の札が出て、押すと数か所で一揆が起きる
+// 使い方: node tools/e2e_monto35.mjs <画像の出力先>
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const out = process.argv[2];
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1360, height: 820 } });
+const errors = [];
+p.on('pageerror', (e) => errors.push('pageerror ' + e.message));
+await p.addInitScript(() => { try { localStorage.setItem('sengoku-kake', 'off'); } catch { /* */ } });
+await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(500);
+await p.click('[data-act="t-new"]'); await p.click('[data-act="pick-scen"][data-id="1560"]'); await p.click('[data-act="pick-clan"][data-id="honganji"]');
+await p.click('[data-act="start"]'); await p.waitForTimeout(300);
+for (let k = 0; k < 6 && await p.$('#modal:not([hidden])'); k++) await p.click('#modal-close').catch(() => {});
+const open = async (id) => { await p.keyboard.press('Escape'); await p.evaluate((id) => { const s = window.__sengoku.state; const c = s.castles.find((x) => x.id === id); window.__sengoku.view.centerOn(c.hex); window.__sengoku.view.onHexClick(c.hex); }, id); await p.waitForTimeout(150);
+  const vc = await p.$('#panel [data-act="view-castle"]'); if (vc) { await vc.click(); await p.waitForTimeout(150); } };
+const res = {};
+await open('koshimizu');
+res.before = await p.evaluate(() => [...document.querySelectorAll('#panel button.act')].map((x) => x.textContent).filter((t) => /一揆|檄/.test(t)));
+await p.evaluate(() => { const s = window.__sengoku.state; (s.butteki ??= {}).miyoshi = s.turn; });
+await open('koshimizu');
+res.pills = await p.evaluate(() => [...document.querySelectorAll('#panel .pill')].map((x) => x.textContent).filter((t) => /仏敵|宗旨/.test(t)));
+res.after = await p.evaluate(() => [...document.querySelectorAll('#panel button.act')].map((x) => x.textContent + (x.disabled ? '（押せない）' : '')).filter((t) => /一揆|檄/.test(t)));
+res.tip = await p.evaluate(() => document.querySelector('#panel [data-act="hoshu-geki"]')?.getAttribute('title'));
+await p.screenshot({ path: `${out}/350-hoshu-geki.png` });
+const g0 = await p.evaluate(() => window.__sengoku.state.clans.honganji.gold);
+await p.click('#panel [data-act="hoshu-geki"]'); await p.waitForTimeout(200);
+res.done = await p.evaluate(([g0]) => { const s = window.__sengoku.state; return { ikki: Object.values(s.armies).filter((a) => a.ikki).length, gold: g0 - s.clans.honganji.gold, log: s.log.filter((e) => e.turn === s.turn && /檄|蜂起/.test(e.text)).map((e) => e.text.slice(0, 80)) }; }, [g0]);
+await open('koshimizu');
+res.again = await p.evaluate(() => [...document.querySelectorAll('#panel button.act')].map((x) => x.textContent + (x.disabled ? '（押せない）' : '')).filter((t) => /檄/.test(t)));
+console.log(JSON.stringify(res, null, 1)); console.log('errors', JSON.stringify(errors));
+const ok = !res.before.some((t) => /檄/.test(t)) && res.pills.some((t) => /仏敵/.test(t)) && res.done.ikki >= 2 && /押せない/.test(res.again[0] ?? '');
+console.log(ok && !errors.length ? 'OK' : 'NG');
+await b.close();

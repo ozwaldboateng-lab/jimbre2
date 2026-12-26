@@ -77,7 +77,8 @@ import { appointShugodai, dismissShugodai, kanBlock, kanCost, kanName, kanOf, re
 import { FEAST, feast, feastBlock, feastCost } from '../engine/feast';
 import { GIFT, giftBlock, giftGain, sendGift, type GiftKind } from '../engine/diplomacy';
 import { DELEGATE_MENU, DELEGATE_NAME, delegateOf, type DelegateKey } from '../engine/delegate';
-import { ikkiBlock, ikkiSize, raiseIkki } from '../engine/ikki';
+import { hoshuGeki, hoshuBlock, hoshuCands, hoshuCost, ikkiBlock, ikkiCost, ikkiSize, raiseIkki } from '../engine/ikki';
+import { buttekiLeft, isButteki } from '../engine/monto';
 import {
   armGuns, bonusOf, buyGuns, buyItem, buyRice, castleCom, minesAt, productsAt, clanMine, hasProduct, clanGuns, clanIncome, clanItems, equip, gunCap, gunPrice, hasGunSource, itemLabel, itemPrice, marketItems, migrateMoney,
   ricePrice, sellRice, unequip, ashiRoom, hireAshi } from '../engine/money';
@@ -888,6 +889,7 @@ function castleCard(c: Castle) {
   if (isPort(st, c)) pills.push(`<span class="pill">南蛮港${(st.ships ?? []).some((x) => x.port === c.id) ? '・来航中' : ''}</span>`);
   if (isKaraPort(c)) pills.push(`<span class="pill">唐船の港${karasenAt(st, c.id) ? '・来航中' : ''}</span>`);
   if (known && c.kiri && c.kiri >= 0.5) pills.push(`<span class="pill">信者 ${Math.round(c.kiri)}%</span>`);
+  if (c.owner && isButteki(st, c.owner)) pills.push(`<span class="pill bad" title="本願寺の城を攻めた家。門徒の多い城の治安が下がり、本願寺は檄を飛ばせる。本願寺と盟を結ぶ家には攻める名分がある">仏敵（あと${buttekiLeft(st, c.owner)}か月）</span>`);
   { const sr = shuRank(castleShu(c)).filter(([k, v]) => k !== 'shoshu' && v >= 10).slice(0, 2); if (sr.length) pills.push(`<span class="pill" title="${esc(sr.map(([k]) => `${SHU_NAME[k]}: ${SHU_BLURB[k]}`).join('\n'))}">宗旨 ${sr.map(([k, v]) => `${SHU_NAME[k]}${Math.round(v)}%`).join('・')}</span>`); } /* 第34段 */
   // 見通し
   const NEAR = R.hx(3);
@@ -930,7 +932,7 @@ function castlePanel(c: Castle) {
     parts.push(`<p class="hint">${c.garrison > 0 ? '城兵がいる城は、隣接して攻撃し城兵を崩すと落城する。攻城戦では火計も使える。' : '城兵がいない。隣接ヘックスから入れば占領できる。'}</p>`);
     if (!st.over && st.player === R.IKKI_CLAN && c.owner && c.owner !== st.player) {
       const why = ikkiBlock(st, st.player, c);
-      parts.push(`<div class="actions"><button class="act" data-act="ikki" ${why ? 'disabled' : ''}>一揆を起こす（金${fmt(R.IKKI_COST)}貫・一揆勢${fmt(ikkiSize(c))}人）</button></div><p class="hint">${why ? esc(why) + '。' : ''}門徒が城の隣で蜂起し、手番の終わりに攻めかかる。忠誠や治安では防げない。百姓なので弱いが、討った分だけその城の開発と治安が下がる。${R.IKKI_MONTHS}か月で散る。</p>`);
+      parts.push(`<div class="actions"><button class="act" data-act="ikki" ${why ? 'disabled' : ''}>一揆を起こす（金${fmt(ikkiCost(st, c))}貫・一揆勢${fmt(ikkiSize(c))}人）</button>${isButteki(st, c.owner) ? (() => { const gw = hoshuBlock(st, st.player, c.owner!), gc = hoshuCands(st, st.player, c.owner!); return `<button class="act" data-act="hoshu-geki" ${gw ? 'disabled' : ''} title="${esc(gw ?? gc.map((k) => `${k.name} ${fmt(ikkiSize(k))}人`).join('・'))}">法主の檄（${gc.length}か所・金${fmt(hoshuCost(st, st.player, c.owner!))}貫）</button>`; })() : ''}</div><p class="hint">${why ? esc(why) + '。' : ''}門徒が城の隣で蜂起し、手番の終わりに攻めかかる。忠誠や治安では防げない。百姓なので弱いが、討った分だけその城の開発と治安が下がる。${R.IKKI_MONTHS}か月で散る。</p>`);
     }
     if (!st.over && !(c.owner && treatyOf(st, st.player, c.owner))) {
       const reach = canPlot(st, st.player, c);
@@ -1088,6 +1090,7 @@ function onPanelClick(e: Event) {
     if (act === 'pick-governor') { picker = 'governor'; renderPanel(); return; }
     if (act === 'pick-plot') { picker = 'plot'; renderPanel(); return; }
     if (act === 'yohei') { const b = (btn.dataset.id ?? 'ronin') as DO.Band, a = DO.hireYohei(st, st.player, c, b); if (a) { toast(`${DO.BAND[b].name}${fmt(a.troops)}人を雇い入れた（来月から動ける）`); view.flashHex(a.hex); } refresh(); renderPanel(); return; }
+    if (act === 'hoshu-geki') { const as = hoshuGeki(st, st.player, c.owner!); if (as.length) { toast(`檄が飛んだ。${as.length}か所で門徒が蜂起した`); view.flashHex(as[0].hex); } refresh(); return; }
     if (act === 'ikki') { const a = raiseIkki(st, st.player, c); if (a) { toast(`${c.name}で一揆が起きた（評定終了で攻めかかる）`); view.flashHex(a.hex); } refresh(); select({ kind: 'castle', i: c.i }); return; }
     if (act === 'plot') {
       const g = st.generals[($('sel-plot') as HTMLSelectElement).value];
