@@ -79,7 +79,7 @@ import { appointShugodai, dismissShugodai, kanBlock, kanCost, kanName, kanOf, re
 import { FEAST, feast, feastBlock, feastCost } from '../engine/feast';
 import { GIFT, giftBlock, giftGain, sendGift, type GiftKind } from '../engine/diplomacy';
 import { DELEGATE_MENU, DELEGATE_NAME, delegateOf, type DelegateKey } from '../engine/delegate';
-import { hoshuGeki, hoshuBlock, hoshuCands, hoshuCost, ikkiBlock, ikkiCost, ikkiSize, raiseIkki } from '../engine/ikki';
+import { hoshuGeki, hoshuBlock, hoshuCands, ikkiBlock, ikkiSize, raiseIkki } from '../engine/ikki';
 import { buttekiLeft, isButteki } from '../engine/monto';
 import {
   armGuns, bonusOf, buyGuns, buyItem, buyRice, castleCom, minesAt, productsAt, clanMine, hasProduct, clanGuns, clanIncome, clanItems, equip, gunCap, gunPrice, hasGunSource, itemLabel, itemPrice, marketItems, migrateMoney,
@@ -936,7 +936,7 @@ function castlePanel(c: Castle) {
     parts.push(`<p class="hint">${c.garrison > 0 ? '城兵がいる城は、隣接して攻撃し城兵を崩すと落城する。攻城戦では火計も使える。' : '城兵がいない。隣接ヘックスから入れば占領できる。'}</p>`);
     if (!st.over && st.player === R.IKKI_CLAN && c.owner && c.owner !== st.player) {
       const why = ikkiBlock(st, st.player, c);
-      parts.push(`<div class="actions"><button class="act" data-act="ikki" ${why ? 'disabled' : ''}>一揆を起こす（金${fmt(ikkiCost(st, c))}貫・一揆勢${fmt(ikkiSize(c))}人）</button>${isButteki(st, c.owner) ? (() => { const gw = hoshuBlock(st, st.player, c.owner!), gc = hoshuCands(st, st.player, c.owner!); return `<button class="act" data-act="hoshu-geki" ${gw ? 'disabled' : ''} title="${esc(gw ?? gc.map((k) => `${k.name} ${fmt(ikkiSize(k))}人`).join('・'))}">法主の檄（${gc.length}か所・金${fmt(hoshuCost(st, st.player, c.owner!))}貫）</button>`; })() : ''}</div><p class="hint">${why ? esc(why) + '。' : ''}門徒が城の隣で蜂起し、手番の終わりに攻めかかる。忠誠や治安では防げない。百姓なので弱いが、討った分だけその城の開発と治安が下がる。${R.IKKI_MONTHS}か月で散る。</p>`);
+      parts.push(`<div class="actions"><button class="act" data-act="ikki" ${why ? 'disabled' : ''}>一揆を起こす（一揆勢${fmt(ikkiSize(c))}人）</button>${isButteki(st, c.owner) ? (() => { const gw = hoshuBlock(st, st.player, c.owner!), gc = hoshuCands(st, st.player, c.owner!); return `<button class="act" data-act="hoshu-geki" ${gw ? 'disabled' : ''} title="${esc(gw ?? gc.map((k) => `${k.name} ${fmt(ikkiSize(k))}人`).join('・'))}">法主の檄（${gc.length}か所）</button>`; })() : ''}</div><p class="hint">${why ? esc(why) + '。' : ''}金は要らない。門徒の濃い城（一向${R.MONTO.MIN}%から、仏敵の家の城なら${R.MONTO.MIN_BUTTEKI}%から）にだけ起こせ、同じ城では${R.IKKI_COOLDOWN}か月に一度。門徒が城の隣で蜂起し、手番の終わりに攻めかかる。忠誠や治安では防げない。百姓なので弱いが、討った分だけその城の開発と治安が下がる。${R.IKKI_MONTHS}か月で散る。</p>`);
     }
     if (!st.over && !(c.owner && treatyOf(st, st.player, c.owner))) {
       const reach = canPlot(st, st.player, c);

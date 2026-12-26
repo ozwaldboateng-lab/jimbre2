@@ -14,8 +14,7 @@ export function ikkiBlock(s: GameState, clan: string, c: Castle): string | null 
   if (!c.owner || c.owner === clan) return '他家の城だけ';
   if (!hostile(s, clan, c.owner)) return '同盟・婚姻を結んだ家には起こせない';
   if (c.owner === shogunClan(s)) return '将軍家の城には起こせない';
-  if (ikkoOf(c) < R.MONTO.MIN) return 'この城の辺りには門徒がほとんどいない';
-  if (s.clans[clan].gold < ikkiCost(s, c)) return `金${ikkiCost(s, c).toLocaleString()}貫が要る`;
+  const need = ikkiNeed(s, c); if (ikkoOf(c) < need) return `門徒が少ない（一向${Math.round(ikkoOf(c))}%。${need}%から${isButteki(s, c.owner) ? '' : `、仏敵の家の城なら${R.MONTO.MIN_BUTTEKI}%から`}）`;
   if (c.ikkiAt !== undefined && s.turn - c.ikkiAt < R.IKKI_COOLDOWN) return `この城では${c.ikkiAt + R.IKKI_COOLDOWN - s.turn}か月後から`;
   if (spotFor(s, c) === null) return '城の周りに一揆が集まる場所がない';
   return null;
@@ -27,14 +26,13 @@ const spotFor = (s: GameState, c: Castle) => {
 // 一揆勢 = 石高×120人（500〜4,000）× 門徒の濃さ（一向%÷25、0.3〜2.5倍）。10,000人まで（第35段）
 export const montoMult = (c: Castle) => Math.max(R.MONTO.F_MIN, Math.min(R.MONTO.F_MAX, ikkoOf(c) / R.MONTO.PER));
 export const ikkiSize = (c: Castle) => Math.min(R.MONTO.MAX, Math.round((Math.min(R.IKKI_MAX, Math.max(500, c.baseKoku * R.IKKI_PER_KOKU)) * montoMult(c)) / 100) * 100);
-// 金: 2,000貫。仏敵の家の城なら半値
-export const ikkiCost = (s: GameState, c: Castle) => Math.round(R.IKKI_COST * (isButteki(s, c.owner) ? R.MONTO.B_COST : 1));
+// 起こせる門徒の濃さ（第38段。金は要らない）: 一向15%から。仏敵の家の城なら5%から
+export const ikkiNeed = (s: GameState, c: Castle) => isButteki(s, c.owner) ? R.MONTO.MIN_BUTTEKI : R.MONTO.MIN;
 
 // 蜂起: 城の隣に一揆勢が現れ、手番の終わりに城へ攻めかかる
 export function raiseIkki(s: GameState, clan: string, c: Castle): Army | null {
   if (ikkiBlock(s, clan, c)) return null;
   const hex = spotFor(s, c)!;
-  s.clans[clan].gold -= ikkiCost(s, c);
   c.ikkiAt = s.turn;
   const gid = `ikki_${s.turn}_${c.i}`, up = Math.min(R.MONTO.STAT_MAX, Math.round(ikkoOf(c) / R.MONTO.STAT_DIV)); /* 門徒の濃い国の一揆ほど手強い */
   const S0 = R.IKKI_STATS, st = { bra: S0.bra + up, int: S0.int + Math.round(up / 2), lea: S0.lea + up, cha: S0.cha + up };
@@ -104,7 +102,7 @@ export function monthIkki(s: GameState, remove: (a: Army) => void) {
 
 // AI（本願寺）: 主攻勢力か近くの敵の、石高の大きい城に起こす
 export function aiIkki(s: GameState, clan: string) {
-  if (clan !== R.IKKI_CLAN || s.clans[clan].gold < R.IKKI_COST * 2) return;
+  if (clan !== R.IKKI_CLAN) return;
   const C = s.clans[clan];
   if (!hoshuLeft(s)) { const foe = Object.keys(s.clans).filter((k) => s.clans[k].alive && isButteki(s, k) && hoshuCands(s, clan, k).length).sort((a, b) => (s.butteki![b] ?? 0) - (s.butteki![a] ?? 0))[0]; if (foe && hoshuGeki(s, clan, foe)) return; }
   // 近い城ほど狙う（本願寺の城からの距離）
@@ -118,17 +116,14 @@ export function aiIkki(s: GameState, clan: string) {
 
 // 法主の檄（第35段）: 仏敵の家の、一向の濃い城（15%以上）の上位3か所で、門徒がいっせいに蜂起する。12か月に一度
 export function hoshuCands(s: GameState, clan: string, foe: string): Castle[] {
-  return s.castles.filter((c) => c.owner === foe && ikkoOf(c) >= R.MONTO.HOSHU_MIN && !ikkiBlockNoGold(s, clan, c)).sort((a, b) => ikkiSize(b) - ikkiSize(a)).slice(0, R.MONTO.HOSHU_N);
+  return s.castles.filter((c) => c.owner === foe && ikkoOf(c) >= R.MONTO.HOSHU_MIN && !ikkiBlock(s, clan, c)).sort((a, b) => ikkiSize(b) - ikkiSize(a)).slice(0, R.MONTO.HOSHU_N);
 }
-const ikkiBlockNoGold = (s: GameState, clan: string, c: Castle) => { const g = s.clans[clan].gold; s.clans[clan].gold = 1e9; const w = ikkiBlock(s, clan, c); s.clans[clan].gold = g; return w; };
-export const hoshuCost = (s: GameState, clan: string, foe: string) => hoshuCands(s, clan, foe).reduce((t, c) => t + ikkiCost(s, c), 0);
 export function hoshuBlock(s: GameState, clan: string, foe: string): string | null {
   if (clan !== R.IKKI_CLAN) return '檄を飛ばせるのは本願寺だけ';
   if (!isButteki(s, foe)) return '仏敵の家にだけ';
   if (hoshuLeft(s)) return `次の檄は${hoshuLeft(s)}か月後から`;
   const cs = hoshuCands(s, clan, foe);
   if (!cs.length) return '門徒の濃い城がない';
-  if (s.clans[clan].gold < ikkiCost(s, cs[0])) return `金${ikkiCost(s, cs[0]).toLocaleString()}貫が要る`;
   return null;
 }
 export function hoshuGeki(s: GameState, clan: string, foe: string): Army[] {
@@ -142,11 +137,8 @@ export function hoshuGeki(s: GameState, clan: string, foe: string): Army[] {
   return out;
 }
 
-// 門徒の後詰（第35段）: 本願寺の城が攻められたら、檄が出せる限り、攻めた家の門徒の濃い城で門徒が自ら起つ（金は要らない）
+// 門徒の後詰（第35段）: 本願寺の城が攻められたら、檄が出せる限り、攻めた家の門徒の濃い城で門徒が起つ
 setOnButteki((s, att) => {
   const clan = R.IKKI_CLAN; if (!s.clans[clan]?.alive || hoshuLeft(s)) return;
-  const g = s.clans[clan].gold; s.clans[clan].gold = 1e9;
-  const out = hoshuGeki(s, clan, att);
-  s.clans[clan].gold = g;
-  if (out.length) addLog(s, `（門徒が自ら金を出し、${out.length}か所で起った）`, 'battle', att === s.player);
+  hoshuGeki(s, clan, att);
 });

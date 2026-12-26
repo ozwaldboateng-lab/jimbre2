@@ -307,7 +307,6 @@ export const CASTLE_DEF_BASE = 1.6; // 合戦の曲輪・本丸・城門の守�
 
 // 一向一揆（本願寺だけの謀略）: 他国の城で門徒が蜂起する。忠誠・治安では防げない
 export const IKKI_CLAN = 'honganji';
-export const IKKI_COST = 2000; // 金（貫）
 export const IKKI_PER_KOKU = 120; // 一揆勢 = 基本石高×120人（500〜4,000人）
 export const IKKI_MAX = 4000;
 export const IKKI_MONTHS = 3; // 3か月で散る
@@ -317,14 +316,13 @@ export const IKKI_DEV_LOSS = 0.04; // 一揆勢1,000人を討つごとに、そ�
 export const IKKI_CHIAN_LOSS = 10; // 同じく治安−10
 // 門徒の力（第35段）: 一揆の大きさ・強さは城の一向の濃さ（shushi.ts）で決まる
 export const MONTO = {
-  MIN: 5, // 一向がこれ（%）未満の城には起こせない
+  MIN: 15, MIN_BUTTEKI: 5, // 一揆は金が要らない（第38段）。一向がこれ（%）未満の城には起こせない。仏敵の家の城なら5%から
   PER: 25, F_MIN: 0.3, F_MAX: 2.5, // 一揆勢 = 石高×120人 × 一向%/25（0.3〜2.5倍）
   MAX: 10000,
   STAT_DIV: 3, STAT_MAX: 25, // 一揆の頭の能力 + 一向%/3（25まで）
   MOCHI: 30, // 一向がこれ以上の城を落とした一揆は散らずに居座り、城兵になる（百姓の持ちたる国）
   BUTTEKI_MONTHS: 24, // 本願寺の城を攻めた家は、24か月のあいだ仏敵
   B_CHIAN_MIN: 20, B_CHIAN_DIV: 20, // 仏敵の家の城: 一向20%以上なら治安が毎月 一向%÷20 下がる
-  B_COST: 0.5, // 仏敵の城に起こす一揆は半値
   NAIO_MIN: 15, NAIO_DIV: 200, // 一向15%以上の城では、城兵の 一向%÷200 が一揆に加わり、門を内から開ける（内応）
   RIHAN: 0.02, // 本願寺の将への離反工作の見込み（ほぼ実らない）
   GARRISON: 50, // 本願寺の城の城兵の上限 ×(1 + 一向%/50)（門徒が籠もる）

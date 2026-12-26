@@ -30,6 +30,6 @@ res.done = await p.evaluate(([g0]) => { const s = window.__sengoku.state; return
 await open('koshimizu');
 res.again = await p.evaluate(() => [...document.querySelectorAll('#panel button.act')].map((x) => x.textContent + (x.disabled ? '（押せない）' : '')).filter((t) => /檄/.test(t)));
 console.log(JSON.stringify(res, null, 1)); console.log('errors', JSON.stringify(errors));
-const ok = !res.before.some((t) => /檄/.test(t)) && res.pills.some((t) => /仏敵/.test(t)) && res.done.ikki >= 2 && /押せない/.test(res.again[0] ?? '');
+const ok = res.done.gold === 0 && !res.before.some((t) => /檄/.test(t)) && res.pills.some((t) => /仏敵/.test(t)) && res.done.ikki >= 2 && /押せない/.test(res.again[0] ?? '');
 console.log(ok && !errors.length ? 'OK' : 'NG');
 await b.close();
