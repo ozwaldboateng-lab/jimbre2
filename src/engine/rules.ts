@@ -382,6 +382,8 @@ export const ASHI_STEP = 500; // 一度に雇える数
 export const FARM_MONTHS = [5, 6, 9, 10];
 export const FARM_LOSS = 0.5; // 収穫の減り = 0.5 ×（農繁期に領外にいた農兵の平均 ÷ 動員上限）
 export const FARM_LOSS_MAX = 0.4;
+// 農繁期のAI（第39段）: 農兵が主の家は、農繁期に新しい攻めをしない（攻めの陣触・新しい城攻め）。足軽がこれだけの割合を超える家は例外（兵農分離）
+export const FARM_ASHI = 0.5;
 
 // ───────── 軍団の編成 ─────────
 export const CORPS_CHILDREN = 2; // ひとつの段の下に置ける武将

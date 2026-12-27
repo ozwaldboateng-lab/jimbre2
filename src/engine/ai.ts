@@ -1,4 +1,5 @@
 // 勢力AI（SPEC: 攻勢/均衡/守勢、包囲・側面・城確保の評価、不利戦闘の回避、70%ローテーション）
+import { clanAshi, fieldTroops } from './state';
 import { aiTeraOk } from './tera';
 import { aiRihan } from './rihan';
 import { atWar, coalitionFoes, coalitionTarget } from './coalition';
@@ -148,7 +149,7 @@ export function decideStance(s: GameState, clan: string) {
 export interface AttackOpts { allow?: (t: Target) => boolean; noise?: number }
 export async function tryAttack(s: GameState, a: Army, o: AttackOpts = {}): Promise<boolean> {
   const d = R.DIFFICULTY[s.difficulty];
-  const opts = attackTargets(s, a).filter((t) => (!o.allow || o.allow(t)) && (t.kind !== 'castle' || aiTeraOk(s, a.clan, s.castles[t.castle])));
+  const opts = attackTargets(s, a).filter((t) => (!o.allow || o.allow(t)) && (t.kind !== 'castle' || aiTeraOk(s, a.clan, s.castles[t.castle])) && farmOk(s, a.clan, t));
   let best: { t: Target; est: number; score: number } | null = null;
   for (const t of opts) {
     const est = estimate(s, a, t, false, d.estimateBias) + (o.noise ? (rand(s) - 0.5) * 2 * o.noise : 0);
@@ -183,7 +184,7 @@ export function groupAssault(s: GameState, clan: string, only?: Army[], o: Attac
   const C = s.clans[clan];
   const ready = (only ?? clanArmies(s, clan)).filter((a) => s.armies[a.id] && !a.heroLed && !a.acted && !a.routed && a.troops >= d.rotation * a.departTroops && a.morale >= 0.8);
   const byTarget = new Map<number, { t: Target; armies: Army[] }>();
-  for (const a of ready) for (const t of attackTargets(s, a).filter((x) => (!o.allow || o.allow(x)) && (x.kind !== 'castle' || aiTeraOk(s, clan, s.castles[x.castle])))) {
+  for (const a of ready) for (const t of attackTargets(s, a).filter((x) => (!o.allow || o.allow(x)) && (x.kind !== 'castle' || aiTeraOk(s, clan, s.castles[x.castle])) && farmOk(s, clan, x))) {
     const e = byTarget.get(t.hex) ?? { t, armies: [] };
     e.armies.push(a); byTarget.set(t.hex, e);
   }
@@ -299,6 +300,11 @@ export function moveToward(s: GameState, a: Army, goal: number) {
   if (best !== null) moveArmy(s, a, best, reach.cost.get(best)!);
 }
 
+// 農繁期（第39段）: 農兵が主の家は、田植え・刈り入れの月に新しい攻めをしない
+export const farmSeason = (s: GameState) => R.FARM_MONTHS.includes(s.month);
+export const farmBound = (s: GameState, clan: string) => farmSeason(s) && clanAshi(s, clan) < Math.max(1, fieldTroops(s, clan)) * R.FARM_ASHI;
+// 農繁期でも攻めてよい目標: 迫る敵の軍勢と、もう囲んでいる城
+const farmOk = (s: GameState, clan: string, t: Target) => !farmBound(s, clan) || t.kind === 'army' || s.sieges?.[t.castle]?.clan === clan;
 export async function runClanAI(s: GameState, clan: string) {
   if (!s.clans[clan].alive) return;
   organize(s, clan);
@@ -311,7 +317,7 @@ export async function runClanAI(s: GameState, clan: string) {
   { const C = s.clans[clan];
     // 攻勢に転じた月を覚え、しばらく様子を見てから攻めの陣触を出す（ゲームの始まりの数か月も平時のまま）
     if (stance === '攻勢') C.offensiveSince ??= s.turn; else C.offensiveSince = undefined;
-    const ready = stance === '攻勢' && (atWar(s, clan) || (s.turn - (C.offensiveSince ?? s.turn) >= AUTO.WAIT && s.turn > AUTO.GRACE));
+    const ready = stance === '攻勢' && !farmBound(s, clan) && (atWar(s, clan) || (s.turn - (C.offensiveSince ?? s.turn) >= AUTO.WAIT && s.turn > AUTO.GRACE));
     autoJinbure(s, clan, { policy: ready ? 'attack' : 'defend', camps: campsOf(s, clan), field: clanArmies(s, clan).filter((a) => !a.ikki && a.front === undefined), targetHexes: C.target ? clanCastles(s, C.target).map((k) => k.hex) : [] }); }
   const armies = clanArmies(s, clan).filter((a) => !a.ikki).sort((x, y) => y.troops - x.troops);
   const d = R.DIFFICULTY[s.difficulty];
