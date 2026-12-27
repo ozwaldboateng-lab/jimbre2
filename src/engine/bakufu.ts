@@ -127,7 +127,7 @@ export function donate(s: GameState, clan: string): boolean {
   const C = s.clans[clan];
   if (!shogunClan(s) || shogunClan(s) === clan || C.gold < R.DONATE_GOLD) return false;
   C.gold -= R.DONATE_GOLD; bumpTrust(s, clan, R.DONATE_TRUST);
-  const sh = shogunClan(s)!; s.clans[sh].gold += R.DONATE_GOLD;
+  const sh = shogunClan(s)!; s.clans[sh].gold += Math.round(R.DONATE_GOLD * R.BAKUFU_TAKE);
   return true;
 }
 export function orderBlock(s: GameState, clan: string, target: string): string | null {
@@ -145,7 +145,7 @@ export const orderChance = (s: GameState, clan: string, target: string) => Math.
 export function requestOrder(s: GameState, clan: string, target: string): boolean | null {
   if (orderBlock(s, clan, target)) return null;
   const sh = shogunClan(s)!;
-  if (sh !== clan) { s.clans[clan].gold -= R.ORDER_GOLD; s.clans[sh].gold += R.ORDER_GOLD; }
+  if (sh !== clan) { s.clans[clan].gold -= R.ORDER_GOLD; s.clans[sh].gold += Math.round(R.ORDER_GOLD * R.BAKUFU_TAKE); }
   const ok = sh === clan || rand(s) < orderChance(s, clan, target);
   if (ok) {
     bk(s).orders.push({ by: sh, target, to: sh === clan ? 'all' : [clan], until: s.turn + R.ORDER_MONTHS });
@@ -181,7 +181,7 @@ export const postChance = (s: GameState, clan: string, p: Post) => {
 export function requestPost(s: GameState, clan: string, p: Post): boolean | null {
   if (postBlock(s, clan, p)) return null;
   const sh = shogunClan(s)!, B = bk(s);
-  if (sh !== clan) { s.clans[clan].gold -= postCost(p); s.clans[sh].gold += postCost(p); }
+  if (sh !== clan) { s.clans[clan].gold -= postCost(p); s.clans[sh].gold += Math.round(postCost(p) * R.BAKUFU_TAKE); }
   if (rand(s) >= postChance(s, clan, p)) { if (clan === s.player) addLog(s, `将軍は${postName(p)}の任官を退けた。`, 'info', true); return false; }
   const old = postHolder(s, p);
   if (p.kind === 'office') B.offices[p.id] = clan; else if (p.kind === 'shugo') B.shugo[p.prov] = clan; else B.shoban.push(clan);

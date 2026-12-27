@@ -105,6 +105,8 @@ export function newGame(player: string, difficulty: R.Difficulty, seed = (Date.n
   initStores(s);
   for (const [a, b] of sc.foes ?? []) if (clans[a]?.alive && clans[b]?.alive) s.bakufu!.foes[`${a}|${b}`] = s.turn;
   for (const [a, b, n] of sc.treaties ?? []) if (clans[a]?.alive && clans[b]?.alive) s.treaties.push({ a, b, kind: 'alliance', start: s.turn, until: s.turn + n });
+  for (const [a, b] of sc.marriages ?? []) if (clans[a]?.alive && clans[b]?.alive) s.treaties.push({ a, b, kind: 'marriage', start: s.turn, until: null });
+  for (const [v, l] of sc.lords ?? []) if (clans[v]?.alive && clans[l]?.alive) { clans[v].lord = l; clans[v].lordSince = s.turn; } // 従属（第41段）
   for (const k of sc.coalitions ?? []) {
     const members = k.members.filter((m) => clans[m]?.alive);
     if (!clans[k.target]?.alive || members.length < 2) continue;

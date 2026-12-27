@@ -20,6 +20,7 @@ export const RIHAN = {
   COST: { ryugen: 200, okuri: 800, kyuen: 0 } as Record<RihanHow, number>, // 一度の費え（貫）
   EFF: { ryugen: { on: 8, yo: 5 }, okuri: { on: 4, yo: 15 }, kyuen: { on: 10, yo: 15 } } as Record<RihanHow, { on: number; yo: number }>,
   P0: 0.3, LO: 0.1, HI: 0.8, OUTER: 0.1, BOND: 0.15,
+  PRES_MAX: 0.15, // 威信の差による上乗せは±15%まで（第41段: 将軍家の威信135で、どの城主も寝返らせていた）
   EXPOSE: 0.1, EXPOSE_AMITY: -10, EXPOSE_ON: 5, CAUGHT: 0.1, // 外れた時の露見（相手の家との仲・相手の恩の引き締め・担い手が捕らわれる）
   RIPE_ON: 30, RIPE_YO: 50, // 熟した: 恩30未満・誼50以上
   TEMPT0: 0.5, TEMPT_FAIL_ON: 10, // 寝返りを持ちかける: 0.5＋誼÷200−恩÷100。外れれば恩+10・誼は半分
@@ -54,7 +55,7 @@ export function rihanChance(s: GameState, w: General, t: General, how: RihanHow,
   const bond = goodBondOf(w, t) ? RIHAN.BOND : 0;
   const kyuen = how === 'kyuen' && !bond && !(t.formerClan && t.formerClan === w.formerClan) ? -0.2 : 0; // 旧縁は、縁か同じ旧主がないと効きにくい
   const mt = t.clan ? metsukeOf(s, t.clan) : null, guard = mt ? Math.max(0, (mt.int - 50) / RIHAN.METSUKE) : 0;
-  const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + (presOf(s, clan) - presOf(s, t.clan)) / 200 + kyuen - guard + kunishuRihan(t) + (s.hero && (w.id === s.hero.id || w.liege === s.hero.id) && hasNa(s, 'cho') ? IKI.RIHAN : 0); // 調略家
+  const p = RIHAN.P0 + (w.int - t.int) / 100 + (50 - onOf(t)) / 200 + due / 200 + outer + bond + Math.max(-RIHAN.PRES_MAX, Math.min(RIHAN.PRES_MAX, (presOf(s, clan) - presOf(s, t.clan)) / 200)) + kyuen - guard + kunishuRihan(t) + (s.hero && (w.id === s.hero.id || w.liege === s.hero.id) && hasNa(s, 'cho') ? IKI.RIHAN : 0); // 調略家
   if (t.clan === R.IKKI_CLAN) return R.MONTO.RIHAN; /* 本願寺の坊官・門徒の将は法主を見限らない（第35段） */
   return Math.max(RIHAN.LO, Math.min(RIHAN.HI, p));
 }

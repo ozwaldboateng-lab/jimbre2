@@ -501,6 +501,8 @@ export const MEIBUN_AI = 0.3; // AI: 名分がなければ攻める見込みの�
 // 降る口実: 名分のある相手には面目を保って降れる。私戦の相手には意地でも降らない
 export const KOSAN_MEIBUN = { RATIO: 2, P: 0.15, SHISEN: 0.1, AI_POWER: 3, AI_CASTLES: 3 };
 export const DONATE_GOLD = 1000; export const DONATE_TRUST = 4;
+export const SHOGUN_SHIELD = 5; // 第41段: 将軍家の城がこれ以下のうちは、AIは将軍家を攻めたがらない（城を広げた将軍家は、ふつうの大名として狙われる）
+export const BAKUFU_TAKE = 0.2; // 第41段: 献金・御内書・任官の金のうち将軍家の蔵に入る割合（残りは朝廷・寺社への礼や幕府の諸費に消える）
 export const ORDER_TRUST = 50; export const ORDER_GOLD = 3000; export const ORDER_MONTHS = 24; export const ORDER_TRUST_COST = 5; // 御内書
 export const POST_TRUST = 60; export const SHUGO_GOLD = 5000; export const SHOBAN_GOLD = 8000; // 職・守護職・御相伴衆の願い出
 export const SHUSSI_MONTHS = 36; // 出仕の同盟

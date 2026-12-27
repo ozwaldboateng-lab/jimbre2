@@ -103,6 +103,8 @@ export function localPower(s: GameState, a: Army, hex: number): number {
   return t;
 }
 
+// 第41段: 将軍家から攻められた家は、将軍家を避けない（24か月）
+const shogunStruck = (s: GameState, clan: string) => { const sh = shogunClan(s); const t = sh ? s.bakufu?.aggr?.[`${sh}|${clan}`] : undefined; return t !== undefined && s.turn - t <= 24; };
 export function decideStance(s: GameState, clan: string) {
   const c = s.clans[clan];
   const power = (id: string) => clanArmies(s, id).reduce((t, a) => t + a.troops * a.morale, 0) + campsOf(s, id).reduce((t, a) => t + a.troops * a.morale * 0.8, 0) + clanCastles(s, id).reduce((t, k) => t + k.garrison * 0.5, 0);
@@ -117,7 +119,7 @@ export function decideStance(s: GameState, clan: string) {
   for (const n of neighbors) {
     const p = power(n) + (lordOf(s, n) ? power(lordOf(s, n)!) * 0.5 : 0); // 従う家は主家の後詰を見込む（第40段）
     // 官位の高い家は狙いにくい
-    const sc = p / (own + 1) / (1 + clanCastles(s, n).reduce((t, k) => t + castleKoku(k), 0) / 400) / (1 - deterOf(s, n)) / (s.clans[n].usurp ? R.USURP_TARGET : 1) * (meibun(s, clan, n).ok ? 0.75 : 1) * (n === shogunClan(s) ? 4 : 1); // 僭称した家・名分のある家を狙い、将軍家は避ける
+    const sc = p / (own + 1) / (1 + clanCastles(s, n).reduce((t, k) => t + castleKoku(k), 0) / 400) / (1 - deterOf(s, n)) / (s.clans[n].usurp ? R.USURP_TARGET : 1) * (meibun(s, clan, n).ok ? 0.75 : 1) * (n === shogunClan(s) && !shogunStruck(s, clan) && clanCastles(s, n).length <= R.SHOGUN_SHIELD ? 4 : 1); // 僭称した家・名分のある家を狙い、将軍家は避ける
     const am = amityOf(s, clan, n); const scA = sc * (am >= 55 ? 1 + (am - 50) / 50 : 1); // 親しい家は狙いにくい（親密度100で2倍見送る）
     const scC = scA * (n === coal ? 0.35 : foes.has(n) ? 0.6 : 1); // 連合の標的は最優先、敵方の連合の家もその次に
     if (scC < best) { best = scC; target = n; }

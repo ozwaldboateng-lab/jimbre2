@@ -22,6 +22,8 @@ export interface Scenario {
   ranksFresh?: boolean; // 1560年の身分を使わず、ranks と能力から決め直す
   court?: Record<string, number>; // 開始時の官位の上書き
   treaties?: [string, string, number][]; // 開始時の同盟 [家, 家, 月数]
+  marriages?: [string, string][]; // 開始時の婚姻（第41段）
+  lords?: [string, string][]; // 開始時の従属 [従う家, 主家]（第41段）
   foes?: [string, string][]; // 仇（主・一門を討たれた家, 討った家）
   castleState?: Record<string, { ember?: number; chian?: number; oldOwner?: string }>; // 開始時の城の残り火・治安
   cast?: boolean; // 名簿の武将のうち moves に書いた者だけを出す（ほかはこの年にはもう亡い者）
@@ -37,6 +39,28 @@ export const SCENARIOS: Scenario[] = [
   {
     id: '1560', year: 1560, month: 6, title: '永禄三年 桶狭間の後',
     lede: '永禄三年六月。桶狭間で今川義元が討たれ、東海の均衡が崩れた。',
+    // 第41段: 三強（北条・大友・三好）の勢力圏のうち、実際には別の家が持っていた城を分け、本家に従う家として始める
+    clans: [
+      { id: 'koga_kubo', name: '古河公方', color: '#8f9e5a', prestige: 60 },
+      { id: 'chiba', name: '千葉', color: '#7da05a', prestige: 40 },
+      { id: 'ueda', name: '上田', color: '#6f8a4a', prestige: 25 },
+      { id: 'kamachi', name: '蒲池', color: '#9a8a5a', prestige: 35 },
+      { id: 'tachibana', name: '立花', color: '#a39050', prestige: 40 },
+      { id: 'awa_miyoshi', name: '阿波三好', color: '#6a8fb0', prestige: 55 },
+      { id: 'ataka', name: '安宅', color: '#5f86a8', prestige: 35 },
+      { id: 'matsunaga', name: '松永', color: '#4f6f96', prestige: 45 },
+    ],
+    owners: { koga: 'koga_kubo', motosakura: 'chiba', matsuyama_m: 'ueda', yanagawa_k: 'kamachi', tachibana: 'tachibana', shozui: 'awa_miyoshi', sumoto: 'ataka', shigisan: 'matsunaga' },
+    moves: {
+      ashikaga_yoshiuji: ['koga_kubo', 'koga'], chiba_tanetomi: ['chiba', 'motosakura'], chiba_kunitane: ['chiba', 'motosakura'], ueda_tomonao: ['ueda', 'matsuyama_m'],
+      kamachi_akimori: ['kamachi', 'yanagawa_k'], tachibana_akitoshi: ['tachibana', 'tachibana'], chikushi_hirokado: ['tachibana', 'tachibana'],
+      miyoshi_jikkyu: ['awa_miyoshi', 'shozui'], shinohara_nagafusa: ['awa_miyoshi', 'shozui'], miyoshi_yasunaga: ['awa_miyoshi', 'shozui'], ataka_fuyuyasu: ['ataka', 'sumoto'],
+      matsunaga_hisahide: ['matsunaga', 'shigisan'], matsunaga_hisamichi: ['matsunaga', 'shigisan'], takayama_tomoteru: ['matsunaga', 'shigisan'], takayama_ukon: ['matsunaga', 'shigisan'],
+    },
+    lords: [['koga_kubo', 'hojo'], ['chiba', 'hojo'], ['ueda', 'hojo'], ['kamachi', 'otomo'], ['tachibana', 'otomo'], ['awa_miyoshi', 'miyoshi'], ['ataka', 'miyoshi'], ['matsunaga', 'miyoshi']],
+    marriages: [['takeda', 'hojo'], ['hojo', 'imagawa'], ['takeda', 'imagawa']], // 甲相駿三国同盟
+    treaties: [['azai', 'asakura', 36]],
+    foes: [['imagawa', 'oda']], // 桶狭間: 今川は義元を討たれた
   },
   {
     id: '1552', year: 1552, month: 4, title: '天文二十一年 信長家督',
