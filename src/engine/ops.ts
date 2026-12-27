@@ -11,7 +11,7 @@ import { goodwill, initOn, onOf } from './on';
 import { pushScene } from './lines';
 import { graphDistances, HEXES } from './map';
 import * as R from './rules';
-import { addLog, clanCastles, learnCastle, clanName, garrisonMax, hostile, initialMorale, occupancy, rand , chron, pstats, castleKoku, humanClan } from './state';
+import { addLog, clanCastles, learnCastle, clanName, garrisonMax, hostile, initialMorale, occupancy, rand , chron, pstats, castleKoku, humanClan, lordOf } from './state';
 import { dropItems, seizeItems } from './money';
 import { presOf } from './court';
 import { dropIkkiLeader } from './ikki';
@@ -180,7 +180,7 @@ export function checkVictory(s: GameState) {
   if (s.over) return;
   if (!clanCastles(s, s.player).length) s.over = 'lose';
   else if (s.castles.every((c) => c.owner === s.player)
-    || !Object.values(s.clans).some((C) => C.id !== s.player && C.alive)) s.over = 'win'; // 全城を持つか、ほかの家が残っていなければ天下統一（国人衆の城が残っていてもよい）
+    || !Object.values(s.clans).some((C) => C.id !== s.player && C.alive && lordOf(s, C.id) !== s.player)) s.over = 'win'; // 第40段: 残る家がみな当家に従っていても天下統一 // 全城を持つか、ほかの家が残っていなければ天下統一（国人衆の城が残っていてもよい）
 }
 
 // 登用成功率（SPEC: clamp(0.4 + (登用側主将魅力 − 旧主家威信)/100, 0, 1)）

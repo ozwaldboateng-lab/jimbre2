@@ -5,7 +5,7 @@ import { initOn } from './on';
 import { enfeoffSurrendered } from './fronts';
 import { graphDistances } from './map';
 import { eliminateClan } from './ops';
-import { addLog, allied, clanArmies, clanCastles, clanName, noteClash, pairKey, rand, treatyOf , chron, pstats, amityOf, bumpAmity, AMITY, clanKoku, amityName, humanClan } from './state';
+import { addLog, allied, clanArmies, clanCastles, clanName, noteClash, pairKey, rand, treatyOf , chron, pstats, amityOf, bumpAmity, AMITY, clanKoku, amityName, humanClan, lordOf, vassalsOf, juzokuTie } from './state';
 import { clanIncome as clanIncomeOf, clanItems, equip, spareItem, transferItem, unequip as unequipItem } from './money';
 import * as R from './rules';
 import { presOf } from './court';
@@ -28,8 +28,8 @@ export const DIP = {
   MARRIAGE_PRESTIGE: 3,
 };
 
-export type DipKind = 'alliance' | 'marriage' | 'surrender';
-export const DIP_NAME: Record<DipKind, string> = { alliance: '同盟', marriage: '婚姻', surrender: '降伏勧告' };
+export type DipKind = 'alliance' | 'marriage' | 'surrender' | 'juzoku';
+export const DIP_NAME: Record<DipKind, string> = { alliance: '同盟', marriage: '婚姻', surrender: '降伏勧告', juzoku: '従属の勧め' };
 
 // 国力: 軍団の兵×士気 ＋ 城兵の半分
 export function clanPower(s: GameState, clan: string) {
@@ -57,10 +57,11 @@ export function evaluate(s: GameState, kind: DipKind, from: string, to: string, 
   return o;
 }
 function evaluateBase(s: GameState, kind: DipKind, from: string, to: string): Offer {
-  const cost = kind === 'alliance' ? DIP.ALLIANCE_COST : kind === 'marriage' ? DIP.MARRIAGE_COST : DIP.SURRENDER_COST;
+  const cost = kind === 'alliance' ? DIP.ALLIANCE_COST : kind === 'marriage' ? DIP.MARRIAGE_COST : kind === 'juzoku' ? R.JUZOKU.COST : DIP.SURRENDER_COST;
   const F = s.clans[from], T = s.clans[to];
   const no = (reason: string): Offer => ({ p: 0, ok: false, reason, cost });
   if (!T?.alive || from === to) return no('相手がいない');
+  if (kind === 'juzoku') { const w = juzokuBlock(s, from, to); if (w) return no(w); }
   if (kind === 'surrender' && (to === R.IKKI_CLAN || from === R.IKKI_CLAN)) return no(to === R.IKKI_CLAN ? '本願寺は武家に降らない（門徒が許さない）' : '本願寺は武家を従えない'); /* 第35段 */
   if (F.gold < cost) return no(`金${cost.toLocaleString()}貫が要る`);
   const tried = s.dipTried?.[`${from}|${to}`];
@@ -90,18 +91,23 @@ function evaluateBase(s: GameState, kind: DipKind, from: string, to: string): Of
     if (tr.kind === 'marriage') return no('すでに婚姻で結ばれている');
     if (s.turn - tr.start < DIP.MARRIAGE_AFTER) return no(`同盟から${DIP.MARRIAGE_AFTER}か月後から（あと${tr.start + DIP.MARRIAGE_AFTER - s.turn}か月）`);
     p = 0.45 + prestige + charm + (ratio > 1 ? 0.1 : 0);
+  } else if (kind === 'juzoku') {
+    if (ratio < R.JUZOKU.RATIO) return no(`国力が相手の${R.JUZOKU.RATIO}倍以上必要（今${ratio.toFixed(1)}倍）`);
+    const mb = meibun(s, from, to).ok, castles = clanCastles(s, to).length;
+    p = 0.1 + (ratio - R.JUZOKU.RATIO) * 0.06 + prestige * 1.5 + charm + (tr ? 0.1 : 0) + (recentWar ? 0.1 : 0) + (mb ? 0.1 : 0) - (castles > 3 ? 0.15 : 0);
   } else {
     if (!neighbors(s, from).has(to)) return no(`城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接している相手だけ`);
     const mb = meibun(s, from, to).ok; /* 名分があれば降る口実になる */
-    const need = mb ? R.KOSAN_MEIBUN.RATIO : DIP.SURRENDER_RATIO;
+    const vas = lordOf(s, to) === from && s.turn - (T.lordSince ?? s.turn) >= 24; /* 第40段: 長く従う家は取り込みやすい */
+    const need = vas ? 1.5 : mb ? R.KOSAN_MEIBUN.RATIO : DIP.SURRENDER_RATIO;
     if (ratio < need) return no(`国力が相手の${need}倍以上必要（今${ratio.toFixed(1)}倍${mb ? '' : '。名分があれば' + R.KOSAN_MEIBUN.RATIO + '倍'}）`);
     const castles = clanCastles(s, to).length;
-    p = 0.1 + (ratio - DIP.SURRENDER_RATIO) * 0.06 + prestige * 1.5 + (cha(s, from) - cha(s, to)) / 200 - (castles > 3 ? 0.1 : 0) + (tr?.kind === 'marriage' ? 0.15 : tr ? 0.05 : 0) - (recentWar ? 0 : 0.05) + (mb ? R.KOSAN_MEIBUN.P : -R.KOSAN_MEIBUN.SHISEN);
+    p = 0.1 + (ratio - DIP.SURRENDER_RATIO) * 0.06 + prestige * 1.5 + (cha(s, from) - cha(s, to)) / 200 - (castles > 3 ? 0.1 : 0) + (tr?.kind === 'marriage' ? 0.15 : tr ? 0.05 : 0) + (vas ? R.JUZOKU.SURRENDER_BONUS : 0) - (recentWar ? 0 : 0.05) + (mb ? R.KOSAN_MEIBUN.P : -R.KOSAN_MEIBUN.SHISEN);
   }
   if (s.clans[from].usurp || s.clans[to].usurp) p -= R.USURP_DIP; // 僭称した家とは結びにくい
   p -= shisenDip(s, from) + shisenDip(s, to); // 私戦を重ねる家とも
-  p += (amityOf(s, from, to) - AMITY.BASE) / (kind === 'surrender' ? 400 : 250); // 親密度（100で同盟+0.28・降伏+0.18）
-  return { p: Math.max(0.02, Math.min(kind === 'surrender' ? 0.8 : 0.9, p)), ok: true, reason: '', cost };
+  p += (amityOf(s, from, to) - AMITY.BASE) / (kind === 'surrender' || kind === 'juzoku' ? 400 : 250); // 親密度（100で同盟+0.28・降伏+0.18）
+  return { p: Math.max(0.02, Math.min(kind === 'surrender' || kind === 'juzoku' ? 0.8 : 0.9, p)), ok: true, reason: '', cost };
 }
 
 export function sign(s: GameState, a: string, b: string, kind: 'alliance' | 'marriage') {
@@ -114,6 +120,56 @@ export function sign(s: GameState, a: string, b: string, kind: 'alliance' | 'mar
   if (kind === 'marriage') for (const c of [a, b]) s.clans[c].prestige = Math.min(100, s.clans[c].prestige + DIP.MARRIAGE_PRESTIGE);
   if (s.clans[a].target === b) s.clans[a].target = null;
   if (s.clans[b].target === a) s.clans[b].target = null;
+}
+
+// ───────── 従属（第40段）─────────
+// 小さな家は強い家に従い、城と家を保つ。主家と従う家、同じ主家に従う家どうしは攻め合わず、領内を通れる（state.allied）
+const NO_JUZOKU = (c: string) => c === R.IKKI_CLAN || c === 'ashikaga';
+// from が to を従える話ができるか（できなければ、わけ）
+export function juzokuBlock(s: GameState, from: string, to: string): string | null {
+  if (NO_JUZOKU(to)) return to === R.IKKI_CLAN ? '本願寺は武家に従わない' : '将軍家は従えられない';
+  if (NO_JUZOKU(from)) return '武家を従える家ではない';
+  if (lordOf(s, from)) return `当家が${clanName(s, lordOf(s, from)!)}家に従っている`;
+  const l = lordOf(s, to);
+  if (l === from) return 'すでに当家に従っている';
+  if (l) return `${clanName(s, l)}家に従っている`;
+  if (vassalsOf(s, to).length) return '従えている家がある';
+  if (humanClan(s, to)) return '当家は従わない';
+  if (!neighbors(s, from).has(to)) return `城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接している相手だけ`;
+  return null;
+}
+export function becomeVassal(s: GameState, vassal: string, lord: string) {
+  const V = s.clans[vassal], L = s.clans[lord];
+  V.lord = lord; V.lordSince = s.turn;
+  for (const x of vassalsOf(s, vassal)) s.clans[x].lord = lord;
+  s.treaties = s.treaties.filter((t) => !((t.a === vassal && t.b === lord) || (t.a === lord && t.b === vassal)));
+  if (V.target === lord || (V.target && juzokuTie(s, vassal, V.target))) V.target = null;
+  if (L.target === vassal) L.target = null;
+  for (const [k, sg] of Object.entries(s.sieges ?? {})) { const own = s.castles[+k]?.owner; if (own && juzokuTie(s, sg.clan, own)) delete s.sieges![+k]; }
+  for (const k of s.coalitions ?? []) if (k.target === lord) k.members = k.members.filter((m) => m !== vassal);
+  const mine = vassal === s.player || lord === s.player;
+  addLog(s, `${V.name}家が${L.name}家に従った（従属）。`, 'info', mine);
+  if (lord === s.player) chron(s, `${V.name}家を従えた`);
+  if (vassal === s.player) chron(s, `${L.name}家に従った`);
+}
+// AI: 小さな家が大きな隣国に迫られると、自ら従属を願い出る（願う先は、いちばん強い隣国）
+async function aiSeekLord(s: GameState, clan: string): Promise<boolean> {
+  const C = s.clans[clan];
+  if (NO_JUZOKU(clan) || lordOf(s, clan) || vassalsOf(s, clan).length || clanCastles(s, clan).length > R.JUZOKU.SEEK_CASTLES) return false;
+  const myP = Math.max(1, clanPower(s, clan));
+  const near = [...neighbors(s, clan, 6)].filter((n) => s.clans[n]?.alive && !NO_JUZOKU(n) && !lordOf(s, n));
+  if (!near.some((n) => !allied(s, clan, n) && clanPower(s, n) >= myP * R.JUZOKU.SEEK_RATIO)) return false;
+  if (rand(s) > R.JUZOKU.SEEK_P) return false;
+  const cands = near.filter((n) => clanPower(s, n) >= myP * R.JUZOKU.SEEK_RATIO && neighbors(s, n).has(clan) && !juzokuBlock(s, n, clan));
+  if (!cands.length) return false;
+  const lord = cands.sort((x, y) => clanPower(s, y) + amityOf(s, clan, y) * 50 - clanPower(s, x) - amityOf(s, clan, x) * 50)[0];
+  if (humanClan(s, lord)) {
+    const yes = ask ? await ask(s, clan, 'juzoku') : false;
+    if (yes) becomeVassal(s, clan, lord); else addLog(s, `${C.name}家の従属の願いを退けた。`, 'info', true);
+    return true;
+  }
+  if (rand(s) < 0.8) becomeVassal(s, clan, lord);
+  return true;
 }
 
 // 降伏した勢力を吸収: 城・軍団・武将・捕虜がそのまま移る
@@ -166,6 +222,7 @@ export function propose(s: GameState, kind: DipKind, from: string, to: string, g
   // 応じれば名物は相手の家へ（降伏なら結局こちらに残る）
   const it = gift ? s.items?.[gift] : null;
   if (it && it.clan === from && kind !== 'surrender') { transferItem(s, it, to); addLog(s, `名物「${it.name}」を${clanName(s, to)}家に贈った。`, 'info', mine); }
+  if (kind === 'juzoku') { becomeVassal(s, to, from); return 'accepted'; }
   if (kind === 'surrender') { const mb = meibun(s, from, to); if (mb.ok) addLog(s, `${clanName(s, to)}家は「${mb.reasons[0]}」の名分に服し、面目を保って降った。`, 'info', mine); absorb(s, from, to); return 'accepted'; }
   sign(s, from, to, kind);
   addLog(s, kind === 'marriage' ? `${clanName(s, from)}家と${clanName(s, to)}家が婚姻を結んだ。` : `${clanName(s, from)}家と${clanName(s, to)}家が同盟を結んだ（${DIP.ALLIANCE_MONTHS}か月）。`, 'info', true);
@@ -204,14 +261,16 @@ export function setProposalHook(f: Ask | null) { ask = f; }
 export async function aiDiplomacy(s: GameState, clan: string) {
   const C = s.clans[clan];
   if (C.alive) aiGift(s, clan); // 贈り物は交渉とは別に（月に一度まで）
+  if (C.alive && await aiSeekLord(s, clan)) return; // 第40段: 迫られた小さな家は従属を願い出る
   if (!C.alive || rand(s) > 0.25) return;
   const near = [...neighbors(s, clan, 6)].filter((n) => s.clans[n].alive);
   const myP = clanPower(s, clan);
   // 0) 攻める相手がいなくなり1年戦がなければ、最も弱い盟友と手切れ
   const enemies = near.filter((n) => !allied(s, clan, n));
   const idle = s.turn - (C.lastWar ?? 0) >= 12;
-  if (!enemies.length && idle && near.length) {
-    const weakest = near.sort((x, y) => clanPower(s, x) - clanPower(s, y))[0];
+  const pact = near.filter((n) => !!treatyOf(s, clan, n)); // 手切れできる相手（従属の主従は手切れでなく、そむき・取り込みで動く）
+  if (!enemies.length && idle && pact.length) {
+    const weakest = pact.sort((x, y) => clanPower(s, x) - clanPower(s, y))[0];
     if (!humanClan(s, weakest) || rand(s) < 0.5) {
       if (clanPower(s, weakest) * 1.3 < myP) { breakTreaty(s, clan, weakest); C.target = weakest; return; }
     }
@@ -220,6 +279,7 @@ export async function aiDiplomacy(s: GameState, clan: string) {
   const weak = near.filter((n) => { if (humanClan(s, n) || allied(s, clan, n)) return false; const mb = meibun(s, clan, n).ok; return clanPower(s, n) * (mb ? R.KOSAN_MEIBUN.AI_POWER : 5) <= myP && clanCastles(s, n).length <= (mb ? R.KOSAN_MEIBUN.AI_CASTLES : 1); }); /* 名分があれば大きめの家にも勧める */
   if (s.turn > 12 && weak.length && rand(s) < 0.3) {
     const n = weak[Math.floor(rand(s) * weak.length)];
+    if (rand(s) < R.JUZOKU.OFFER_P) { const j = evaluate(s, 'juzoku', clan, n); if (j.ok && j.p >= 0.15) { propose(s, 'juzoku', clan, n); return; } } // 第40段: 滅ぼすより従える
     const o = evaluate(s, 'surrender', clan, n);
     if (o.ok && o.p >= 0.15) { propose(s, 'surrender', clan, n); return; }
   }

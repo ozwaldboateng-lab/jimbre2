@@ -114,6 +114,7 @@ export interface Clan {
   missionAsked?: number; // 宣教師が最後に訪ねたターン
   usurp?: boolean; // 官を自ら名乗った（僭称）
   splitFrom?: string; // 謀反・お家騒動で割れて出た元の家
+  lord?: string | null; lordSince?: number; // 従属（第40段）: 従う主家と、従った月
   heir?: string; regent?: string; will?: 'retainers' | 'land' | 'tenka'; // 跡継ぎ・後見役・遺言（指名しておけば家督が乱れにくい）
 }
 

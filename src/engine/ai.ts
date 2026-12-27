@@ -1,5 +1,5 @@
 // 勢力AI（SPEC: 攻勢/均衡/守勢、包囲・側面・城確保の評価、不利戦闘の回避、70%ローテーション）
-import { clanAshi, fieldTroops } from './state';
+import { clanAshi, fieldTroops, lordOf } from './state';
 import { aiTeraOk } from './tera';
 import { aiRihan } from './rihan';
 import { atWar, coalitionFoes, coalitionTarget } from './coalition';
@@ -115,13 +115,14 @@ export function decideStance(s: GameState, clan: string) {
   let target: string | null = null, best = Infinity;
   const coal = coalitionTarget(s, clan), foes = coalitionFoes(s, clan);
   for (const n of neighbors) {
-    const p = power(n);
+    const p = power(n) + (lordOf(s, n) ? power(lordOf(s, n)!) * 0.5 : 0); // 従う家は主家の後詰を見込む（第40段）
     // 官位の高い家は狙いにくい
     const sc = p / (own + 1) / (1 + clanCastles(s, n).reduce((t, k) => t + castleKoku(k), 0) / 400) / (1 - deterOf(s, n)) / (s.clans[n].usurp ? R.USURP_TARGET : 1) * (meibun(s, clan, n).ok ? 0.75 : 1) * (n === shogunClan(s) ? 4 : 1); // 僭称した家・名分のある家を狙い、将軍家は避ける
     const am = amityOf(s, clan, n); const scA = sc * (am >= 55 ? 1 + (am - 50) / 50 : 1); // 親しい家は狙いにくい（親密度100で2倍見送る）
     const scC = scA * (n === coal ? 0.35 : foes.has(n) ? 0.6 : 1); // 連合の標的は最優先、敵方の連合の家もその次に
     if (scC < best) { best = scC; target = n; }
   }
+  { const L = lordOf(s, clan), lt = L ? s.clans[L].target : null; if (lt && neighbors.has(lt)) target = lt; } // 従属（第40段）: 主家の敵が隣にいれば、それを攻める（軍役）
   c.target = target;
   // 自城周辺の敵兵力
   let threat = 0;

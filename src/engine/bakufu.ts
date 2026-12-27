@@ -7,7 +7,7 @@ import { holderOf } from './court';
 import { HEXES, PROVINCES } from './map';
 import { onOf } from './on';
 import * as R from './rules';
-import { addLog, castleAt, clanCastles, clanKoku, clanName, hostile, rand, humanClan } from './state';
+import { addLog, castleAt, clanCastles, clanKoku, clanName, hostile, rand, humanClan, lordOf } from './state';
 import { setGov, unsetGov } from './joshu';
 import type { Army, Castle, GameState, General } from './types';
 
@@ -90,6 +90,7 @@ export function onAttack(s: GameState, att: string, def: string | null, hex: num
   if (MEIBUN_COUNT.on) { MEIBUN_COUNT[m.ok ? 'ok' : 'no']++; for (const r of m.reasons) MEIBUN_COUNT.why[r.replace(/^.+家の救援$/, '救援').replace(/^.+守護$/, '守護').replace(/^.+の管内$/, '幕府の職の管内')] = (MEIBUN_COUNT.why[r.replace(/^.+家の救援$/, '救援').replace(/^.+守護$/, '守護').replace(/^.+の管内$/, '幕府の職の管内')] ?? 0) + 1; }
   B.aggr[`${att}|${def}`] = s.turn;
   markButteki(s, att, castleAt(s, hex)); /* 本願寺の城を攻めれば仏敵（第35段） */
+  { const L = lordOf(s, def); if (L && L !== att && !humanClan(s, L) && hostile(s, L, att)) s.clans[L].target = att; } /* 従う家を攻めれば、主家が後詰に来る（第40段） */
   const sh = shogunClan(s);
   if (def === sh || (sh && (s.treaties ?? []).some((t) => (t.a === sh && t.b === def) || (t.b === sh && t.a === def)))) bumpTrust(s, att, -R.TRUST_ATTACK_SHOGUN);
   if (m.reasons.includes('将軍の御内書')) bumpTrust(s, att, R.TRUST_ORDER_DONE);

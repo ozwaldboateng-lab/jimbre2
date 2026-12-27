@@ -23,7 +23,13 @@ export function treatyOf(s: GameState, a: string, b: string) {
   return s.treaties?.find((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a)) ?? null;
 }
 // 連合（檄で結んだ家）どうしも同盟と同じく攻め合わず、領内を通れる
-export const allied = (s: GameState, a: string | null, b: string | null) => !!a && !!b && a !== b && (!!treatyOf(s, a, b) || !!s.coalitions?.some((c) => c.members.includes(a) && c.members.includes(b)));
+// 従属（第40段）: 生きている主家（なければ null）。主家と従う家、同じ主家に従う家どうしは結ばれている
+export const lordOf = (s: GameState, clan: string | null | undefined) => { const l = clan ? s.clans[clan]?.lord : null; return l && s.clans[l]?.alive ? l : null; };
+export const juzokuTie = (s: GameState, a: string, b: string) => { const la = lordOf(s, a), lb = lordOf(s, b); return la === b || lb === a || (!!la && la === lb); };
+// 主家の同盟は従う家にも及ぶ（主家の盟友は従う家を攻めない）
+const lordPact = (s: GameState, a: string, b: string) => { const A = lordOf(s, a) ?? a, B = lordOf(s, b) ?? b; return (A !== a || B !== b) && A !== B && !!treatyOf(s, A, B); };
+export const vassalsOf = (s: GameState, lord: string) => Object.values(s.clans).filter((C) => C.alive && lordOf(s, C.id) === lord).map((C) => C.id);
+export const allied = (s: GameState, a: string | null, b: string | null) => !!a && !!b && a !== b && (!!treatyOf(s, a, b) || juzokuTie(s, a, b) || lordPact(s, a, b) || !!s.coalitions?.some((c) => c.members.includes(a) && c.members.includes(b)));
 // 自軍から見て敵か（国人衆の城は常に敵）
 export const hostile = (s: GameState, me: string, other: string | null) => other !== me && !allied(s, me, other);
 // 遊び手が自ら采配する家か（第21段）: 大名で遊ぶ当家だけ。武将で遊ぶでは主家（当家）の当主はAIなので、褒美・捕虜・城攻めの引き際・調略・檄・援軍・婚姻はほかの家と同じく自ら行う

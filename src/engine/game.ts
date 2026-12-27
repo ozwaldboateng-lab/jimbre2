@@ -1,4 +1,5 @@
 // ターン進行
+import { monthJuzoku } from './juzoku';
 import { azukariMonth } from './azukari';
 import { kuniMonth } from './kuni';
 import { rihanMonth, shadows } from './rihan';
@@ -56,6 +57,7 @@ export async function endTurn(s: GameState) {
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand(s) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   for (const c of order) { if (s.over) break; await aiDiplomacy(s, c); }
   if (s.hero && s.clans[s.player]?.alive) await aiDiplomacy(s, s.player); // 武将で遊ぶ: 当家（大名はAI）も外交する
+  monthJuzoku(s); // 従属の移ろい（第40段）
   await monthlyCoalitions(s); // 檄と連合（包囲網）
   for (const c of order) { if (s.over) break; await runClanAI(s, c); }
   fillGovernors(s); // 城主のいない城は作らない（空いた城に任じ、誰もいなければ城番）

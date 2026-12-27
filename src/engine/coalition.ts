@@ -4,7 +4,7 @@
 // 強くなりすぎた家（全国の石高の2割超え）には、周りの大きな家が自然に檄を出す（包囲網）。
 import { neighbors, clanPower } from './diplomacy';
 import * as R from './rules';
-import { addLog, chron, amityOf, bumpAmity, clanKoku, clanName, rand, treatyOf, humanClan } from './state';
+import { addLog, chron, amityOf, bumpAmity, clanKoku, clanName, rand, treatyOf, humanClan, juzokuTie } from './state';
 import type { GameState } from './types';
 
 export interface Coalition { id: number; leader: string; target: string; members: string[]; since: number; chief?: string }
@@ -50,7 +50,7 @@ export function gekiBlock(s: GameState, from: string, target: string): string | 
 // 檄を受け取る家（標的か盟主の近くの家）
 export function gekiCandidates(s: GameState, from: string, target: string): string[] {
   const near = new Set([...neighbors(s, target, R.hx(5)), ...neighbors(s, from, R.hx(4))]);
-  return [...near].filter((c) => c !== from && c !== target && s.clans[c]?.alive && !treatyOf(s, c, target) && !list(s).some((k) => k.target === target && k.members.includes(c)) && !sameCoalition(s, c, target));
+  return [...near].filter((c) => c !== from && c !== target && s.clans[c]?.alive && !treatyOf(s, c, target) && !juzokuTie(s, c, target) && !list(s).some((k) => k.target === target && k.members.includes(c)) && !sameCoalition(s, c, target));
 }
 // 応じる見込み
 export function gekiChance(s: GameState, cand: string, from: string, target: string): number {

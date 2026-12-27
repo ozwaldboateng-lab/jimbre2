@@ -49,6 +49,7 @@ import {
   mobilizeCap, fieldTroops,
   knowsCastle,
   amityOf, amityName, AMITY,
+  lordOf, vassalsOf as clanVassals,
 } from '../engine/state';
 import type { Army, BattleReport, BigEvent, Castle, Front, GameState, General, Item } from '../engine/types';
 import { openingOn, openTitleScreen, setOpeningOn, titleOpen } from './title';
@@ -914,7 +915,7 @@ function castleCard(c: Castle) {
   const shioki = mine && !st.over && shiokiPending(st).some((p) => p.castle === c.i) ? `<div class="est" style="margin-top:6px">仕置を決める（次の評定終了まで）</div><div class="actions">${shiokiButtons(st, c)}</div>` : '';
   const links = mine && !st.over ? `<div class="actions clinks"><button class="mini" data-act="open-tab" data-id="naisei:shiro">領内で</button><button class="mini" data-act="open-jindate" data-id="${c.i}">陣立て</button><button class="mini" data-act="open-fiefs">知行</button><button class="mini" data-act="open-tab" data-id="jinji:governors">城主</button>${ronin.length ? '<button class="mini" data-act="open-tab" data-id="jinji:jinzai">人材</button>' : ''}</div>` : '';
   const color = owner ? owner.color : '#7d735c';
-  const ownerLine = mine ? (f ? esc(frontName(st, f)) : '直轄') : c.tera ? '寺（僧兵が籠もる）' : `${esc(clanName(st, c.owner))}${c.owner ? '家' : '（国人衆）'}`;
+  const ownerLine = mine ? (f ? esc(frontName(st, f)) : '直轄') : c.tera ? '寺（僧兵が籠もる）' : `${esc(clanName(st, c.owner))}${c.owner ? '家' : '（国人衆）'}${lordOf(st, c.owner) ? `（${lordOf(st, c.owner) === st.player ? '当' : esc(clanName(st, lordOf(st, c.owner)))}家に従う）` : ''}`;
   const shugo = (() => { const h = bk(st).shugo[provName(c.hex)]; return h ? `${esc(clanName(st, h))}家が守護` : '守護は空き'; })();
   return `<div class="ph">${mon(c.name.replace(/城$|館$|御所$|御堂$/, ''), color)}<div><h2>${esc(c.name)}</h2><div class="sub">${kd.name}・${esc(FORT_NAME[fortOf(c)])}　${esc(PROVINCES[HEXES[c.hex].p].name)}　${ownerLine}</div></div></div>
     <div class="cgov">${gov ? `${face(gov.id, 32, 'face face-sm')}城主 ${mine ? nameLink(gov) : esc(gov.name)}` : mine ? '<span class="warn">城主不在（開発が半分）</span>' : `城主 ${NA}`}<span class="hint" style="margin:0 0 0 auto">${shugo}・守り×${castleDef(c).toFixed(1)}</span></div>
@@ -2253,12 +2254,13 @@ const TABS: Record<string, (st: GameState) => string> = {
       const ratio = myP / Math.max(1, clanPower(st, c.id));
       return `<tr><td><span class="swatch" style="background:${c.color}"></span> ${esc(c.name)}${near.has(c.id) ? '' : ' <span class="hint" style="margin:0">遠方</span>'}</td>
         <td>${c.leader ? nameLink(st.generals[c.leader]) : '—'}</td><td class="n">${clanCastles(st, c.id).length}</td><td class="n">${ratio.toFixed(1)}倍</td><td class="n">${c.prestige}</td><td>${courtOf(st, c.id) ? esc(courtName(st, c.id)) : '—'}</td><td>${relationLabel(st, c.id)}</td>
-        <td>${dipButton(st, 'alliance', c.id)} ${dipButton(st, 'marriage', c.id)} ${dipButton(st, 'surrender', c.id)}${t ? ` <button class="mini" data-act="dip-break" data-id="${c.id}">手切れ（威信−${t.kind === 'marriage' ? DIP.BREAK_MARRIAGE : DIP.BREAK_ALLIANCE}）</button>` : ''}</td></tr>`;
+        <td>${dipButton(st, 'alliance', c.id)} ${dipButton(st, 'marriage', c.id)} ${dipButton(st, 'juzoku', c.id)} ${dipButton(st, 'surrender', c.id)}${t ? ` <button class="mini" data-act="dip-break" data-id="${c.id}">手切れ（威信−${t.kind === 'marriage' ? DIP.BREAK_MARRIAGE : DIP.BREAK_ALLIANCE}）</button>` : ''}</td></tr>`;
     }).join('')}
     </tbody></table></div>
     ${hints([
       `同盟: 金${fmt(DIP.ALLIANCE_COST)}貫。${DIP.ALLIANCE_MONTHS}か月続く。相手が狙っている家・半年以内に戦った家とは結びにくい。相手の近くに強敵がいれば結びやすい。`,
       `婚姻: 金${fmt(DIP.MARRIAGE_COST)}貫。同盟${DIP.MARRIAGE_AFTER}か月後から。期限がなく、両家の威信+${DIP.MARRIAGE_PRESTIGE}。`,
+      `従属の勧め: 金${fmt(R.JUZOKU.COST)}貫。城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接し、国力が${R.JUZOKU.RATIO}倍以上の相手だけ。応じた家は城と家を保ったまま当家に従う（攻め合わず、領内を通れる。当家の同盟は従う家にも及ぶ）。従う家が攻められれば当家の敵になる。当家が弱れば背き、より強い隣国へ鞍替えすることもある。従って${R.JUZOKU.ABSORB_AFTER / 2}か月たてば、降伏勧告が通りやすい（国力1.5倍から）。残る家がみな当家に従えば天下統一。小さな家が自ら従属を願い出てくることもある。`,
       `降伏勧告: 金${fmt(DIP.SURRENDER_COST)}貫。城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接し、国力が${DIP.SURRENDER_RATIO}倍以上の相手だけ。応じれば城・軍団・武将・捕虜・蔵の物資がそのまま臣従する。婚姻相手は応じやすい。`,
       '手切れ: 同盟・婚姻を破る。威信を失い、その家とは半年は結び直しにくい。',
     ])}`;
@@ -2358,7 +2360,7 @@ const TABS: Record<string, (st: GameState) => string> = {
       <p class="hint" style="margin-top:0">数字は成功の見込み。断られると${DIP.COOLDOWN}か月は同じ家と交渉できない。押せない交渉は、押す（触れる）と理由が出る。</p>
       <div class="picker" style="margin:0 0 10px"><label for="sel-gift">名物を添える（成功率＋格×${R.ITEM_GIFT * 100}%。応じれば相手の家へ渡る。断られれば手元に残る）</label>
         <select id="sel-gift"><option value="">添えない</option>${clanItems(st, st.player).map((it) => `<option value="${it.id}" ${dipGift === it.id ? 'selected' : ''}>${esc(itemLabel(it))}　+${Math.round(it.grade * R.ITEM_GIFT * 100)}%${it.holder ? `（${esc(st.generals[it.holder].name)}が所持）` : ''}</option>`).join('')}</select></div>
-      <div class="actions dip-acts">${hostile(st, st.player, c.id) ? `<button class="act" data-act="ninja-at" data-id="${c.id}">この家に忍びを送る</button>` : ''}${dipButton(st, 'alliance', c.id, true)}${dipButton(st, 'marriage', c.id, true)}${dipButton(st, 'surrender', c.id, true)}${t ? `<button class="act" data-act="dip-break" data-id="${c.id}">手切れ（威信−${t.kind === 'marriage' ? DIP.BREAK_MARRIAGE : DIP.BREAK_ALLIANCE}）</button>` : ''}</div>
+      <div class="actions dip-acts">${hostile(st, st.player, c.id) ? `<button class="act" data-act="ninja-at" data-id="${c.id}">この家に忍びを送る</button>` : ''}${dipButton(st, 'alliance', c.id, true)}${dipButton(st, 'marriage', c.id, true)}${dipButton(st, 'juzoku', c.id, true)}${dipButton(st, 'surrender', c.id, true)}${t ? `<button class="act" data-act="dip-break" data-id="${c.id}">手切れ（威信−${t.kind === 'marriage' ? DIP.BREAK_MARRIAGE : DIP.BREAK_ALLIANCE}）</button>` : ''}</div>
       ${gekiSection(st, c.id)}
       ${(() => {
         const me2 = st.clans[st.player], am = amityOf(st, st.player, c.id), gb = giftBlock(st, st.player, c.id), rp = ricePrice(st);
@@ -2377,10 +2379,10 @@ const TABS: Record<string, (st: GameState) => string> = {
       return `<tr${mine ? ' class="me"' : x.id === dipFocus ? ' class="sel"' : ''}><td>${mine ? `<span class="swatch" style="background:${x.color}"></span> ${esc(x.name)}（当家）` : `<button class="linkish" data-act="dip-open" data-id="${x.id}"><span class="swatch" style="background:${x.color}"></span> ${esc(x.name)}</button>${near.has(x.id) ? '' : ' <span class="hint" style="margin:0">遠方</span>'}`}</td>
         <td>${x.leader ? nameLink(st.generals[x.leader]) : '—'}</td><td class="n">${clanCastles(st, x.id).length}</td><td class="n">${clanKoku(st, x.id).toFixed(1)}</td><td class="n">${fmt(clanTroops(st, x.id))}</td>
         <td class="n">${mine ? '—' : `${(myP / Math.max(1, clanPower(st, x.id))).toFixed(1)}倍`}</td><td class="n">${x.prestige}</td><td>${mine ? '—' : x.stance}</td><td>${!mine && x.target ? esc(clanName(st, x.target)) + (x.target === st.player ? '<span class="warn">（当家）</span>' : '') : '—'}</td><td>${mine ? '—' : (() => { const v = amityOf(st, st.player, x.id); return `<span class="${v >= 55 ? 'good' : v < 25 ? 'warn' : ''}" title="親密度 ${v}">${amityName(v)} ${v}</span>`; })()}</td><td>${mine ? '—' : relationLabel(st, x.id)}</td>
-        <td class="dip-cell">${mine ? '' : `${dipButton(st, 'alliance', x.id)}${dipButton(st, 'marriage', x.id)}${dipButton(st, 'surrender', x.id)}${(() => { const t = treatyOf(st, st.player, x.id); return t ? `<button class="mini" data-act="dip-break" data-id="${x.id}" title="同盟・婚姻を破る（威信−${t.kind === 'marriage' ? DIP.BREAK_MARRIAGE : DIP.BREAK_ALLIANCE}）">手切れ</button>` : ''; })()}`}</td></tr>`;
+        <td class="dip-cell">${mine ? '' : `${dipButton(st, 'alliance', x.id)}${dipButton(st, 'marriage', x.id)}${dipButton(st, 'juzoku', x.id)}${dipButton(st, 'surrender', x.id)}${(() => { const t = treatyOf(st, st.player, x.id); return t ? `<button class="mini" data-act="dip-break" data-id="${x.id}" title="同盟・婚姻を破る（威信−${t.kind === 'marriage' ? DIP.BREAK_MARRIAGE : DIP.BREAK_ALLIANCE}）">手切れ</button>` : ''; })()}`}</td></tr>`;
     };
     const shown = dipAll ? others : others.filter((x) => near.has(x.id) || treatyOf(st, st.player, x.id));
-    return `<p class="lede" style="margin-top:0">存続 ${others.length + 1}家。国人衆の城 ${st.castles.filter((x) => !x.owner).length}。全${domesticCount(st)}城の制圧か、ほかの家がすべて滅べば天下統一（国人衆の城は残っていてよい）。同盟・婚姻・降伏勧告はこの一覧から申し入れられる（数字は成功の見込み。押せないものは押す・触れると理由が出る）。家の名を押すと、その家の詳しい様子が開く。</p>
+    return `<p class="lede" style="margin-top:0">存続 ${others.length + 1}家。国人衆の城 ${st.castles.filter((x) => !x.owner).length}。全${domesticCount(st)}城の制圧か、ほかの家がすべて滅ぶか当家に従えば天下統一（国人衆の城は残っていてよい）。同盟・婚姻・従属の勧め・降伏勧告はこの一覧から申し入れられる（数字は成功の見込み。押せないものは押す・触れると理由が出る）。家の名を押すと、その家の詳しい様子が開く。</p>
     <div class="dip-cols${cardHtml ? ' has-focus' : ''}"><div class="dip-list">
     <div class="subtabs" role="group" aria-label="表示する家"><button type="button" data-act="dip-filter" data-id="near" aria-selected="${!dipAll}">近隣と盟友（${others.filter((x) => near.has(x.id) || treatyOf(st, st.player, x.id)).length}）</button><button type="button" data-act="dip-filter" data-id="all" aria-selected="${dipAll}">すべての家（${others.length}）</button></div>
     <div class="tbl-wrap"><table class="gaike-tbl"><thead><tr><th>勢力</th><th>当主</th><th class="n">城</th><th class="n">石高</th><th class="n">兵</th><th class="n">国力比</th><th class="n">威信</th><th>方針</th><th>主攻</th><th>親密</th><th>関係</th><th>交渉</th></tr></thead><tbody>
@@ -2390,13 +2392,14 @@ const TABS: Record<string, (st: GameState) => string> = {
     ${hints([
       `同盟: 金${fmt(DIP.ALLIANCE_COST)}貫。${DIP.ALLIANCE_MONTHS}か月のあいだ互いに攻められず、領内も通れる（城には入れない）。相手が狙っている家・半年以内に戦った家とは結びにくい。相手の近くに強敵がいれば結びやすい。`,
       `婚姻: 金${fmt(DIP.MARRIAGE_COST)}貫。同盟${DIP.MARRIAGE_AFTER}か月後から。期限がなく、両家の威信+${DIP.MARRIAGE_PRESTIGE}。`,
+      `従属の勧め: 金${fmt(R.JUZOKU.COST)}貫。城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接し、国力が${R.JUZOKU.RATIO}倍以上の相手だけ。応じた家は城と家を保ったまま当家に従う（攻め合わず、領内を通れる。当家の同盟は従う家にも及ぶ）。従う家が攻められれば当家の敵になる。当家が弱れば背き、より強い隣国へ鞍替えすることもある。従って${R.JUZOKU.ABSORB_AFTER / 2}か月たてば、降伏勧告が通りやすい（国力1.5倍から）。残る家がみな当家に従えば天下統一。小さな家が自ら従属を願い出てくることもある。`,
       `降伏勧告: 金${fmt(DIP.SURRENDER_COST)}貫。城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接し、国力が${DIP.SURRENDER_RATIO}倍以上の相手だけ。応じれば城・軍団・武将・捕虜・蔵の物資がそのまま臣従する。婚姻相手は応じやすい。`,
       `手切れ: 同盟・婚姻を破る。威信を失い、その家とは半年は結び直しにくい。断られると${DIP.COOLDOWN}か月は同じ家と交渉できない。`,
     ])}`;
   },
   clans: (st) => {
     const rows = Object.values(st.clans).filter((c) => c.alive).sort((a, b) => clanKoku(st, b.id) - clanKoku(st, a.id));
-    return `<p class="lede">存続 ${rows.length}家。国人衆の城 ${st.castles.filter((c) => !c.owner).length}。全${domesticCount(st)}城の制圧か、ほかの家がすべて滅べば天下統一（国人衆の城は残っていてよい）。</p>
+    return `<p class="lede">存続 ${rows.length}家。国人衆の城 ${st.castles.filter((c) => !c.owner).length}。全${domesticCount(st)}城の制圧か、ほかの家がすべて滅ぶか当家に従えば天下統一（国人衆の城は残っていてよい）。</p>
     <div class="tbl-wrap"><table><thead><tr><th>勢力</th><th>当主</th><th class="n">城</th><th class="n">石高</th><th class="n">兵</th><th class="n">威信</th><th>官位</th><th>方針</th><th>主攻</th><th>関係</th></tr></thead><tbody>
     ${rows.map((c) => `<tr${c.id === st.player ? ' class="me"' : ''}><td><span class="swatch" style="background:${c.color}"></span> ${esc(c.name)}</td><td>${c.leader ? nameLink(st.generals[c.leader]) : '—'}</td><td class="n">${clanCastles(st, c.id).length}</td><td class="n">${clanKoku(st, c.id).toFixed(1)}</td><td class="n">${fmt(clanTroops(st, c.id))}</td><td class="n">${c.prestige}</td><td>${courtOf(st, c.id) ? esc(courtName(st, c.id)) : '—'}</td><td>${c.id === st.player ? '—' : c.stance}</td><td>${c.id === st.player || !c.target ? '—' : esc(clanName(st, c.target))}</td><td>${c.id === st.player ? '—' : relationLabel(st, c.id)}</td></tr>`).join('')}
     </tbody></table></div>`;
@@ -2942,6 +2945,11 @@ function relationLabel(st: GameState, c: string) {
   const t = treatyOf(st, st.player, c);
   const tags: string[] = [];
   if (t) tags.push(t.kind === 'marriage' ? '<span class="pill good">婚姻</span>' : `<span class="pill good">同盟 残り${(t.until ?? 0) - st.turn}か月</span>`);
+  { const L = lordOf(st, c), C = st.clans[c]; /* 従属（第40段） */
+    if (L === st.player) tags.push(`<span class="pill good" title="当家と攻め合わず、領内を通れる。主家が弱れば背くことがある。${R.JUZOKU.ABSORB_AFTER / 2}か月たてば降伏勧告が通りやすい">当家に従う（${st.turn - (C.lordSince ?? st.turn)}か月）</span>`);
+    else if (L) tags.push(`<span class="pill">${esc(clanName(st, L))}家に従う</span>`);
+    const vs = clanVassals(st, c); if (vs.length) tags.push(`<span class="pill" title="${esc(vs.map((v) => clanName(st, v) + '家').join('・'))}">従える家 ${vs.length}</span>`);
+    if (lordOf(st, st.player) === c) tags.push('<span class="pill good">当家の主家</span>'); }
   if (sameCoalition(st, st.player, c)) tags.push('<span class="pill good">連合</span>');
   if (coalitionAgainst(st, c).some((k) => k.members.includes(st.player))) tags.push('<span class="pill warn">連合の敵</span>');
   if (coalitionAgainst(st, st.player).some((k) => k.members.includes(c))) tags.push('<span class="pill warn">当家を討つ連合</span>');
@@ -3034,7 +3042,7 @@ function askPlayer(st: GameState, from: string, kind: DipKind): Promise<boolean>
   const leader = c.leader ? st.generals[c.leader].name : '';
   return new Promise((resolve) => {
     askResolve = resolve;
-    openModal(`<h2 id="modal-title">${esc(c.name)}家より使者</h2>
+    openModal(`<h2 id="modal-title">${esc(c.name)}家より使者</h2>${kind === 'juzoku' ? `<p class="lede">${esc(c.name)}家が当家に従いたいと願い出ている（従属）。受ければ城と家を保ったまま当家に従い、攻め合わず、当家の敵を共に攻める。</p>` : ''}
       ${face(c.leader, 120, 'face face-lg')}${c.leader && cutinOn() && (kind === 'alliance' || kind === 'marriage') ? `<p class="pitch-big">「${esc(lineFor(st, st.generals[c.leader], kind === 'marriage' ? 'envoyMarriage' : 'envoyAlliance').text)}」</p>` : ''}<p class="lede">${esc(leader)}より${DIP_NAME[kind]}の申し入れ。${DIP.ALLIANCE_MONTHS}か月のあいだ互いに攻めず、領内の通行を認め合う。</p>
       <dl class="kv"><dt>城</dt><dd>${clanCastles(st, from).length}</dd><dt>国力比</dt><dd>${(clanPower(st, st.player) / Math.max(1, clanPower(st, from))).toFixed(1)}倍（自家／相手）</dd><dt>威信</dt><dd>${c.prestige}</dd></dl>
       <div class="actions"><button class="act primary" data-act="ask-yes">受ける</button><button class="act" data-act="ask-no">断る</button></div>`, false);
@@ -3602,9 +3610,9 @@ function onModalClick(e: Event) {
     const gift = btn.dataset.gift ? dipGift : null;
     const r = propose(st, kind, st.player, id, gift);
     if (r === 'accepted' && st.events?.length && eventsOn()) { if (dipGift && st.items[dipGift]?.clan !== st.player) dipGift = null; refresh(); playEvents(st, () => { toast(kind === 'surrender' ? `${name}家が降った！` : `${name}家と${DIP_NAME[kind]}を結んだ`); afterAction(); if (!st.over) openMenu(); }); return; } // 降伏の場面を見せてから天下統一を確かめる（同時に流すとエンディングが消える） // 降伏・同盟・婚姻が成れば、その場で場面を
-    if (r) cutin(st, lead, (kind === 'surrender' ? 'surrender' : kind === 'marriage' ? 'marriage' : 'alliance') + (r === 'accepted' ? 'Yes' : 'No') as Scene, { foe: name });
+    if (r) cutin(st, lead, (kind === 'surrender' || kind === 'juzoku' ? 'surrender' : kind === 'marriage' ? 'marriage' : 'alliance') + (r === 'accepted' ? 'Yes' : 'No') as Scene, { foe: name });
     if (dipGift && st.items[dipGift]?.clan !== st.player) dipGift = null;
-    toast(r === 'accepted' ? (kind === 'surrender' ? `${name}家が降った！` : `${name}家と${DIP_NAME[kind]}を結んだ`) : `${name}家は${DIP_NAME[kind]}を退けた`);
+    toast(r === 'accepted' ? (kind === 'surrender' ? `${name}家が降った！` : kind === 'juzoku' ? `${name}家が当家に従った` : `${name}家と${DIP_NAME[kind]}を結んだ`) : `${name}家は${DIP_NAME[kind]}を退けた`);
     afterAction(); refresh();
     if (!st.over) openMenu();
     return;
