@@ -42,7 +42,12 @@ await p.click('#modal-close').catch(() => {}); await p.waitForTimeout(150);
 // 月を越して、担い手の工作が進む（記録に出る）
 await p.evaluate(() => { const s = window.__sengoku.state; const t = Object.values(s.generals).find((g) => g.clan && g.clan !== 'oda' && g.status === 'governor' && !g.kin); const w = Object.values(s.generals).filter((g) => g.clan === 'oda' && g.status === 'free').sort((a, b) => b.int - a.int)[0]; if (t && w) w.rihanW = { target: t.id, how: 'ryugen', clan: 'oda', since: s.turn - 1 }; });
 await p.click('#btn-end'); await p.waitForTimeout(800);
-await p.waitForFunction(() => !document.getElementById('btn-end')?.hasAttribute('disabled'), null, { timeout: 120000 }).catch(() => {});
+// 月の処理の途中で他家の使者（同盟・従属の申し入れなど）が来れば断って進める（AIの申し入れは運しだいで来る）
+for (const t0 = Date.now(); Date.now() - t0 < 180000;) {
+  const no = await p.$('#modal:not([hidden]) [data-act="ask-no"]'); if (no) { await no.click().catch(() => {}); await p.waitForTimeout(300); continue; }
+  if (await p.evaluate(() => window.__sengoku.state.turn > 1 && !document.getElementById('btn-end')?.hasAttribute('disabled'))) break;
+  await p.waitForTimeout(500);
+}
 const logs = await p.evaluate(() => window.__sengoku.state.log.filter((l) => /流言|贈り物|旧縁/.test(l.text)).slice(-3).map((l) => l.text));
 console.log('月の工作:', logs.join(' ／ ').slice(0, 300)); if (!logs.length) errors.push('月を越しても工作が進まない');
 console.log('errors', errors);
