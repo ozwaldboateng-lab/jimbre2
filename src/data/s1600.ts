@@ -79,7 +79,7 @@ const generals: [GeneralDef, number][] = [
   G('hiratsuka_tamehiro', '平塚為広', 'otani', 74, 60, 66, 62, 'ono', 1557),
   G('akashi_takenori', '明石全登', 'urakami', 76, 66, 74, 72, 'tenjinyama', 1566),
   G('mori_hidemoto', '毛利秀元', 'mori', 70, 66, 72, 64, 'katsuyama', 1579),
-  G('kobayakawa_hidekane', '小早川秀包', 'mori', 70, 62, 68, 66, 'konomine', 1567),
+  G('kobayakawa_hidekane', '小早川秀包', 'mori', 78, 72, 74, 66, 'konomine', 1567),
   G('kobayakawa_hideaki', '小早川秀秋', 'kobayakawa', 50, 44, 56, 48, 'tachibana', 1582),
   G('inaba_masanari', '稲葉正成', 'kobayakawa', 66, 66, 64, 56, 'tachibana', 1571),
   G('hiraoka_yorikatsu', '平岡頼勝', 'kobayakawa', 62, 64, 60, 54, 'tachibana', 1560),
