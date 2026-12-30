@@ -44,6 +44,10 @@ export function neighbors(s: GameState, clan: string, range = DIP.NEIGHBOR_RANGE
 }
 
 const cha = (s: GameState, clan: string) => { const l = s.clans[clan].leader; return l ? s.generals[l].cha : 50; };
+const lea = (s: GameState, clan: string) => { const l = s.clans[clan]?.leader; return l ? s.generals[l].lea : 50; };
+// 第44段: 当主の腕（統率と魅力の平均）。小さな家が従う先を選ぶときの重み（70で1倍、90で1.4倍）
+export const lordMerit = (s: GameState, clan: string) => Math.max(0.6, 1 + ((lea(s, clan) + cha(s, clan)) / 2 - 70) * R.MEISHO.LORD_W);
+const meisho = (s: GameState, clan: string) => { const l = s.clans[clan].leader; return !!l && (s.generals[l].int + s.generals[l].lea) / 2 >= R.MEISHO.NO_SEEK; };
 
 export interface Offer { p: number; ok: boolean; reason: string; cost: number; }
 
@@ -94,7 +98,7 @@ function evaluateBase(s: GameState, kind: DipKind, from: string, to: string): Of
   } else if (kind === 'juzoku') {
     if (ratio < R.JUZOKU.RATIO) return no(`国力が相手の${R.JUZOKU.RATIO}倍以上必要（今${ratio.toFixed(1)}倍）`);
     const mb = meibun(s, from, to).ok, castles = clanCastles(s, to).length;
-    p = 0.1 + (ratio - R.JUZOKU.RATIO) * 0.06 + prestige * 1.5 + charm + (tr ? 0.1 : 0) + (recentWar ? 0.1 : 0) + (mb ? 0.1 : 0) - (castles > 3 ? 0.15 : 0);
+    p = 0.1 + (ratio - R.JUZOKU.RATIO) * 0.06 + prestige * 1.5 + charm + (lea(s, from) - 50) / 300 /* 第44段: 統率の高い当主に従いやすい */ + (tr ? 0.1 : 0) + (recentWar ? 0.1 : 0) + (mb ? 0.1 : 0) - (castles > 3 ? 0.15 : 0);
   } else {
     if (!neighbors(s, from).has(to)) return no(`城が${DIP.NEIGHBOR_RANGE}ヘックス以内で接している相手だけ`);
     const mb = meibun(s, from, to).ok; /* 名分があれば降る口実になる */
@@ -155,14 +159,14 @@ export function becomeVassal(s: GameState, vassal: string, lord: string) {
 // AI: 小さな家が大きな隣国に迫られると、自ら従属を願い出る（願う先は、いちばん強い隣国）
 async function aiSeekLord(s: GameState, clan: string): Promise<boolean> {
   const C = s.clans[clan];
-  if (NO_JUZOKU(clan) || lordOf(s, clan) || vassalsOf(s, clan).length || clanCastles(s, clan).length > R.JUZOKU.SEEK_CASTLES) return false;
+  if (NO_JUZOKU(clan) || lordOf(s, clan) || vassalsOf(s, clan).length || clanCastles(s, clan).length > R.JUZOKU.SEEK_CASTLES || meisho(s, clan)) return false; // 第44段: 名将は自分から従属を願い出ない
   const myP = Math.max(1, clanPower(s, clan));
   const near = [...neighbors(s, clan, 6)].filter((n) => s.clans[n]?.alive && !NO_JUZOKU(n) && !lordOf(s, n));
   if (!near.some((n) => !allied(s, clan, n) && clanPower(s, n) >= myP * R.JUZOKU.SEEK_RATIO)) return false;
   if (rand(s) > R.JUZOKU.SEEK_P) return false;
   const cands = near.filter((n) => clanPower(s, n) >= myP * R.JUZOKU.SEEK_RATIO && neighbors(s, n).has(clan) && !juzokuBlock(s, n, clan));
   if (!cands.length) return false;
-  const lord = cands.sort((x, y) => clanPower(s, y) + amityOf(s, clan, y) * 50 - clanPower(s, x) - amityOf(s, clan, x) * 50)[0];
+  const lord = cands.sort((x, y) => clanPower(s, y) * lordMerit(s, y) + amityOf(s, clan, y) * 50 - clanPower(s, x) * lordMerit(s, x) - amityOf(s, clan, x) * 50)[0]; // 第44段: 当主の腕も見る
   if (humanClan(s, lord)) {
     const yes = ask ? await ask(s, clan, 'juzoku') : false;
     if (yes) becomeVassal(s, clan, lord); else addLog(s, `${C.name}家の従属の願いを退けた。`, 'info', true);

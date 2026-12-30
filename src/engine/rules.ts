@@ -472,6 +472,10 @@ export const flareSize = (ember: number, koku: number) => Math.round((ember * 25
 export const HEIR_DESIGNATED = 0.5; // 指名した跡継ぎなら威信・治安の下がりを半分に
 export const WILL = { retainers: 8, land: 8, tenka: 5 }; // 遺言: 家臣の恩・全城の治安・威信
 export const WILL_NAME = { retainers: '家臣を大事にせよ', land: '領国を固めよ', tenka: '天下を目指せ' } as const;
+// 第44段 大きな家の代替わり: 城がこれ以上ある家の当主が死ぬと、心の離れた宿老の城主が城ごと離れることがある（AIの家だけ）
+export const DAIKE = { CASTLES: 10, P: 0.12, P_PER: 0.01, P_MAX: 0.3, ON: 60, MAX: 2, DESIGNATED: 0.5 };
+// 第44段 名将の家: 当主の（知略＋統率）÷2 がこれ以上（1560年で15家ほど）なら従属を自分から願い出ない。従う先を選ぶときの当主の腕の重み
+export const MEISHO = { NO_SEEK: 80, LORD_W: 0.02 };
 export const ODOSO_GAP = 25; // 跡継ぎより（魅力＋統率）がこれだけ高い一門がいると、お家騒動のおそれ
 export const odosoChance = (regentCha: number) => Math.max(0.05, 0.35 - regentCha / 300);
 

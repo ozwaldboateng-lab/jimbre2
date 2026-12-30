@@ -38,6 +38,7 @@ export function afterSuccession(s: GameState, C: Clan, prev: General | null, pic
   const regent = regentOf(s, C) ?? Object.values(s.generals).filter((g) => usable(s, g, C.id) && g.status !== 'young' && g.id !== pick.id && (g.kin || g.rank === 0)).sort((a, b) => b.cha - a.cha)[0];
   C.regent = undefined;
   if (C.id === s.player) (s.events ??= []).push({ kind: 'katoku', clan: C.id, old: prev?.id ?? null, heir: pick.id, will: designated && C.will ? C.will : null, regent: regent?.id ?? null, young: pick.genpuku !== undefined || (pick.born !== undefined && s.year - pick.born < 18) });
+  daikeSplit(s, C, pick, designated); // 第44段
   // お家騒動: 跡継ぎが幼いか頼りなく、はるかに人望のある一門がいる
   const weak = pick.genpuku !== undefined || (pick.born !== undefined && s.year - pick.born < 18) || worth(pick) < 110;
   if (!weak) return;
@@ -53,4 +54,26 @@ export function afterSuccession(s: GameState, C: Clan, prev: General | null, pic
   const seat = s.castles[castles[0]]?.id ?? null;
   const nid = splitClan(s, rival, C.id, castles, armies, 'お家騒動で家を割った');
   if (C.id === s.player) (s.events ??= []).push({ kind: 'rebel', leader: rival.id, clan: nid ?? '', name: nid ? s.clans[nid].name : '', castles: castles.length, seat, why: 'odoso', heir: pick.id });
+}
+
+// 第44段 大きな家の代替わり: 城の多い家の当主が死ぬと、心の離れた宿老の城主が城ごと離れて独り立ちすることがある（三好長慶の死後のように）。
+// 家中の柱が倒れれば、恩でつながっていた家臣は新しい当主に従うとは限らない。AIの家だけ（遊び手の家は離反・お家騒動の仕組みで足りる）
+function daikeSplit(s: GameState, C: Clan, pick: General, designated: boolean) {
+  const D = R.DAIKE, n = clanCastles(s, C.id).length;
+  if (n < D.CASTLES || C.id === s.player || C.id === R.IKKI_CLAN) return;
+  const p = Math.min(D.P_MAX, D.P + (n - D.CASTLES) * D.P_PER) * (designated ? D.DESIGNATED : 1);
+  const govs = s.castles.filter((c) => c.owner === C.id && c.governor).map((c) => s.generals[c.governor!])
+    .filter((g, i, a) => usable(s, g, C.id) && a.indexOf(g) === i && !g.kin && g.id !== pick.id && g.status !== 'young' && onOf(g) < D.ON)
+    .sort((a, b) => onOf(a) - onOf(b));
+  let done = 0;
+  for (const g of govs) {
+    if (done >= D.MAX || clanCastles(s, C.id).length <= 2) break;
+    if (rand(s) >= p) continue;
+    const castles = s.castles.filter((c) => c.owner === C.id && c.governor === g.id).map((c) => c.i);
+    if (!castles.length) continue;
+    const armies = clanArmies(s, C.id).filter((a) => a.main === g.id);
+    addLog(s, `${C.name}家の${g.name}が、${pick.name}の家督を機に離れ、独り立ちした。`, 'death', true);
+    splitClan(s, g, C.id, castles, armies, '主家の代替わりで離れた');
+    done++;
+  }
 }

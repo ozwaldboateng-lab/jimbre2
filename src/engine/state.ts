@@ -25,7 +25,7 @@ export function treatyOf(s: GameState, a: string, b: string) {
 // 連合（檄で結んだ家）どうしも同盟と同じく攻め合わず、領内を通れる
 // 従属（第40段）: 生きている主家（なければ null）。主家と従う家、同じ主家に従う家どうしは結ばれている
 export const lordOf = (s: GameState, clan: string | null | undefined) => { const l = clan ? s.clans[clan]?.lord : null; return l && s.clans[l]?.alive ? l : null; };
-export const juzokuTie = (s: GameState, a: string, b: string) => { const la = lordOf(s, a), lb = lordOf(s, b); return la === b || lb === a || (!!la && la === lb); };
+export const juzokuTie = (s: GameState, a: string, b: string) => { const la = lordOf(s, a), lb = lordOf(s, b); return la === b || lb === a; }; // 第44段: 同じ主家に従う家どうしは争える（国人どうしの争い）
 // 主家の同盟は従う家にも及ぶ（主家の盟友は従う家を攻めない）
 const lordPact = (s: GameState, a: string, b: string) => { const A = lordOf(s, a) ?? a, B = lordOf(s, b) ?? b; return (A !== a || B !== b) && A !== B && !!treatyOf(s, A, B); };
 export const vassalsOf = (s: GameState, lord: string) => Object.values(s.clans).filter((C) => C.alive && lordOf(s, C.id) === lord).map((C) => C.id);

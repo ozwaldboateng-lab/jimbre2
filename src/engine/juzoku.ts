@@ -1,5 +1,5 @@
 // 従属（第40段）: 月ごとの主従の移ろい。主家が滅べば独り立ち、主家が弱れば背き、より強い隣国へ鞍替えし、長く従えばAIの主家は取り込む
-import { absorb, clanPower, neighbors } from './diplomacy';
+import { absorb, clanPower, lordMerit, neighbors } from './diplomacy';
 import { addLog, chron, humanClan, lordOf, vassalsOf, rand, pairKey } from './state';
 import * as R from './rules';
 import type { GameState } from './types';
@@ -24,9 +24,9 @@ export function monthJuzoku(s: GameState) {
       continue;
     }
     // 鞍替え: 主家の倍の力を持つ隣国があれば、そちらへ付く
-    const alt = [...neighbors(s, C.id)].filter((n) => n !== L && s.clans[n]?.alive && !lordOf(s, n) && n !== R.IKKI_CLAN && n !== 'ashikaga' && !vassalsOf(s, C.id).length && clanPower(s, n) >= pl * J.SWITCH_RATIO);
+    const alt = [...neighbors(s, C.id)].filter((n) => n !== L && s.clans[n]?.alive && !lordOf(s, n) && n !== R.IKKI_CLAN && n !== 'ashikaga' && !vassalsOf(s, C.id).length && clanPower(s, n) * lordMerit(s, n) >= pl * lordMerit(s, L) * J.SWITCH_RATIO); // 第44段: 当主の腕も見る
     if (alt.length && rand(s) < J.SWITCH_P) {
-      const n = alt.sort((x, y) => clanPower(s, y) - clanPower(s, x))[0];
+      const n = alt.sort((x, y) => clanPower(s, y) * lordMerit(s, y) - clanPower(s, x) * lordMerit(s, x))[0];
       C.lord = n; C.lordSince = s.turn;
       if (!humanClan(s, L)) s.clans[L].target = C.id;
       addLog(s, `${C.name}家が${s.clans[L].name}家を離れ、${s.clans[n].name}家に従った（鞍替え）。`, 'info', mine(L) || n === s.player);
