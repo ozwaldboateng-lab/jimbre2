@@ -99,7 +99,7 @@ export const GENERALS: GeneralDef[] = [
   ['ihara_tadatane', '庵原忠胤', 'imagawa', 66, 58, 62, 56, 'sunpu'],
   ['kuzuyama_ujimoto', '葛山氏元', 'imagawa', 60, 62, 58, 54, 'sunpu'],
   // 松平
-  ['tokugawa_ieyasu', '松平元康', 'matsudaira', 78, 90, 88, 86, 'okazaki'],
+  ['tokugawa_ieyasu', '松平元康', 'matsudaira', 85, 90, 88, 86, 'okazaki'],
   ['sakai_tadatsugu', '酒井忠次', 'matsudaira', 76, 76, 82, 74, 'okazaki'],
   ['ishikawa_kazumasa', '石川数正', 'matsudaira', 64, 82, 70, 70, 'okazaki'],
   ['okubo_tadayo', '大久保忠世', 'matsudaira', 78, 64, 74, 70, 'okazaki'],
@@ -114,7 +114,7 @@ export const GENERALS: GeneralDef[] = [
   // 遠山
   ['toyama_kageto', '遠山景任', 'toyama', 60, 58, 60, 56, 'iwamura'],
   // 武田
-  ['takeda_shingen', '武田信玄', 'takeda', 80, 92, 95, 86, 'tsutsujigasaki'],
+  ['takeda_shingen', '武田信玄', 'takeda', 87, 92, 95, 86, 'tsutsujigasaki'],
   ['takeda_nobushige', '武田信繁', 'takeda', 80, 82, 84, 86, 'tsutsujigasaki'],
   ['yamamoto_kansuke', '山本勘助', 'takeda', 60, 90, 78, 70, 'tsutsujigasaki'],
   ['baba_nobuharu', '馬場信房', 'takeda', 88, 76, 86, 74, 'fukashi'],
