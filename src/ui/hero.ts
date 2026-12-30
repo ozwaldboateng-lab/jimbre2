@@ -1127,7 +1127,12 @@ async function advance() {
     if (!am.duel && !say?.offer) { const v = RAI.visitEvent(st, H.townsfolk(st, st.hero!.town), () => Math.random()); if (v) say = { who: v.gid, line: RAI.visitLine(st, v), text: RAI.visitText(st, v), hold: true, offer: true }; } // 来客（寄子・家臣・ほかの武将）
     if (am.duel) { const f = st.generals[am.duel]; say = { who: f.id, line: `そこな武者、名のある者と見た。${f.name}、一騎討ちを所望する！`, text: `敵将${f.name}（武勇${f.bra}）が一騎討ちを挑んできた。受ければ二人だけの盤（道場破りと同じ一対一）で決着をつける（あなたの武勇${H.heroOf(st)!.bra}）。`, hold: true, offer: true }; }
   }
-  if (prior) { if (say !== prior && say) NQ.hold({ k: 'say', say }); say = { ...prior, hold: true }; } // 結果を閉じてから、月の報告、そのあと翌月の知らせ
+  if (prior) { // 下旬の行いの結果は、月の報告の頭に載せて報告をすぐ出す（結果の窓を閉じるまで報告を待たせると、次に選んだ行いが報告に置き換わり、選び直しになっていた）
+    if (say !== prior && say) NQ.hold({ k: 'say', say });
+    const who = prior.who ? st.generals[prior.who]?.name : null;
+    lines.unshift(`【${H.JUN_NAME[H.HERO.JUN - 1]}】${who && prior.line ? `${who}「${prior.line}」` : ''}${prior.text}`);
+    say = { ...prior, hold: false };
+  }
   const held = !!say?.hold;
   if (lines.length) { if (held) NQ.hold({ k: 'report', lines: [...new Set(lines)] }); else report = [...new Set(lines)]; }
   // 城下に着いたら、城下の画面へ戻る
