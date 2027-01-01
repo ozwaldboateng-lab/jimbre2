@@ -8,6 +8,7 @@ import { NEIGHBORS, hexDist } from './map';
 import { formArmy, removeArmy } from './ops';
 import { spotFor } from './jinbure';
 import { besieged } from './economy';
+import { clanPower } from './diplomacy';
 import { SEI, MEI } from './hitode';
 import * as R from './rules';
 import { addLog, amityOf, castleAt, clanArmies, clanCastles, clanName, garrisonMax, hostile, maxTroops, rand } from './state';
@@ -18,7 +19,7 @@ export const DOIN = {
   SOU_MONTHS: 6, SOU_REST: 12, SOU_REFILL: 1.5,
   WARI_KEEP: 0.5, WARI_REST: 3, WARI_CHIAN: 2, WARI_MIN: 200,
   YOHEI_MONTHS: 6, YOHEI_MAX: 2, YOHEI_AI_MAX: 1, YOHEI_AI_GOLD: 20000,
-  SAIKA_AMITY: 25, AI_SOU: 0.12, AI_YOHEI: 0.15, AI_WARI: 1,
+  SAIKA_AMITY: 25, AI_SOU: 0.12, AI_SOU_RATIO: [0.5, 2] as [number, number], /* 第45段: AIの総動員は、狙う家との国力比（自家÷相手）がこの間の大一番だけ */ AI_YOHEI: 0.15, AI_WARI: 1,
 };
 export type Band = 'saika' | 'ronin' | 'negoro';
 export const BAND: Record<Band, { name: string; troops: number; guns: number; hire: number; wage: number; drill: number }> = {
@@ -165,8 +166,10 @@ export function aiDoin(s: GameState, clan: string) {
   const fighting = K.stance === '攻勢' && !!K.target;
   const cs = clanCastles(s, clan); if (!cs.length) return;
   const avgChian = cs.reduce((t, c) => t + c.chian, 0) / cs.length;
-  // 総動員: 攻勢で狙う家があり、治安と兵糧に余裕があれば、時々
-  if (fighting && avgChian >= 55 && !soudoinBlock(s, clan) && rand(s) < DOIN.AI_SOU) soudoin(s, clan);
+  // 総動員: 攻勢で狙う家があり、治安に余裕があり、相手と国力が拮抗している大一番なら、時々（第45段。弱い相手には要らず、はるかに強い相手には焼け石に水）
+  const ratio = fighting && s.clans[K.target!]?.alive ? clanPower(s, clan) / Math.max(1, clanPower(s, K.target!)) : 0;
+  const daiichi = ratio >= DOIN.AI_SOU_RATIO[0] && ratio <= DOIN.AI_SOU_RATIO[1];
+  if (fighting && daiichi && avgChian >= 55 && !soudoinBlock(s, clan) && rand(s) < DOIN.AI_SOU) soudoin(s, clan);
   // 傭兵: 攻勢で金が余っていれば、狙う家に近い城で（一組まで）
   if (fighting && yoheiArmies(s, clan).length < DOIN.YOHEI_AI_MAX && rand(s) < DOIN.AI_YOHEI) {
     const foe = clanCastles(s, K.target!);
