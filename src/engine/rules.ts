@@ -475,6 +475,8 @@ export const WILL_NAME = { retainers: '家臣を大事にせよ', land: '領国�
 // 第44段 大きな家の代替わり: 城がこれ以上ある家の当主が死ぬと、心の離れた宿老の城主が城ごと離れることがある（AIの家だけ）
 export const DAIKE = { CASTLES: 10, P: 0.12, P_PER: 0.01, P_MAX: 0.3, ON: 60, MAX: 2, DESIGNATED: 0.5 };
 // 第44段 名将の家: 当主の（知略＋統率）÷2 がこれ以上（1560年で15家ほど）なら従属を自分から願い出ない。従う先を選ぶときの当主の腕の重み
+/* 第46段: 落ちそうな自城へ戻る。敵がR（km換算のヘックス、hx）以内に城の守り（城兵×城の固さ）を超えて迫り、部隊がRANGE以内にいて、戻れば敵の MIN_SHARE 以上の力になるとき */
+export const AI_DEFEND = { R: 2, RANGE: 5, MIN_SHARE: 0.5 };
 export const MEISHO = { NO_SEEK: 80, LORD_W: 0.02 };
 export const ODOSO_GAP = 25; // 跡継ぎより（魅力＋統率）がこれだけ高い一門がいると、お家騒動のおそれ
 export const odosoChance = (regentCha: number) => Math.max(0.05, 0.35 - regentCha / 300);

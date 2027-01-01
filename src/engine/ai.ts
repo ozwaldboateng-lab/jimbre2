@@ -223,6 +223,12 @@ export function chooseGoal(s: GameState, a: Army, stance: string, net: SupplyNet
   if (a.routed || a.troops < d.rotation * a.departTroops || a.morale < 0.75) {
     return own.reduce((b, c) => (dist[c.hex] < dist[b.hex] ? c : b)).hex;
   }
+  // 第46段: 城兵だけでは落ちる自城に敵が迫っていれば、攻めの最中でも戻って守る（遠征中に本城を空けて落とされていた）
+  const peril = own
+    .map((c) => ({ c, t: enemyNear(s, a.clan, c.hex, R.hx(R.AI_DEFEND.R)), hold: c.garrison * castleDef(c) }))
+    .filter((x) => x.t > x.hold && dist[x.c.hex] <= R.hx(R.AI_DEFEND.RANGE) && a.troops * a.morale + x.hold >= x.t * R.AI_DEFEND.MIN_SHARE)
+    .sort((x, y) => (castleKoku(y.c) + 3) / (dist[y.c.hex] + 1) - (castleKoku(x.c) + 3) / (dist[x.c.hex] + 1));
+  if (peril.length) return peril[0].c.hex;
   // 脅威を受けている自城の防衛
   const threatened = own
     .map((c) => ({ c, t: enemyNear(s, a.clan, c.hex, R.hx(2)) }))
